@@ -1,6 +1,6 @@
 name: guard-scanner
 
-# Manual dog-food of glance-labs/glance-scanner-private surfaces and analyze
+# Manual dog-food of glance-labs/glance-scanner surfaces and analyze
 # against the fidget ref picked in the Run workflow dialog. Releases lag main,
 # so the scanner is built from scanner_ref. Logs are public: no evidence is
 # requested.
@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       scanner_ref:
-        description: glance-labs/glance-scanner-private ref to build (branch, tag, or SHA)
+        description: glance-labs/glance-scanner ref to build (branch, tag, or SHA)
         type: string
         required: false
         default: main
@@ -37,16 +37,6 @@ jobs:
       SCAN_ARGS: surfaces
 
     steps:
-      - &require-token
-        name: Require SCANNER_TOKEN
-        env:
-          SCANNER_TOKEN: ${{ secrets.SCANNER_TOKEN }}
-        run: |
-          if [ -z "$SCANNER_TOKEN" ]; then
-            echo '::error::SCANNER_TOKEN is not set. Add a fine-grained PAT with contents:read on glance-labs/glance-scanner-private as the SCANNER_TOKEN repository secret.'
-            exit 1
-          fi
-
       - &checkout-fidget
         name: Check out fidget
         uses: actions/checkout@v7.0.1
@@ -58,10 +48,9 @@ jobs:
         name: Check out the scanner
         uses: actions/checkout@v7.0.1
         with:
-          repository: glance-labs/glance-scanner-private
+          repository: glance-labs/glance-scanner
           ref: ${{ inputs.scanner_ref }}
-          token: ${{ secrets.SCANNER_TOKEN }}
-          path: glance-scanner-private
+          path: glance-scanner
           persist-credentials: false
 
       - &setup-node
@@ -75,7 +64,7 @@ jobs:
         name: Build the scanner
         # Each job builds its own copy: npm ci and tsc take seconds, and the
         # two jobs run in parallel.
-        working-directory: glance-scanner-private
+        working-directory: glance-scanner
         run: |
           npm ci
           npm run build
@@ -90,7 +79,7 @@ jobs:
         # otherwise the readable report goes to the log.
         working-directory: fidget
         env:
-          SCANNER_BIN: ${{ github.workspace }}/glance-scanner-private/dist/cli.js
+          SCANNER_BIN: ${{ github.workspace }}/glance-scanner/dist/cli.js
           SARIF_FILE: ${{ runner.temp }}/glance.sarif
           UPLOAD_SARIF: ${{ inputs.upload_sarif }}
         run: |
@@ -117,7 +106,7 @@ jobs:
         # partial scan closes the alerts for every file it skipped. The SARIF
         # sets its own category, glance-scanner/<command>/, over any category input.
         if: inputs.upload_sarif && (steps.scan.outputs.code == '0' || steps.scan.outputs.code == '1')
-        uses: github/codeql-action/upload-sarif@v4.39.3
+        uses: github/codeql-action/upload-sarif@v4.39.5
         with:
           sarif_file: ${{ runner.temp }}/glance.sarif
           checkout_path: ${{ github.workspace }}/fidget
@@ -134,7 +123,6 @@ jobs:
 
     # Each *name step is the surfaces job's &name step; the job env picks the command.
     steps:
-      - *require-token
       - *checkout-fidget
       - *checkout-scanner
       - *setup-node
