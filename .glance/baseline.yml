@@ -1,3 +1,10 @@
 # Reviewed findings fidget accepts, for glance-scanner surfaces.
 # Format: https://github.com/glance-labs/glance-scanner/blob/main/src/surfaces/README.md#the-baseline-configuration
 # Baselined findings still print as `baselined:` lines. Have a code owner review every change.
+findings:
+  - id: "83b371a2"
+    category: piped_remote_shell
+    reason: Vendored pstack make-bot-ui skill tells the user how to install Tailscale with its official install script. Reviewed as intended.
+  - id: "89e14e78"
+    category: exfiltration_instruction
+    reason: False positive in the vendored mattpocock prototype skill. "Send them the file" means handing the prototype to the user, not sending data off the machine.
