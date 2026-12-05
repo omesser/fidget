@@ -1,4 +1,4 @@
-name: glance-scanner
+name: Glance Scanner
 
 # Manual dog-food of glance-labs/glance-scanner surfaces and analyze
 # against the fidget ref picked in the Run workflow dialog. Releases lag main,
