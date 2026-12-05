@@ -21,7 +21,7 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'actions/upload-artifact@v7.0.2'
         - 'swatinem/rust-cache@v2.9.3'
-    '.github/workflows/guard-scanner.yml':
+    '.github/workflows/glance-scanner.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-node@v7.1.0'
         - 'actions/setup-python@v7.1.0'
