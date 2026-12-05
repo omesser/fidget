@@ -65,7 +65,7 @@ agent-client-protocol = "5.0"
 # Log rotation for the Action Log and the process log: K=10 retention
 # (10 rotated + 1 current), 2 MB per file, ~22 MB ceiling. BytesSurpassed
 # keeps a line whole.
-file-rotate = "0.8"
+file-rotate = "0.9"
 tokio = { version = "1", features = ["rt", "sync", "macros", "time"] }
 # How the SDK reads a child's pipes. Spawned by us rather than by the SDK's
 # `AcpAgent`, which has no working-directory knob; attach cwd is a setting
