@@ -7,4 +7,4 @@ findings:
     reason: Vendored pstack make-bot-ui skill tells the user how to install Tailscale with its official install script. Reviewed as intended.
   - id: "89e14e78"
     category: exfiltration_instruction
-    reason: False positive in the vendored mattpocock prototype skill. "Send them the file" means handing the prototype to the user, not sending data off the machine.
+    reason: Accepted risk in the vendored mattpocock prototype skill. A true positive at medium under ADR 0015 (an unclear destination); here "them" is the user, who is handed the prototype the skill built.
