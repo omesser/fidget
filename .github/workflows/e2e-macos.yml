@@ -50,6 +50,9 @@ jobs:
 
       - name: Pick the leaves to run
         id: scope
+        # `bash` turns on pipefail, so a failing script fails this step
+        # instead of printing no `run=` line and skipping the e2e job.
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           ACTION: ${{ github.event.action }}

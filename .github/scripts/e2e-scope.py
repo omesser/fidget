@@ -30,11 +30,14 @@ def files(folder):
 
 
 def read(path):
-    with open(path, encoding="utf-8") as f:
+    # As Node read it: a stray byte must not fail the scope step.
+    with open(path, encoding="utf-8", errors="replace") as f:
         return f.read()
 
 
 def main():
+    if len(sys.argv) != 2 or sys.argv[1] not in SUFFIX:
+        sys.exit("usage: e2e-scope.py <windows|linux|macos> < changed-paths")
     suffix = SUFFIX[sys.argv[1]]
     changed = [line for line in sys.stdin.read().splitlines() if line]
 
