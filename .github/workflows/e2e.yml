@@ -17,7 +17,7 @@ on:
         options: [all, linux, macos, windows]
         default: all
       scenarios:
-        description: Space-separated ci/ leaf names, run on every platform picked; empty runs them all
+        description: Space-separated ci/ leaf names, each run on the picked platforms that have it; empty runs them all
         required: false
         default: ""
 
