@@ -41,7 +41,7 @@ test("a changed leaf runs only that leaf", (t) => {
   assert.deepEqual(scope(dir, [`${ci}/control-click-menu.win.ps1`]), { windows: "control-click-menu" });
 });
 
-test("a leaf of another platform runs nothing", (t) => {
+test("a changed leaf runs only on its own platform", (t) => {
   const dir = repo(t, {
     [`${ci}/thinking-row.macos.sh`]: "",
     [`${ci}/thinking-row.x11.sh`]: "",
@@ -76,7 +76,7 @@ test("a helper another helper loads runs every leaf", (t) => {
   assert.deepEqual(scope(dir, [`${helpers}/wait-helpers.sh`]), { macos: "" });
 });
 
-test("a helper only another platform loads runs nothing", (t) => {
+test("a helper runs only the platforms whose leaves load it", (t) => {
   const dir = repo(t, {
     [`${ci}/thinking-row.win.ps1`]: `. "$PSScriptRoot/../helpers/wait-helpers.win.ps1"\n`,
     [`${ci}/thinking-row.x11.sh`]: `. "$root/scripts/scenarios/helpers/wait-helpers.linux.sh"\n`,

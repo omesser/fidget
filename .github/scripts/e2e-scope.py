@@ -6,10 +6,10 @@ Usage:
   e2e-scope.py run <all|linux|macos|windows> [SCENARIOS]
 
 `changed` picks the leaves a pull request's paths call for; `run` takes the
-platforms and leaf names given by a label or a dispatch, and runs each name on
-the platforms that have that leaf. Prints `run=` and
-`matrix=` lines for $GITHUB_OUTPUT. Each matrix entry is one platform; an
-empty `scenarios` means every leaf.
+platforms and leaf names a label or a dispatch gives, and keeps each name on
+the platforms that have that leaf. Prints `run=` and `matrix=` lines for
+$GITHUB_OUTPUT. Each matrix entry is one platform; an empty `scenarios` means
+every leaf.
 """
 
 import json

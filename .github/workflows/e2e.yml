@@ -82,7 +82,7 @@ jobs:
   e2e:
     needs: scope
     if: needs.scope.outputs.run == 'true'
-    # Names each platform's check `e2e-linux`, `e2e-macos` or `e2e-windows`.
+    # The label names, so a label and the check it starts read the same.
     name: e2e-${{ matrix.platform }}
     strategy:
       fail-fast: false
@@ -233,7 +233,8 @@ jobs:
             Get-ChildItem scripts\scenarios\ci\*.win.ps1 | ForEach-Object { $_.Name -replace '\.win\.ps1$', '' }
           }
           # A leaf that blocks (a UI Automation call can) would hold the job to its
-          # timeout; 3 min is well past the slowest leaf's own limit.
+          # timeout; 3 min is well past the slowest leaf's own limit. pwsh bounds a
+          # process tree its own way, so this loop is not e2e-run-leaves.sh.
           function Invoke-Bounded([string]$File, [string[]]$ArgList) {
             $p = Start-Process $File -ArgumentList $ArgList -NoNewWindow -PassThru
             $null = $p.Handle
