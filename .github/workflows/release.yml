@@ -151,7 +151,7 @@ jobs:
         shell: bash
         env:
           VERSION: ${{ steps.ver.outputs.version }}
-        run: scripts/bump-crate-versions.sh "v$VERSION"
+        run: .github/scripts/bump-crate-versions.sh "v$VERSION"
 
       - name: Build the packages
         # Empty release inputs tell the action there is no Release to attach
@@ -238,7 +238,7 @@ jobs:
         id: canonical
         run: |
           set -euo pipefail
-          bash scripts/publish-homebrew-cask.sh --tag "$TAG" --tap homebrew-tap --branch "$BRANCH" --tap-branch main \
+          bash .github/scripts/publish-homebrew-cask.sh --tag "$TAG" --tap homebrew-tap --branch "$BRANCH" --tap-branch main \
             | tee /tmp/homebrew-publish.txt
           if grep -q '^canonical_status=pull-request$' /tmp/homebrew-publish.txt; then
             echo "pull_request=true" >> "$GITHUB_OUTPUT"
@@ -328,7 +328,7 @@ jobs:
       - name: Bump the crates
         id: bump
         run: |
-          scripts/bump-crate-versions.sh "$TAG"
+          .github/scripts/bump-crate-versions.sh "$TAG"
           if git diff --quiet; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
