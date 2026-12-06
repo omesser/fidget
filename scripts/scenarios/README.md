@@ -14,9 +14,10 @@ run one: set up, post the prompt, and wait for a go-ahead for that run.
 | `helpers/` | Waits, the fixture Harness launcher, and the Swift and Python tools the leaves share. |
 | `fixtures/` | Saved dumps and traces for each leaf's fixture mode. |
 
-A file's suffix names its platform. A leaf ends in `.macos.sh`, `.x11.sh` (it
-drives an X server) or `.win.ps1`. A Linux helper not tied to X11 ends in
-`.linux.sh`. A plain `.sh` names none: it is shared, and never a leaf.
+A file's suffix names its platform: `.macos.sh`, `.x11.sh` (it drives an X
+server), `.linux.sh` (Linux, not tied to X11) or `.win.ps1`. Leaves and helpers
+both take one; every leaf so far is `.macos.sh`, `.x11.sh` or `.win.ps1`. A
+plain `.sh` names none: it is shared, and never a leaf.
 
 A scenario's leaves can sit in both leaf folders: `chat-close-pill-type.x11.sh`
 is in `ci/`, its macOS and Windows leaves in `manual-only/`. `fidget-verify
@@ -189,7 +190,7 @@ starts it cold, and that run says to rerun if it misses a step.
 `fidget-verify scenario <name>` prints the leaf for this host. With `--go` it
 runs that leaf, or skips when this host has none.
 
-`possession-displays` has a `.macos.sh` and a Windows `.win.ps1` leaf. It has
+`possession-displays` has a `.macos.sh` and a `.win.ps1` leaf. It has
 no X11 leaf: Xvfb gives GDK one display (#2147). It needs a display beside the
 sprite's display at the sprite's height, and skips without one. It
 possesses BMO from the menu and holds the arrow toward that display until the

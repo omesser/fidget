@@ -18,7 +18,7 @@ const leaves = changed
   .filter((path) => path.startsWith(ci) && isLeaf(path) && existsSync(path))
   .map((path) => path.slice(ci.length, -suffix.length));
 
-// Whole names only: `test-wait-helpers.ps1` does not mention `wait-helpers.ps1`.
+// Whole names only: `test-possession-card-shots.ps1` does not mention `possession-card-shots.ps1`.
 const escape = (text) => text.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
 const mentions = (text, file) => new RegExp(`(?<![\\w.-])${escape(file)}(?![\\w-])`).test(text);
 
