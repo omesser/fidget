@@ -223,7 +223,7 @@ jobs:
             exit 1
           fi
           scripts/bump-homebrew-cask.sh "$TAG"
-          scripts/verify-homebrew-cask.sh
+          .github/scripts/verify-homebrew-cask.sh
 
       - name: Check out the tap
         # zizmor: ignore[artipacked] later git-pushes the bumped cask to the tap with this deploy key
@@ -274,7 +274,7 @@ jobs:
             echo
             echo '## How to verify'
             echo
-            echo 'The Release job ran scripts/verify-homebrew-cask.sh before this commit.'
+            echo 'The Release job ran .github/scripts/verify-homebrew-cask.sh before this commit.'
           } > /tmp/homebrew-pr.md
           # A merged bump pull request keeps the branch name, so an edit to it
           # is a no-op that ships nothing. Only an open one is reused.

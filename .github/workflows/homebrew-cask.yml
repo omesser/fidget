@@ -9,14 +9,14 @@ on:
     paths:
       - packaging/homebrew/**
       - scripts/homebrew-cask.rb
-      - scripts/verify-homebrew-cask.sh
+      - .github/scripts/verify-homebrew-cask.sh
       - scripts/bump-homebrew-cask.sh
       - .github/workflows/homebrew-cask.yml
   pull_request:
     paths:
       - packaging/homebrew/**
       - scripts/homebrew-cask.rb
-      - scripts/verify-homebrew-cask.sh
+      - .github/scripts/verify-homebrew-cask.sh
       - scripts/bump-homebrew-cask.sh
       - .github/workflows/homebrew-cask.yml
   workflow_dispatch:
@@ -37,6 +37,6 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y ruby p7zip-full
 
       - name: Verify the cask against the Release
-        run: scripts/verify-homebrew-cask.sh
+        run: .github/scripts/verify-homebrew-cask.sh
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
