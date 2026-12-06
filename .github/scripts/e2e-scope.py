@@ -29,15 +29,15 @@ def files(folder):
     return [folder + name for name in sorted(os.listdir(folder)) if os.path.isfile(folder + name)]
 
 
-def read(path):
-    # As Node read it: a stray byte must not fail the scope step.
+def text_of(path):
+    # A stray byte must not fail the scope step.
     with open(path, encoding="utf-8", errors="replace") as f:
         return f.read()
 
 
 def main():
     if len(sys.argv) != 2 or sys.argv[1] not in SUFFIX:
-        sys.exit("usage: e2e-scope.py <windows|linux|macos> < changed-paths")
+        sys.exit(f"usage: e2e-scope.py <{'|'.join(SUFFIX)}> < changed-paths")
     suffix = SUFFIX[sys.argv[1]]
     changed = [line for line in sys.stdin.read().splitlines() if line]
 
@@ -52,7 +52,7 @@ def main():
     candidates = files(HELPERS) + files("scripts/")
 
     # What this platform's leaves load, and what those files load in turn.
-    sources = [read(path) for path in files(CI) if path.endswith(suffix)]
+    sources = [text_of(path) for path in files(CI) if path.endswith(suffix)]
     loaded = set()
     grew = True
     while grew:
@@ -61,7 +61,7 @@ def main():
             name = os.path.basename(path)
             if path not in loaded and any(mentions(text, name) for text in sources):
                 loaded.add(path)
-                sources.append(read(path))
+                sources.append(text_of(path))
                 grew = True
 
     # A loaded file can change what any leaf that loads it does, so it runs them all.
