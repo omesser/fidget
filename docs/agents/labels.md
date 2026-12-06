@@ -58,7 +58,7 @@ change to behavior a leaf covers, with no leaf or helper in the diff.
 runner. It is too heavy for every pull request, so add it when the diff
 touches Windows behavior. Remove and re-add it to run again.
 
-`e2e-linux` runs its `e2e-linux` job: every
+`e2e-linux` runs the `e2e-linux` job of the same workflow: every
 `scripts/scenarios/ci/*.x11.sh`, live on a hosted runner's Xvfb display. Add it
 when the diff touches Linux behavior. Remove and re-add it to run again.
 

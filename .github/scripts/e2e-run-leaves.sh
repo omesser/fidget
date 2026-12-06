@@ -3,7 +3,7 @@
 # per leaf, and fails when any leaf did not pass.
 # Usage: e2e-run-leaves.sh <leaf suffix>, with $SCENARIOS naming the leaves
 # (empty runs every scripts/scenarios/ci/*<suffix>). Run from the repository
-# root, with the binaries built.
+# root in a CI job ($RUNNER_TEMP, $GITHUB_STEP_SUMMARY), with the binaries built.
 set -euo pipefail
 
 suffix=${1:?usage: e2e-run-leaves.sh <leaf suffix>}

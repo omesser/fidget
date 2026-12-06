@@ -6,7 +6,8 @@ Usage:
   e2e-scope.py run <all|linux|macos|windows> [SCENARIOS]
 
 `changed` picks the leaves a pull request's paths call for; `run` takes the
-platforms and leaf names as given, for a label or a dispatch. Prints `run=` and
+platforms and leaf names given by a label or a dispatch, and runs each name on
+the platforms that have that leaf. Prints `run=` and
 `matrix=` lines for $GITHUB_OUTPUT. Each matrix entry is one platform; an
 empty `scenarios` means every leaf.
 """
@@ -82,9 +83,20 @@ def main():
         changed = [line for line in sys.stdin.read().splitlines() if line]
         picked = {name: scenarios_for(suffix, changed) for name, (suffix, _) in PLATFORMS.items()}
     elif args[:1] == ["run"] and len(args) in (2, 3) and (args[1] == "all" or args[1] in PLATFORMS):
-        names = list(PLATFORMS) if args[1] == "all" else [args[1]]
-        scenarios = args[2].strip() if len(args) == 3 else ""
-        picked = {name: scenarios for name in names}
+        platforms = list(PLATFORMS) if args[1] == "all" else [args[1]]
+        named = args[2].split() if len(args) == 3 else []
+        if not named:
+            picked = {platform: "" for platform in platforms}
+        else:
+            # Most leaves exist on some platforms only: each runs the ones it has.
+            has = {
+                platform: [n for n in named if os.path.isfile(CI + n + PLATFORMS[platform][0])]
+                for platform in platforms
+            }
+            missing = [n for n in named if not any(n in leaves for leaves in has.values())]
+            if missing:
+                return f"no {CI} leaf on {args[1]} named: {' '.join(missing)}"
+            picked = {platform: " ".join(leaves) for platform, leaves in has.items() if leaves}
     else:
         return USAGE
 

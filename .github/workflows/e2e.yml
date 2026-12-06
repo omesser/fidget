@@ -17,7 +17,7 @@ on:
         options: [all, linux, macos, windows]
         default: all
       scenarios:
-        description: Space-separated ci/ leaf names; empty runs them all
+        description: Space-separated ci/ leaf names, run on every platform picked; empty runs them all
         required: false
         default: ""
 
@@ -82,7 +82,7 @@ jobs:
   e2e:
     needs: scope
     if: needs.scope.outputs.run == 'true'
-    # The check names stay `e2e-linux`, `e2e-macos` and `e2e-windows`.
+    # Names each platform's check `e2e-linux`, `e2e-macos` or `e2e-windows`.
     name: e2e-${{ matrix.platform }}
     strategy:
       fail-fast: false
@@ -131,7 +131,9 @@ jobs:
           cache-on-failure: true
 
       - name: Build the app, the test binary and fidget-verify
-        # Built here so no leaf spends its 3 min cap compiling.
+        # Built here so no leaf spends its 3 min cap compiling. `bash` on every
+        # runner, so a failed build fails the step on Windows too.
+        shell: bash
         run: |
           cargo build -p fidget
           cargo build -p fidget-verify
@@ -308,5 +310,5 @@ jobs:
           name: e2e-${{ matrix.platform }}-evidence
           path: ${{ runner.temp }}/upload
           # Linux keeps each leaf's logs under home/.local.
-          include-hidden-files: true
+          include-hidden-files: ${{ matrix.platform == 'linux' }}
           if-no-files-found: warn

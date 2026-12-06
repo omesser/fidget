@@ -96,16 +96,31 @@ test("a tool in scripts/ a leaf builds runs every leaf", (t) => {
 });
 
 // A label or a dispatch names the platforms and leaves itself.
-function run(...args) {
-  return parse(execFileSync("python3", [script, "run", ...args], { encoding: "utf8" }));
+function run(dir, ...args) {
+  return parse(execFileSync("python3", [script, "run", ...args], { cwd: dir, encoding: "utf8" }));
 }
 
-test("a label runs every leaf of its platform only", () => {
-  assert.deepEqual(run("linux"), { linux: "" });
+test("a label runs every leaf of its platform only", (t) => {
+  assert.deepEqual(run(repo(t, {}), "linux"), { linux: "" });
 });
 
-test("a dispatch for every platform runs the leaves it names on each", () => {
-  assert.deepEqual(run("all", " thinking-row "), { linux: "thinking-row", macos: "thinking-row", windows: "thinking-row" });
+test("a dispatch runs each named leaf on the platforms that have it", (t) => {
+  const dir = repo(t, {
+    [`${ci}/thinking-row.macos.sh`]: "",
+    [`${ci}/thinking-row.x11.sh`]: "",
+    [`${ci}/thinking-row.win.ps1`]: "",
+    [`${ci}/glass-tint.win.ps1`]: "",
+  });
+  assert.deepEqual(run(dir, "all", " thinking-row glass-tint "), {
+    linux: "thinking-row",
+    macos: "thinking-row",
+    windows: "thinking-row glass-tint",
+  });
+});
+
+test("a dispatch naming a leaf no picked platform has is refused", (t) => {
+  const dir = repo(t, { [`${ci}/glass-tint.win.ps1`]: "" });
+  assert.throws(() => execFileSync("python3", [script, "run", "linux", "glass-tint"], { cwd: dir, stdio: "pipe" }), /glass-tint/);
 });
 
 test("each platform runs on its own runner", (t) => {
