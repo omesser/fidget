@@ -37,7 +37,7 @@ def text_of(path):
 
 def main():
     if len(sys.argv) != 2 or sys.argv[1] not in SUFFIX:
-        sys.exit(f"usage: e2e-scope.py <{'|'.join(SUFFIX)}> < changed-paths")
+        return f"usage: e2e-scope.py <{'|'.join(SUFFIX)}> < changed-paths"
     suffix = SUFFIX[sys.argv[1]]
     changed = [line for line in sys.stdin.read().splitlines() if line]
 
@@ -69,7 +69,8 @@ def main():
         print("run=true\nscenarios=")
     else:
         print(f"run={'true' if leaves else 'false'}\nscenarios={' '.join(leaves)}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
