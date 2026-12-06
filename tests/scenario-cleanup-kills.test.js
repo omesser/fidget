@@ -130,7 +130,7 @@ test("the check accepts a pid kill and this run's Harness marker", () => {
 });
 
 test("capture_textedit_pid looks up the pid once after open", () => {
-  for (const name of ["chat-close-pill-type.sh", "pill-two-displays.sh"]) {
+  for (const name of ["chat-close-pill-type.macos.sh", "pill-two-displays.macos.sh"]) {
     const body = functionSource(name, "capture_textedit_pid");
     assert.doesNotMatch(body, /\bsleep\b/, name);
     assert.equal((body.match(/\bpgrep\b/g) || []).length, 1, name);
@@ -138,7 +138,7 @@ test("capture_textedit_pid looks up the pid once after open", () => {
 });
 
 test("case 7 quits through quit_textedit, which has no fixed sleep", () => {
-  const leaf = "chat-close-pill-type.sh";
+  const leaf = "chat-close-pill-type.macos.sh";
   const text = fs.readFileSync(findLeaf(leaf), "utf8");
   const case7 = text.slice(text.indexOf("# 7."), text.indexOf("# 8."));
   assert.match(case7, /^quit_textedit$/m);
@@ -216,7 +216,7 @@ function runLeaf(leaf, sandbox) {
   );
 }
 
-for (const leaf of ["chat-close-pill-type.sh", "pill-two-displays.sh"]) {
+for (const leaf of ["chat-close-pill-type.macos.sh", "pill-two-displays.macos.sh"]) {
   test(
     `${leaf} refuses a running TextEdit before it builds or touches anything`,
     { skip: process.platform === "win32" && "needs bash and a pgrep stub" },
@@ -433,7 +433,7 @@ function runOwnedCleanup(leaf, box, standin, { fn, owned, osascript }) {
   const lines = [
     "#!/usr/bin/env bash",
     "set -euo pipefail",
-    `. ${JSON.stringify(path.join(scenarios, "helpers", "wait-helpers.mac.sh"))}`,
+    `. ${JSON.stringify(path.join(scenarios, "helpers", "wait-helpers.macos.sh"))}`,
     'fail() { echo "FAIL: $*" >&2; exit 1; }',
     'capped() { local seconds=$1; shift; "$@"; }',
     `out=${JSON.stringify(box.dir)}`,
@@ -455,7 +455,7 @@ function runOwnedCleanup(leaf, box, standin, { fn, owned, osascript }) {
   return { run, logged };
 }
 
-for (const leaf of ["chat-close-pill-type.sh", "pill-two-displays.sh"]) {
+for (const leaf of ["chat-close-pill-type.macos.sh", "pill-two-displays.macos.sh"]) {
   test(
     `close_textedit in ${leaf} closes only the run's document and does not quit while another document is open`,
     { skip: process.platform === "win32" && "needs bash and an osascript stub" },
@@ -617,7 +617,7 @@ test(
       [
         "#!/usr/bin/env bash",
         "set -euo pipefail",
-        `. ${JSON.stringify(path.join(scenarios, "helpers", "wait-helpers.mac.sh"))}`,
+        `. ${JSON.stringify(path.join(scenarios, "helpers", "wait-helpers.macos.sh"))}`,
         'capped() { local seconds=$1; shift; "$@"; }',
         `close_run_documents ${standin.pid} ${JSON.stringify(owned)} || true`,
         "",
@@ -660,7 +660,7 @@ test(
     const standin = spawn("sleep", ["30"], { stdio: "ignore" });
     try {
       const { run, logged } = runOwnedCleanup(
-        "chat-close-pill-type.sh",
+        "chat-close-pill-type.macos.sh",
         box,
         standin,
         {
@@ -706,7 +706,7 @@ test(
     const standin = spawn("sleep", ["30"], { stdio: "ignore" });
     try {
       const { run, logged } = runOwnedCleanup(
-        "chat-close-pill-type.sh",
+        "chat-close-pill-type.macos.sh",
         box,
         standin,
         {
@@ -760,7 +760,7 @@ test(
       [
         "#!/usr/bin/env bash",
         "set -euo pipefail",
-        `. ${JSON.stringify(path.join(scenarios, "helpers", "wait-helpers.mac.sh"))}`,
+        `. ${JSON.stringify(path.join(scenarios, "helpers", "wait-helpers.macos.sh"))}`,
         "textedit_osascript -e 'tell application \"TextEdit\" to count every document'",
         "echo should-not-run",
         "",
@@ -818,14 +818,14 @@ test(
         [
           "#!/usr/bin/env bash",
           "set -euo pipefail",
-          `. ${JSON.stringify(path.join(scenarios, "helpers", "wait-helpers.mac.sh"))}`,
+          `. ${JSON.stringify(path.join(scenarios, "helpers", "wait-helpers.macos.sh"))}`,
           'fail() { echo "FAIL: $*" >&2; exit 1; }',
           'capped() { local seconds=$1; shift; "$@"; }',
           `out=${JSON.stringify(box.dir)}`,
           `textedit_pid=${standin.pid}`,
           "textedit_opened=()",
           `textedit_opened+=(${JSON.stringify(owned)})`,
-          functionSource("chat-close-pill-type.sh", "quit_textedit"),
+          functionSource("chat-close-pill-type.macos.sh", "quit_textedit"),
           "quit_textedit",
           'echo "pid=${textedit_pid:-empty}"',
           "",
@@ -868,11 +868,11 @@ test("each TextEdit open records the path it opened", () => {
     }
     return found;
   }
-  assert.deepEqual(appendsAfterOpens("chat-close-pill-type.sh"), [
+  assert.deepEqual(appendsAfterOpens("chat-close-pill-type.macos.sh"), [
     'textedit_opened+=("$out/$one")',
     'textedit_opened+=("$out/$two")',
   ]);
-  assert.deepEqual(appendsAfterOpens("pill-two-displays.sh"), [
+  assert.deepEqual(appendsAfterOpens("pill-two-displays.macos.sh"), [
     'textedit_opened+=("$out/$one")',
   ]);
 });
@@ -928,14 +928,14 @@ test(
         [
           "#!/usr/bin/env bash",
           "set -euo pipefail",
-          `. ${JSON.stringify(path.join(scenarios, "helpers", "wait-helpers.mac.sh"))}`,
+          `. ${JSON.stringify(path.join(scenarios, "helpers", "wait-helpers.macos.sh"))}`,
           'fail() { echo "FAIL: $*" >&2; exit 1; }',
           'capped() { local seconds=$1; shift; "$@"; }',
           `out=${JSON.stringify(box.dir)}`,
           `textedit_pid=${standin.pid}`,
           "textedit_opened=()",
-          functionSource("chat-close-pill-type.sh", "quit_textedit"),
-          functionSource("chat-close-pill-type.sh", "refuse_running_textedit"),
+          functionSource("chat-close-pill-type.macos.sh", "quit_textedit"),
+          functionSource("chat-close-pill-type.macos.sh", "refuse_running_textedit"),
           "quit_textedit",
           "refuse_running_textedit",
           'echo "pid=${textedit_pid:-empty}"',

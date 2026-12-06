@@ -9,7 +9,7 @@
 # Asserts: focused Chat stays at layer 0, supports a Perch, accepts composer
 #   input, and its overlapping bubble button invokes the Chat command.
 # Evidence: a fresh fidget-scenario-chat-perch directory under TMPDIR.
-# Usage: chat-perch.sh --go <fidget binary> <fidget test binary>
+# Usage: chat-perch.macos.sh --go <fidget binary> <fidget test binary>
 # Setup: --prepare compiles helpers without touching the GUI.
 # Offline: --check-click <log> <first new line> <instance> checks a saved trace.
 # Without --go this prints the takeover header and exits 2.
@@ -59,7 +59,7 @@ if [ "${1:-}" != --go ] && [ "${1:-}" != --prepare ]; then
 fi
 
 root=$(cd "$(dirname "$0")/../../.." && pwd)
-. "$root/scripts/scenarios/helpers/wait-helpers.mac.sh"
+. "$root/scripts/scenarios/helpers/wait-helpers.macos.sh"
 helper_key=$(shasum "$root/scripts/scenarios/helpers/window-layer.swift" \
   "$root/scripts/scenarios/helpers/chat-perch-window.swift" "$root/scripts/ax-settings.swift" \
   "$root/scripts/click-cursor.swift" "$root/scripts/warp-cursor.swift" | shasum | cut -d ' ' -f 1)

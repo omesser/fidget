@@ -31,7 +31,7 @@ python3 -c 'from PIL import ImageGrab' 2> /dev/null || {
   exit 2
 }
 root=$(cd "$(dirname "$0")/../../.." && pwd)
-. "$root/scripts/scenarios/helpers/wait-helpers.x11.sh"
+. "$root/scripts/scenarios/helpers/wait-helpers.linux.sh"
 helper="$root/scripts/scenarios/helpers/no-compositor-clip.py"
 out=$(mktemp -d "${TMPDIR:-/tmp}/fidget-scenario-no-compositor-clip-x11-$(date +%Y%m%d-%H%M%S)-XXXX")
 mkdir -p "$out/home/.local/share/fidget" "$out/characters"

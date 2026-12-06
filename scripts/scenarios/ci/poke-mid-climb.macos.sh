@@ -13,7 +13,7 @@
 # Fixture: FIDGET_SCENARIO_TRACE=<saved app log> runs only the check and
 #   launches nothing.
 #
-# Usage: poke-mid-climb.sh --go <fidget binary>
+# Usage: poke-mid-climb.macos.sh --go <fidget binary>
 # Without --go it prints this header, which is the takeover prompt, and exits 2.
 set -euo pipefail
 
@@ -21,9 +21,9 @@ if [ "${1:-}" != --go ]; then
   sed -n '2,/^[^#]/s/^# \{0,1\}//p' "$0" || true
   exit 2
 fi
-bin=${2:?usage: poke-mid-climb.sh --go <fidget binary>}
+bin=${2:?usage: poke-mid-climb.macos.sh --go <fidget binary>}
 root=$(cd "$(dirname "$0")/../../.." && pwd)
-. "$root/scripts/scenarios/helpers/wait-helpers.mac.sh"
+. "$root/scripts/scenarios/helpers/wait-helpers.macos.sh"
 # Unique per run: the leaves' fixture tests run in parallel and would share check.txt.
 out=$(mktemp -d "${TMPDIR:-/tmp}/fidget-scenario-poke-mid-climb-$(date +%Y%m%d-%H%M%S)-XXXX")
 tools="${TMPDIR:-/tmp}/fidget-scenario-tools"

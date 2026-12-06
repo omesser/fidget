@@ -11,7 +11,7 @@ const root = path.join(import.meta.dirname, "..");
 const scenarios = path.join(root, "scripts", "scenarios");
 
 // A person drives these, so they keep person-sized waits.
-const PERSON_DRIVEN = new Set(["hero-gif.sh", "antigravity-sign-in.sh"]);
+const PERSON_DRIVEN = new Set(["hero-gif.macos.sh", "antigravity-sign-in.macos.sh"]);
 
 const leaves = ["ci", "manual-only"]
   .flatMap((dir) =>
@@ -35,6 +35,14 @@ function missing(files, rule) {
   return files.filter((file) => !rule(code(file), file)).map(rel);
 }
 
+// A plain `.sh` is shared, so a leaf ending in one would be skipped.
+test("every leaf's suffix names its platform", () => {
+  assert.deepEqual(
+    leaves.map(rel).filter((leaf) => !/\.(?:macos\.sh|x11\.sh|win\.ps1)$/.test(leaf)),
+    [],
+  );
+});
+
 // A scan that finds nothing would pass every rule below.
 test("the scan finds the leaves", () => {
   assert.ok(leaves.length >= 30, `found only ${leaves.length} leaves`);
@@ -43,7 +51,7 @@ test("the scan finds the leaves", () => {
 test("every leaf waits through its platform's shared helper", () => {
   assert.deepEqual(
     missing(leaves, (text) =>
-      /helpers\/wait-helpers\.(?:mac|x11)\.sh|wait-helpers\.win\.ps1/.test(text),
+      /helpers\/wait-helpers\.(?:macos|linux)\.sh|wait-helpers\.win\.ps1/.test(text),
     ),
     [],
   );

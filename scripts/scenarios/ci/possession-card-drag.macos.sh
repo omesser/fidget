@@ -13,7 +13,7 @@
 #   back; a plain click on the paused card resumes in place; an arrow walks;
 #   the next possession seats the card in the corner. Positions and paused
 #   state come from the FIDGET_TRACE_BUBBLE card line.
-# Usage: possession-card-drag.sh --go <fidget binary>
+# Usage: possession-card-drag.macos.sh --go <fidget binary>
 # Without --go it prints this header, which is the takeover prompt, and exits 2.
 set -euo pipefail
 
@@ -21,10 +21,10 @@ if [ "${1:-}" != --go ]; then
   sed -n '2,/^[^#]/s/^# \{0,1\}//p' "$0" || true
   exit 2
 fi
-bin=${2:?usage: possession-card-drag.sh --go <fidget binary>}
+bin=${2:?usage: possession-card-drag.macos.sh --go <fidget binary>}
 root=$(cd "$(dirname "$0")/../../.." && pwd)
 tools="${TMPDIR:-/tmp}/fidget-scenario-tools"
-. "$root/scripts/scenarios/helpers/wait-helpers.mac.sh"
+. "$root/scripts/scenarios/helpers/wait-helpers.macos.sh"
 out=$(mktemp -d "${TMPDIR:-/tmp}/fidget-scenario-possession-card-drag-$(date +%Y%m%d-%H%M%S)-XXXX")
 mkdir -p "$out/home" "$tools"
 seed_tour_shown "$out/home"

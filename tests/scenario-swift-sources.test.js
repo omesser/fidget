@@ -44,18 +44,18 @@ done
   return { result, gone };
 }
 
-test("chat-perch.sh --prepare builds from Swift sources that exist", (t) => {
+test("chat-perch.macos.sh --prepare builds from Swift sources that exist", (t) => {
   const { result, gone } = withFakeSwiftc(t, (env) =>
-    spawnSync("bash", [leaf("chat-perch.sh"), "--prepare"], { encoding: "utf8", env }),
+    spawnSync("bash", [leaf("chat-perch.macos.sh"), "--prepare"], { encoding: "utf8", env }),
   );
   assert.equal(gone, "", `missing Swift sources:\n${gone}`);
   assert.equal(result.status, 0, result.stderr || result.stdout);
 });
 
-test("chat-glass.sh builds from Swift sources that exist", (t) => {
+test("chat-glass.macos.sh builds from Swift sources that exist", (t) => {
   // /bin/true as Fidget exits at once, so the run fails after the build.
   const { gone } = withFakeSwiftc(t, (env) =>
-    spawnSync("bash", [leaf("chat-glass.sh"), "--go", "/bin/true", "/bin/true"], {
+    spawnSync("bash", [leaf("chat-glass.macos.sh"), "--go", "/bin/true", "/bin/true"], {
       encoding: "utf8",
       env,
       timeout: 30_000,

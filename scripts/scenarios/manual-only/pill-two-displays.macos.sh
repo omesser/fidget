@@ -14,19 +14,19 @@
 #   last close restores the remembered app rather than stepping aside,
 #   and the typed word lands in TextEdit.
 #
-# Usage: pill-two-displays.sh --go <fidget binary> <fidget test binary>
+# Usage: pill-two-displays.macos.sh --go <fidget binary> <fidget test binary>
 set -euo pipefail
 
 if [ "${1:-}" != --go ]; then
   sed -n '2,/^[^#]/s/^# \{0,1\}//p' "$0" || true
   exit 2
 fi
-bin=${2:?usage: pill-two-displays.sh --go <fidget binary> <fidget test binary>}
-test_bin=${3:?usage: pill-two-displays.sh --go <fidget binary> <fidget test binary>}
+bin=${2:?usage: pill-two-displays.macos.sh --go <fidget binary> <fidget test binary>}
+test_bin=${3:?usage: pill-two-displays.macos.sh --go <fidget binary> <fidget test binary>}
 # Absolute: the Harness spawns in the data folder, so a relative path misses.
 test_bin=$(cd "$(dirname "$test_bin")" && pwd)/$(basename "$test_bin")
 root=$(cd "$(dirname "$0")/../../.." && pwd)
-. "$root/scripts/scenarios/helpers/wait-helpers.mac.sh"
+. "$root/scripts/scenarios/helpers/wait-helpers.macos.sh"
 out=$(mktemp -d "${TMPDIR:-/tmp}/fidget-scenario-pill-two-displays-$(date +%Y%m%d-%H%M%S)-XXXX")
 tools="${TMPDIR:-/tmp}/fidget-scenario-tools"
 data="$out/home/Library/Application Support/fidget"

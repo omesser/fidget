@@ -14,7 +14,7 @@
 #   launches, and a typed k reaches that window. A click on the paused card
 #   resumes, Right walks again, and Escape ends possession.
 #
-# Usage: possession-live.sh --go <fidget binary>
+# Usage: possession-live.macos.sh --go <fidget binary>
 # Without --go it prints this header, which is the takeover prompt, and exits 2.
 # FIDGET_SCENARIO_TRACE and FIDGET_SCENARIO_LETTER skip the GUI.
 set -euo pipefail
@@ -34,9 +34,9 @@ if [ -n "${FIDGET_SCENARIO_TRACE:-}" ] || [ -n "${FIDGET_SCENARIO_LETTER:-}" ]; 
   echo "PASS: fixture trace"
   exit 0
 fi
-bin=${2:?usage: possession-live.sh --go <fidget binary>}
+bin=${2:?usage: possession-live.macos.sh --go <fidget binary>}
 tools="${TMPDIR:-/tmp}/fidget-scenario-tools"
-. "$root/scripts/scenarios/helpers/wait-helpers.mac.sh"
+. "$root/scripts/scenarios/helpers/wait-helpers.macos.sh"
 out=$(mktemp -d "${TMPDIR:-/tmp}/fidget-scenario-possession-live-$(date +%Y%m%d-%H%M%S)-XXXX")
 mkdir -p "$out/home" "$tools"
 seed_tour_shown "$out/home"

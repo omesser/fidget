@@ -114,7 +114,7 @@ kill "$pid"; ls "$out" | grep . && exit 1; exit 0`);
 root="$dir"; printf '#!/bin/sh\\nexit ${rc}\\n' > "$dir/bin/python3"; chmod +x "$dir/bin/python3"
 wait_for_ax_dump 1 "$pid" BMO 'x'; got=$?; kill "$pid"
 [ "$got" = 1 ] || { echo "wait returned $got"; exit 1; }
-echo "count=$(ls "$out" | grep -c stacks-)"`, path.join(scenarios, "wait-helpers.x11.sh"));
+echo "count=$(ls "$out" | grep -c stacks-)"`, path.join(scenarios, "wait-helpers.linux.sh"));
       assert.strictEqual(r.code, 0, r.out);
       assert.match(r.out, dumps ? /^count=1$/m : /^count=0$/m);
     });
@@ -237,9 +237,9 @@ bystander=`);
     assert.strictEqual(r.code, 0, r.out);
   });
 
-  for (const leaf of ["mac", "x11"]) {
-    test(`wait-helpers.${leaf}.sh loads the shared core`, async (t) => {
-      const r = await run(t, `for f in wait_for_trace wait_for_marks wait_for_file wait_until wait_for_count stop_fidget in_state wait_for_ax_dump answer_permission; do declare -F "$f" > /dev/null || { echo "missing $f"; exit 1; }; done`, path.join(scenarios, `wait-helpers.${leaf}.sh`));
+  for (const platform of ["macos", "linux"]) {
+    test(`wait-helpers.${platform}.sh loads the shared core`, async (t) => {
+      const r = await run(t, `for f in wait_for_trace wait_for_marks wait_for_file wait_until wait_for_count stop_fidget in_state wait_for_ax_dump answer_permission; do declare -F "$f" > /dev/null || { echo "missing $f"; exit 1; }; done`, path.join(scenarios, `wait-helpers.${platform}.sh`));
       assert.strictEqual(r.code, 0, r.out);
     });
   }
@@ -273,7 +273,7 @@ exit "$rc"`);
   );
 
   test("seed_tour_shown marks the first-run tour as shown", async (t) => {
-    const r = await run(t, `seed_tour_shown "$dir/home"; grep -q '"first_run_tour_shown": true' "$dir/home/Library/Application Support/fidget/settings.json"`, path.join(scenarios, "wait-helpers.mac.sh"));
+    const r = await run(t, `seed_tour_shown "$dir/home"; grep -q '"first_run_tour_shown": true' "$dir/home/Library/Application Support/fidget/settings.json"`, path.join(scenarios, "wait-helpers.macos.sh"));
     assert.strictEqual(r.code, 0, r.out);
   });
 

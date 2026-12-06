@@ -29,7 +29,7 @@ done
 # Absolute: the Harness spawns in the data folder, so a relative path misses.
 test_bin=$(cd "$(dirname "$test_bin")" && pwd)/$(basename "$test_bin")
 root=$(cd "$(dirname "$0")/../../.." && pwd)
-. "$root/scripts/scenarios/helpers/wait-helpers.x11.sh"
+. "$root/scripts/scenarios/helpers/wait-helpers.linux.sh"
 out=$(mktemp -d "${TMPDIR:-/tmp}/fidget-scenario-overlay-focus-x11-$(date +%Y%m%d-%H%M%S)-XXXX")
 mkdir -p "$out/home/.local/share/fidget" "$out/characters" "$out/icewm-home"
 log="$out/home/.local/share/fidget/process.log" marks="$out/harness.log" results="$out/results.txt"

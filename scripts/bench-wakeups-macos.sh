@@ -8,8 +8,8 @@
 
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
-# shellcheck source=scripts/scenarios/helpers/wait-helpers.mac.sh
-. scripts/scenarios/helpers/wait-helpers.mac.sh
+# shellcheck source=scripts/scenarios/helpers/wait-helpers.macos.sh
+. scripts/scenarios/helpers/wait-helpers.macos.sh
 
 BINARY=""
 SCENARIO=""

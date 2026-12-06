@@ -12,7 +12,7 @@
 #   it; `--probe-harness` then ends a turn on a fresh session and again on the
 #   resumed one.
 #
-# Usage: antigravity-sign-in.sh --go <fidget binary> <dir holding agy_acp_server.par>
+# Usage: antigravity-sign-in.macos.sh --go <fidget binary> <dir holding agy_acp_server.par>
 # Without --go it prints this header, which is the takeover prompt, and exits 2.
 # Your own ~/.gemini is never read: the server gets a fresh GEMINI_HOME that the
 # run deletes on exit, sign-in tokens included.
@@ -22,8 +22,8 @@ if [ "${1:-}" != --go ]; then
   sed -n '2,/^[^#]/s/^# \{0,1\}//p' "$0" || true
   exit 2
 fi
-bin=${2:?usage: antigravity-sign-in.sh --go <fidget binary> <server dir>}
-server_dir=$(cd "${3:?usage: antigravity-sign-in.sh --go <fidget binary> <server dir>}" && pwd)
+bin=${2:?usage: antigravity-sign-in.macos.sh --go <fidget binary> <server dir>}
+server_dir=$(cd "${3:?usage: antigravity-sign-in.macos.sh --go <fidget binary> <server dir>}" && pwd)
 [ -x "$server_dir/agy_acp_server.par" ] || {
   echo "no agy_acp_server.par in $server_dir" >&2
   exit 1

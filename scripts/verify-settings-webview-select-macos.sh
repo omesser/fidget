@@ -7,8 +7,8 @@ set -uo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root" || exit 1
-# shellcheck source=scripts/scenarios/helpers/wait-helpers.mac.sh
-. "$root/scripts/scenarios/helpers/wait-helpers.mac.sh"
+# shellcheck source=scripts/scenarios/helpers/wait-helpers.macos.sh
+. "$root/scripts/scenarios/helpers/wait-helpers.macos.sh"
 
 bin="${FIDGET_VERIFY_BIN:-$root/target/debug/fidget}"
 out="$root/.verify/settings-webview-select-$(date +%Y%m%d-%H%M%S)"
