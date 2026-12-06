@@ -17,7 +17,7 @@ for (const [entrypoint, helpers] of contracts) {
     const executableSource = source.replace(/^\s*#.*$/gm, "");
     assert.match(
       executableSource,
-      /^\s*(?:source|\.)\s+.*wait-helpers\.mac\.sh/m,
+      /^\s*(?:source|\.)\s+.*wait-helpers\.macos\.sh/m,
       "loads the shared macOS wait helpers",
     );
     for (const helper of helpers) {

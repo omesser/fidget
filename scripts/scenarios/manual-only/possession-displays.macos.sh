@@ -15,7 +15,7 @@
 #   there; a click away pauses it, and a click on the card on that display
 #   resumes it; Escape releases possession.
 # Skips (exit 2) when no display sits beside the sprite's at its height.
-# Usage: possession-displays.sh --go <fidget binary>
+# Usage: possession-displays.macos.sh --go <fidget binary>
 # Without --go it prints this header, which is the takeover prompt, and exits 2.
 set -euo pipefail
 
@@ -23,10 +23,10 @@ if [ "${1:-}" != --go ]; then
   sed -n '2,/^[^#]/s/^# \{0,1\}//p' "$0" || true
   exit 2
 fi
-bin=${2:?usage: possession-displays.sh --go <fidget binary>}
+bin=${2:?usage: possession-displays.macos.sh --go <fidget binary>}
 root=$(cd "$(dirname "$0")/../../.." && pwd)
 tools="${TMPDIR:-/tmp}/fidget-scenario-tools"
-. "$root/scripts/scenarios/helpers/wait-helpers.mac.sh"
+. "$root/scripts/scenarios/helpers/wait-helpers.macos.sh"
 out=$(mktemp -d "${TMPDIR:-/tmp}/fidget-scenario-possession-displays-$(date +%Y%m%d-%H%M%S)-XXXX")
 mkdir -p "$out/home" "$tools"
 seed_tour_shown "$out/home"

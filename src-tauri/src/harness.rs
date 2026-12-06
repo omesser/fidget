@@ -4722,7 +4722,7 @@ mod tests {
                             }
                             stop(&id, "end_turn");
                         }
-                        // `scripts/scenarios/ci/streaming-bubble.sh`. `hold=`
+                        // `scripts/scenarios/ci/streaming-bubble.macos.sh`. `hold=`
                         // pauses after words 2 and 5 for the leaf's captures;
                         // 10 s bounds a leaf that never opens it.
                         "scenario-streaming" => {
@@ -4756,7 +4756,7 @@ mod tests {
                             chunk(&session, "Hello");
                             stop(&id, "end_turn");
                         }
-                        // `scripts/scenarios/ci/tool-narration.sh`. grok's wire:
+                        // `scripts/scenarios/ci/tool-narration.macos.sh`. grok's wire:
                         // no `messageId`, planning, a tool call, then a reply
                         // whose `behavior:` line carries its dialogue. The ask
                         // opens Chat so the leaf can read the Thinking row.
@@ -4786,7 +4786,7 @@ mod tests {
                             stop(&id, "end_turn");
                             record(count, "replied");
                         }
-                        // `scripts/scenarios/ci/thinking-row.sh`. The first turn
+                        // `scripts/scenarios/ci/thinking-row.macos.sh`. The first turn
                         // asks, so Chat opens by itself, and its end cancels
                         // the ask. Later turns think slowly enough to capture.
                         "scenario-thinking" if prompts == 1 => {
@@ -12196,7 +12196,7 @@ mod tests {
         }
     }
 
-    /// `scripts/scenarios/ci/question-bubble.sh` fixture. The first turn asks for
+    /// `scripts/scenarios/ci/question-bubble.macos.sh` fixture. The first turn asks for
     /// permission and the Harness waits on the answer, putting the Instance in
     /// the awaiting-user state. The mark proves the ask is sent.
     #[test]

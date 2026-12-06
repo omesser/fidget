@@ -22,7 +22,7 @@ fi
 bin=${2:?usage: thinking-row.x11.sh --go <fidget binary> <fidget test binary>}
 test_bin=${3:?usage: thinking-row.x11.sh --go <fidget binary> <fidget test binary>}
 root=$(cd "$(dirname "$0")/../../.." && pwd)
-. "$root/scripts/scenarios/helpers/wait-helpers.x11.sh"
+. "$root/scripts/scenarios/helpers/wait-helpers.linux.sh"
 
 fail() {
   echo "FAIL: $*" >&2

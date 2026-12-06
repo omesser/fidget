@@ -349,7 +349,7 @@ pub(crate) fn emit_chat_notice(app: &tauri::AppHandle, instance: &str, text: Str
 struct PendingAsks(Mutex<Pending>);
 
 /// Chats the user minimized, by label, so each minimize and restore logs once
-/// (`chat-level.sh` counts them) and a focus change can settle the window level.
+/// (`chat-level.macos.sh` counts them) and a focus change can settle the window level.
 #[derive(Default)]
 struct MinimizedChats(Mutex<HashSet<String>>);
 

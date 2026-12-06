@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { tempDir } from "./temp-path.js";
 
-const script = join(import.meta.dirname, "..", "scripts", "e2e-scope.mjs");
+const script = join(import.meta.dirname, "..", ".github", "scripts", "e2e-scope.mjs");
 
 // A scenario tree: each key a path under the repository, each value its text.
 function repo(t, files) {
@@ -34,7 +34,7 @@ test("a changed leaf runs only that leaf", (t) => {
 
 test("a leaf of another platform runs nothing", (t) => {
   const dir = repo(t, {
-    [`${ci}/thinking-row.sh`]: "",
+    [`${ci}/thinking-row.macos.sh`]: "",
     [`${ci}/thinking-row.x11.sh`]: "",
     [`${ci}/thinking-row.win.ps1`]: "",
   });
@@ -60,8 +60,8 @@ test("a helper a leaf uses runs every leaf", (t) => {
 
 test("a helper another helper loads runs every leaf", (t) => {
   const dir = repo(t, {
-    [`${ci}/chat-level.sh`]: `. "$root/scripts/scenarios/helpers/wait-helpers.mac.sh"\n`,
-    [`${helpers}/wait-helpers.mac.sh`]: `. "$(dirname "$0")/wait-helpers.sh"\n`,
+    [`${ci}/chat-level.macos.sh`]: `. "$root/scripts/scenarios/helpers/wait-helpers.macos.sh"\n`,
+    [`${helpers}/wait-helpers.macos.sh`]: `. "$(dirname "$0")/wait-helpers.sh"\n`,
     [`${helpers}/wait-helpers.sh`]: "",
   });
   assert.equal(scope(dir, "macos", [`${helpers}/wait-helpers.sh`]), "run=true\nscenarios=\n");
@@ -70,17 +70,17 @@ test("a helper another helper loads runs every leaf", (t) => {
 test("a helper only another platform loads runs nothing", (t) => {
   const dir = repo(t, {
     [`${ci}/thinking-row.win.ps1`]: `. "$PSScriptRoot/../helpers/wait-helpers.win.ps1"\n`,
-    [`${ci}/thinking-row.x11.sh`]: `. "$root/scripts/scenarios/helpers/wait-helpers.x11.sh"\n`,
+    [`${ci}/thinking-row.x11.sh`]: `. "$root/scripts/scenarios/helpers/wait-helpers.linux.sh"\n`,
     [`${helpers}/wait-helpers.win.ps1`]: "",
-    [`${helpers}/wait-helpers.x11.sh`]: "",
+    [`${helpers}/wait-helpers.linux.sh`]: "",
   });
-  assert.equal(scope(dir, "windows", [`${helpers}/wait-helpers.x11.sh`]), "run=false\nscenarios=\n");
+  assert.equal(scope(dir, "windows", [`${helpers}/wait-helpers.linux.sh`]), "run=false\nscenarios=\n");
 });
 
 test("a tool in scripts/ a leaf builds runs every leaf", (t) => {
   const dir = repo(t, {
-    [`${ci}/chat-level.sh`]: `swiftc -o "$tools/ax" "$root/scripts/ax-settings.swift"\n`,
-    [`${ci}/thinking-row.sh`]: "",
+    [`${ci}/chat-level.macos.sh`]: `swiftc -o "$tools/ax" "$root/scripts/ax-settings.swift"\n`,
+    [`${ci}/thinking-row.macos.sh`]: "",
     "scripts/ax-settings.swift": "",
   });
   assert.equal(scope(dir, "macos", ["scripts/ax-settings.swift"]), "run=true\nscenarios=\n");

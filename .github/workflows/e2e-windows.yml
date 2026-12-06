@@ -44,7 +44,9 @@ jobs:
         uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: scripts
+          sparse-checkout: |
+            .github/scripts
+            scripts
 
       - name: Pick the leaves to run
         id: scope
@@ -60,7 +62,7 @@ jobs:
             printf 'run=true\nscenarios=%s\n' "$SCENARIOS" | tee -a "$GITHUB_OUTPUT"
           else
             gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename' \
-              | node scripts/e2e-scope.mjs windows | tee -a "$GITHUB_OUTPUT"
+              | node .github/scripts/e2e-scope.mjs windows | tee -a "$GITHUB_OUTPUT"
           fi
 
   e2e-windows:

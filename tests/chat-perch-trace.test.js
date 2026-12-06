@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { tempDir } from "./temp-path.js";
 
-const script = fileURLToPath(new URL("../scripts/scenarios/manual-only/chat-perch.sh", import.meta.url));
+const script = fileURLToPath(new URL("../scripts/scenarios/manual-only/chat-perch.macos.sh", import.meta.url));
 
 function check(t, trace, firstLine = 2, instance = "character-a") {
   const log = join(tempDir(t, "fidget-perch-trace-"), "app.log");

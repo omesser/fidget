@@ -57,7 +57,7 @@ enum Commands {
     /// Run one `scripts/scenarios/{ci,manual-only}` leaf for this host. Without `--go`, print
     /// its takeover header and skip.
     Scenario {
-        /// Scenario name. macOS is `<name>.sh`, X11 `<name>.x11.sh`, Windows `<name>.win.ps1`.
+        /// Scenario name. macOS is `<name>.macos.sh`, X11 `<name>.x11.sh`, Windows `<name>.win.ps1`.
         name: String,
         /// The owner said go for this run: build the binaries and take over the GUI.
         #[arg(long)]

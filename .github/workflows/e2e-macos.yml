@@ -44,7 +44,9 @@ jobs:
         uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: scripts
+          sparse-checkout: |
+            .github/scripts
+            scripts
 
       - name: Pick the leaves to run
         id: scope
@@ -60,7 +62,7 @@ jobs:
             printf 'run=true\nscenarios=%s\n' "$SCENARIOS" | tee -a "$GITHUB_OUTPUT"
           else
             gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename' \
-              | node scripts/e2e-scope.mjs macos | tee -a "$GITHUB_OUTPUT"
+              | node .github/scripts/e2e-scope.mjs macos | tee -a "$GITHUB_OUTPUT"
           fi
 
   e2e-macos:
@@ -100,7 +102,7 @@ jobs:
           FIDGET_DIRECTOR_API_KEY: x
         run: |
           root=$PWD log="$RUNNER_TEMP/warmup.log"
-          . scripts/scenarios/helpers/wait-helpers.mac.sh
+          . scripts/scenarios/helpers/wait-helpers.macos.sh
           seed_tour_shown "$RUNNER_TEMP/warmup/home"
           HOME="$RUNNER_TEMP/warmup/home" FIDGET_TRACE_FRAMES=1 \
             target/debug/fidget > "$log" 2>&1 &
@@ -128,9 +130,8 @@ jobs:
             read -ra names <<< "$SCENARIOS"
           else
             names=()
-            for leaf in scripts/scenarios/ci/*.sh; do
-              case $leaf in *.x11.sh) continue ;; esac
-              names+=("$(basename "$leaf" .sh)")
+            for leaf in scripts/scenarios/ci/*.macos.sh; do
+              names+=("$(basename "$leaf" .macos.sh)")
             done
           fi
           [ "${#names[@]}" -gt 0 ] || { echo "no leaf to run"; exit 1; }

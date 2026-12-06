@@ -9,8 +9,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WORKSPACE_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 # shellcheck source=scripts/lib/x11.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib/x11.sh"
-# shellcheck source=scripts/scenarios/helpers/wait-helpers.x11.sh
-source "$SCRIPT_DIR/scenarios/helpers/wait-helpers.x11.sh"
+# shellcheck source=scripts/scenarios/helpers/wait-helpers.linux.sh
+source "$SCRIPT_DIR/scenarios/helpers/wait-helpers.linux.sh"
 root_events() { stdbuf -oL xprop -root -spy; }
 
 [ -n "${DISPLAY:-}" ] || fail "DISPLAY not set. Run under X11 or Xvfb."

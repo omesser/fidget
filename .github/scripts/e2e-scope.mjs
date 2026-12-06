@@ -1,17 +1,16 @@
 // Which e2e leaves a pull request's changes call for, on one platform.
-// Usage: node scripts/e2e-scope.mjs <windows|linux|macos> < changed-paths
+// Usage: node .github/scripts/e2e-scope.mjs <windows|linux|macos> < changed-paths
 // Prints `run=` and `scenarios=` lines for $GITHUB_OUTPUT; an empty
 // `scenarios` with `run=true` means every leaf.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename } from "node:path";
 
 const platform = process.argv[2];
-const suffix = { windows: ".win.ps1", linux: ".x11.sh", macos: ".sh" }[platform];
+const suffix = { windows: ".win.ps1", linux: ".x11.sh", macos: ".macos.sh" }[platform];
 const ci = "scripts/scenarios/ci/";
 const helpers = "scripts/scenarios/helpers/";
 
-// macOS leaves are the `.sh` ones that are not Linux's `.x11.sh`.
-const isLeaf = (name) => name.endsWith(suffix) && !(platform === "macos" && name.endsWith(".x11.sh"));
+const isLeaf = (name) => name.endsWith(suffix);
 
 const changed = readFileSync(0, "utf8").split("\n").filter(Boolean);
 const leaves = changed
@@ -19,7 +18,7 @@ const leaves = changed
   .filter((path) => path.startsWith(ci) && isLeaf(path) && existsSync(path))
   .map((path) => path.slice(ci.length, -suffix.length));
 
-// Whole names only: `wait-helpers.mac.sh` does not mention `wait-helpers.sh`.
+// Whole names only: `wait-helpers.macos.sh` does not mention `wait-helpers.sh`.
 const escape = (text) => text.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
 const mentions = (text, file) => new RegExp(`(?<![\\w.-])${escape(file)}(?![\\w-])`).test(text);
 

@@ -44,7 +44,9 @@ jobs:
         uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: scripts
+          sparse-checkout: |
+            .github/scripts
+            scripts
 
       - name: Pick the leaves to run
         id: scope
@@ -60,7 +62,7 @@ jobs:
             printf 'run=true\nscenarios=%s\n' "$SCENARIOS" | tee -a "$GITHUB_OUTPUT"
           else
             gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename' \
-              | node scripts/e2e-scope.mjs linux | tee -a "$GITHUB_OUTPUT"
+              | node .github/scripts/e2e-scope.mjs linux | tee -a "$GITHUB_OUTPUT"
           fi
 
   e2e-linux:
@@ -136,7 +138,7 @@ jobs:
           # run past 3 s itself, so this one wait gets 30 s, as on macOS.
           (
             root=$PWD log="$TMPDIR/warmup.log"
-            . scripts/scenarios/helpers/wait-helpers.x11.sh
+            . scripts/scenarios/helpers/wait-helpers.linux.sh
             HOME="$TMPDIR/warmup/home" FIDGET_HARNESS=true FIDGET_TRACE_FRAMES=1 \
               target/debug/fidget > "$log" 2>&1 &
             pid=$!
