@@ -13,7 +13,7 @@
 #   before the click; the click hands exactly https://nodejs.org/ to `open`;
 #   Chat still shows the landing after it, so the webview did not navigate.
 #
-# Usage: landing-link-click.sh --go <fidget binary>
+# Usage: landing-link-click.macos.sh --go <fidget binary>
 # Without --go it prints this header, which is the takeover prompt, and exits 2.
 set -euo pipefail
 
@@ -21,9 +21,9 @@ if [ "${1:-}" != --go ]; then
   sed -n '2,/^[^#]/s/^# \{0,1\}//p' "$0" || true
   exit 2
 fi
-bin=${2:?usage: landing-link-click.sh --go <fidget binary>}
+bin=${2:?usage: landing-link-click.macos.sh --go <fidget binary>}
 root=$(cd "$(dirname "$0")/../../.." && pwd)
-. "$root/scripts/scenarios/helpers/wait-helpers.mac.sh"
+. "$root/scripts/scenarios/helpers/wait-helpers.macos.sh"
 out="${TMPDIR:-/tmp}/fidget-scenario-landing-link-click-$(date +%Y%m%d-%H%M%S)"
 tools="${TMPDIR:-/tmp}/fidget-scenario-tools"
 mkdir -p "$out/home" "$out/bin" "$tools"

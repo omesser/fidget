@@ -27,7 +27,7 @@ for tool in Xvfb xfwm4 xprop xdotool xwininfo picom python3 stdbuf flock; do
   }
 done
 root=$(cd "$(dirname "$0")/../../.." && pwd)
-. "$root/scripts/scenarios/helpers/wait-helpers.x11.sh"
+. "$root/scripts/scenarios/helpers/wait-helpers.linux.sh"
 out=$(mktemp -d "${TMPDIR:-/tmp}/fidget-scenario-see-through-chat-x11-$(date +%Y%m%d-%H%M%S)-XXXX")
 mkdir -p "$out/characters"
 results="$out/results.txt"

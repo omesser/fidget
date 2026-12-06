@@ -24,7 +24,7 @@ if [ "${1:-}" != --go ]; then
 fi
 bin=${2:?usage: poke-mid-climb.x11.sh --go <fidget binary>}
 root=$(cd "$(dirname "$0")/../../.." && pwd)
-. "$root/scripts/scenarios/helpers/wait-helpers.x11.sh"
+. "$root/scripts/scenarios/helpers/wait-helpers.linux.sh"
 
 fail() {
   echo "FAIL: $*" >&2

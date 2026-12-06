@@ -27,7 +27,7 @@ fi
 bin=${2:?usage: possession-live.x11.sh --go <fidget binary> <fidget test binary>}
 test_bin=${3:?usage: possession-live.x11.sh --go <fidget binary> <fidget test binary>}
 root=$(cd "$(dirname "$0")/../../.." && pwd)
-. "$root/scripts/scenarios/helpers/wait-helpers.x11.sh"
+. "$root/scripts/scenarios/helpers/wait-helpers.linux.sh"
 . "$root/scripts/scenarios/helpers/possession-live-check.sh"
 
 fail() {

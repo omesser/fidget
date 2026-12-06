@@ -13,7 +13,7 @@
 #   A minimized Chat logs that it is minimized, and logs that it is not once
 #   restored, focused or not.
 #
-# Usage: chat-level.sh --go <fidget binary> <fidget test binary>
+# Usage: chat-level.macos.sh --go <fidget binary> <fidget test binary>
 # Without --go it prints this header, which is the takeover prompt, and exits 2.
 set -euo pipefail
 
@@ -21,12 +21,12 @@ if [ "${1:-}" != --go ]; then
   sed -n '2,/^[^#]/s/^# \{0,1\}//p' "$0" || true
   exit 2
 fi
-bin=${2:?usage: chat-level.sh --go <fidget binary> <fidget test binary>}
-test_bin=${3:?usage: chat-level.sh --go <fidget binary> <fidget test binary>}
+bin=${2:?usage: chat-level.macos.sh --go <fidget binary> <fidget test binary>}
+test_bin=${3:?usage: chat-level.macos.sh --go <fidget binary> <fidget test binary>}
 # Absolute: the Harness spawns in the data folder, so a relative path misses.
 test_bin=$(cd "$(dirname "$test_bin")" && pwd)/$(basename "$test_bin")
 root=$(cd "$(dirname "$0")/../../.." && pwd)
-. "$root/scripts/scenarios/helpers/wait-helpers.mac.sh"
+. "$root/scripts/scenarios/helpers/wait-helpers.macos.sh"
 out="${TMPDIR:-/tmp}/fidget-scenario-chat-level-$(date +%Y%m%d-%H%M%S)"
 tools="${TMPDIR:-/tmp}/fidget-scenario-tools"
 mkdir -p "$out/home/Library/Application Support/fidget" "$tools"

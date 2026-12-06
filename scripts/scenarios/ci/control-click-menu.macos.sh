@@ -12,7 +12,7 @@
 # Asserts: the Control-click lands as Menu, and the open menu's Accessibility
 #   items include Chat…, Settings… and Quit.
 #
-# Usage: control-click-menu.sh --go <fidget binary> <fidget test binary>
+# Usage: control-click-menu.macos.sh --go <fidget binary> <fidget test binary>
 # Without --go it prints this header, which is the takeover prompt, and exits 2.
 set -euo pipefail
 
@@ -20,11 +20,11 @@ if [ "${1:-}" != --go ]; then
   sed -n '2,/^[^#]/s/^# \{0,1\}//p' "$0" || true
   exit 2
 fi
-bin=${2:?usage: control-click-menu.sh --go <fidget binary> <fidget test binary>}
-test_bin=${3:?usage: control-click-menu.sh --go <fidget binary> <fidget test binary>}
+bin=${2:?usage: control-click-menu.macos.sh --go <fidget binary> <fidget test binary>}
+test_bin=${3:?usage: control-click-menu.macos.sh --go <fidget binary> <fidget test binary>}
 test_bin=$(cd "$(dirname "$test_bin")" && pwd)/$(basename "$test_bin")
 root=$(cd "$(dirname "$0")/../../.." && pwd)
-. "$root/scripts/scenarios/helpers/wait-helpers.mac.sh"
+. "$root/scripts/scenarios/helpers/wait-helpers.macos.sh"
 out="${TMPDIR:-/tmp}/fidget-scenario-control-click-menu-$(date +%Y%m%d-%H%M%S)"
 tools="${TMPDIR:-/tmp}/fidget-scenario-tools"
 mkdir -p "$out/home" "$tools"

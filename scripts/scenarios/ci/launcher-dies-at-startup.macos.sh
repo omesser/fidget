@@ -14,7 +14,7 @@
 #   under FIDGET_HARNESS, launches the Harness again at once. Copy, labels and
 #   capture are chat-landing-format.test.js's and the Rust tests'.
 #
-# Usage: launcher-dies-at-startup.sh --go <fidget binary> <fidget test binary>
+# Usage: launcher-dies-at-startup.macos.sh --go <fidget binary> <fidget test binary>
 # Without --go it prints this header, which is the takeover prompt, and exits 2.
 set -euo pipefail
 
@@ -22,12 +22,12 @@ if [ "${1:-}" != --go ]; then
   sed -n '2,/^[^#]/s/^# \{0,1\}//p' "$0" || true
   exit 2
 fi
-bin=${2:?usage: launcher-dies-at-startup.sh --go <fidget binary> <fidget test binary>}
-test_bin=${3:?usage: launcher-dies-at-startup.sh --go <fidget binary> <fidget test binary>}
+bin=${2:?usage: launcher-dies-at-startup.macos.sh --go <fidget binary> <fidget test binary>}
+test_bin=${3:?usage: launcher-dies-at-startup.macos.sh --go <fidget binary> <fidget test binary>}
 # Absolute: the Harness spawns in the data folder, so a relative path misses.
 test_bin=$(cd "$(dirname "$test_bin")" && pwd)/$(basename "$test_bin")
 root=$(cd "$(dirname "$0")/../../.." && pwd)
-. "$root/scripts/scenarios/helpers/wait-helpers.mac.sh"
+. "$root/scripts/scenarios/helpers/wait-helpers.macos.sh"
 out="${TMPDIR:-/tmp}/fidget-scenario-launcher-dies-at-startup-$(date +%Y%m%d-%H%M%S)"
 tools="${TMPDIR:-/tmp}/fidget-scenario-tools"
 mkdir -p "$out/home" "$tools"

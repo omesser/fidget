@@ -18,7 +18,7 @@ struct Leaf {
 }
 
 /// A scenario name and the host scripts that implement it.
-/// macOS is `name.sh`, X11 is `name.x11.sh`, Windows is `name.win.ps1`.
+/// macOS is `name.macos.sh`, X11 is `name.x11.sh`, Windows is `name.win.ps1`.
 struct IndexedScenario {
     name: String,
     macos: Option<Leaf>,
@@ -57,7 +57,7 @@ fn host_label(os: &str) -> &str {
     }
 }
 
-/// `thinking-row.sh` is macOS, `thinking-row.x11.sh` is X11, `thinking-row.win.ps1` is Windows.
+/// `thinking-row.macos.sh` is macOS, `thinking-row.x11.sh` is X11, `thinking-row.win.ps1` is Windows.
 fn scenario_file(file_name: &str) -> Option<(String, &'static str)> {
     if let Some(name) = file_name.strip_suffix(".x11.sh") {
         return Some((name.to_string(), "linux"));
@@ -65,7 +65,7 @@ fn scenario_file(file_name: &str) -> Option<(String, &'static str)> {
     if let Some(name) = file_name.strip_suffix(".win.ps1") {
         return Some((name.to_string(), "windows"));
     }
-    if let Some(name) = file_name.strip_suffix(".sh") {
+    if let Some(name) = file_name.strip_suffix(".macos.sh") {
         return Some((name.to_string(), "macos"));
     }
     None
@@ -289,7 +289,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         fs::create_dir(dir.path().join("ci")).unwrap();
         fs::write(
-            dir.path().join("ci/thinking-row.sh"),
+            dir.path().join("ci/thinking-row.macos.sh"),
             "# Scenario: thinking-row (macOS)\n",
         )
         .unwrap();
@@ -308,7 +308,7 @@ mod tests {
             .as_ref()
             .unwrap()
             .path
-            .ends_with("thinking-row.sh"));
+            .ends_with("thinking-row.macos.sh"));
         assert!(indexed[0]
             .linux
             .as_ref()
@@ -318,6 +318,19 @@ mod tests {
         assert!(indexed[0].windows.is_none());
         assert!(indexed[0].header_text("linux").contains("(X11)"));
         assert!(indexed[0].header_text("macos").contains("(macOS)"));
+    }
+
+    #[test]
+    fn a_plain_sh_is_shared_not_a_macos_leaf() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir(dir.path().join("ci")).unwrap();
+        fs::write(
+            dir.path().join("ci/thinking-row.sh"),
+            "# Scenario: thinking-row (macOS)\n",
+        )
+        .unwrap();
+
+        assert!(index_scenarios(dir.path()).is_empty());
     }
 
     #[test]
@@ -996,7 +1009,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn possession_live_macos_fails_on_each_broken_assertion() {
-        fixture_cases("possession-live.sh", LIVE_GOOD, LIVE_CASES);
+        fixture_cases("possession-live.macos.sh", LIVE_GOOD, LIVE_CASES);
     }
 
     #[cfg(windows)]
@@ -1245,7 +1258,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn poke_mid_climb_fails_on_each_broken_assertion() {
-        fixture_cases("poke-mid-climb.sh", CLIMB_GOOD, CLIMB_CASES);
+        fixture_cases("poke-mid-climb.macos.sh", CLIMB_GOOD, CLIMB_CASES);
     }
 
     #[cfg(unix)]

@@ -11,7 +11,7 @@
 #   link with Open and Decline; after Open, codex opens a session and Chat's
 #   mind line names it.
 #
-# Usage: codex-sign-in-link.sh --go <fidget binary>
+# Usage: codex-sign-in-link.macos.sh --go <fidget binary>
 # Without --go it prints this header, which is the takeover prompt, and exits 2.
 # Your own ~/.codex is never read: codex gets a fresh CODEX_HOME that the run
 # deletes on exit, sign-in tokens included.
@@ -21,9 +21,9 @@ if [ "${1:-}" != --go ]; then
   sed -n '2,/^[^#]/s/^# \{0,1\}//p' "$0" || true
   exit 2
 fi
-bin=${2:?usage: codex-sign-in-link.sh --go <fidget binary>}
+bin=${2:?usage: codex-sign-in-link.macos.sh --go <fidget binary>}
 root=$(cd "$(dirname "$0")/../../.." && pwd)
-. "$root/scripts/scenarios/helpers/wait-helpers.mac.sh"
+. "$root/scripts/scenarios/helpers/wait-helpers.macos.sh"
 out="${TMPDIR:-/tmp}/fidget-scenario-codex-sign-in-link-$(date +%Y%m%d-%H%M%S)"
 tools="${TMPDIR:-/tmp}/fidget-scenario-tools"
 mkdir -p "$out/home" "$tools/npm-cache"

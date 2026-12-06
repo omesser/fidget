@@ -9,10 +9,16 @@ run one: set up, post the prompt, and wait for a go-ahead for that run.
 
 | Folder | Holds |
 |---|---|
-| `ci/` | Leaves a CI job runs. The `e2e-windows` workflow runs every `ci/*.win.ps1`, `e2e-linux` every `ci/*.x11.sh` and `e2e-macos` every other `ci/*.sh`, each on a hosted runner. |
+| `ci/` | Leaves a CI job runs. The `e2e-windows` workflow runs every `ci/*.win.ps1`, `e2e-linux` every `ci/*.x11.sh` and `e2e-macos` every `ci/*.macos.sh`, each on a hosted runner. A pull request that changes a leaf runs it; one that changes a helper, or a tool in `scripts/` they load, runs every leaf of each platform whose leaves load it. |
 | `manual-only/` | Every other leaf. Until a leaf passes in an automatic run, treat it as manual: some need a person or a second display, and the rest wait for a CI job on their platform. |
 | `helpers/` | Waits, the fixture Harness launcher, and the Swift and Python tools the leaves share. |
 | `fixtures/` | Saved dumps and traces for each leaf's fixture mode. |
+
+A leaf's suffix names its platform: `.macos.sh`, `.x11.sh` (it drives an X
+server) or `.win.ps1`. `fidget-verify` and the e2e workflows read no other file
+as a leaf. A helper may carry a suffix too, as the wait helpers do, and
+`.linux.sh` marks a Linux helper not tied to X11. A plain `.sh` is shared, and
+never a leaf.
 
 A scenario's leaves can sit in both leaf folders: `chat-close-pill-type.x11.sh`
 is in `ci/`, its macOS and Windows leaves in `manual-only/`. `fidget-verify
@@ -40,20 +46,20 @@ go to the script after the binaries, as in `scenario hero-gif --go --
 --harness claude`. The exit code is `fidget-verify`'s: 0 passed, 1 failed, 2
 skipped or printed the header, 3 a tool error.
 
-`chat-header-narrow.sh` takes the same two binaries. It resizes Chat to 420,
+`chat-header-narrow.macos.sh` takes the same two binaries. It resizes Chat to 420,
 360 and 320 points and checks that the header keeps one row and never scrolls
 sideways.
 
-`chat-glass.sh` takes the same two binaries. It opens Glass Chat over a
+`chat-glass.macos.sh` takes the same two binaries. It opens Glass Chat over a
 full-screen stripes window from `stripes-window.swift`. It checks the window's
 median alpha and that the stripes show through blurred, so an opaque window, a
 doubled tint or a lost blur fails. `pixel-stats.swift` reads both numbers.
 
-`chat-level.sh` takes the same two binaries. It checks that Chat stays at
+`chat-level.macos.sh` takes the same two binaries. It checks that Chat stays at
 layer 0 while focused (a Perch under the overlay), and that minimizing Chat,
 focused or not, logs the change.
 
-`chat-perch.sh` checks all four macOS acceptance cases from #1502: focused
+`chat-perch.macos.sh` checks all four macOS acceptance cases from #1502: focused
 Chat stays at layer 0, the Character perches on its ledge, the composer accepts
 a click and typing, and the bubble's chat button works while overlapping Chat.
 Every click is preceded by an Accessibility check of its owning process and
@@ -66,7 +72,7 @@ Prepare before requesting the screen:
 ```sh
 cargo build -p fidget -p fidget-verify
 cargo test -p fidget --no-run
-bash scripts/scenarios/manual-only/chat-perch.sh --prepare
+bash scripts/scenarios/manual-only/chat-perch.macos.sh --prepare
 cargo run -p fidget-verify -- scenario chat-perch
 ```
 
@@ -76,27 +82,27 @@ regions can include desktop content above Chat; inspect them before publishing.
 `node --test tests/chat-perch-trace.test.js` tests the log assertion without
 launching an app, including stale and wrong-Character events.
 
-`question-bubble.sh` takes the same two binaries. Its fixture asks a permission
+`question-bubble.macos.sh` takes the same two binaries. Its fixture asks a permission
 question on the first turn, then the scenario pokes the sprite at the position
 the frame trace logs. It checks that no question cue shows before the Poke, and
 that after it the bubble reads "Question for you in the" with a `chat` link
 button.
 
-`streaming-bubble.sh` takes the same two binaries. Its fixture answers the
+`streaming-bubble.macos.sh` takes the same two binaries. Its fixture answers the
 first wake one word at a time. It photographs the region around the sprite
 twice mid-reply and once after, and checks from the overlay's Accessibility
 dump that the bubble grows, never shows the Behavior name, and ends on the
 whole line, and from the frame trace that `talk` plays while it grows. It has
 no X11 or Windows leaf yet.
 
-`tool-narration.sh` takes the same two binaries. Its fixture replies the way
+`tool-narration.macos.sh` takes the same two binaries. Its fixture replies the way
 grok does: planning, a tool call, then `behavior: walk` with the dialogue on
 its line, and no `messageId`. It checks from the overlay's and Chat's
 Accessibility dumps that both say only the dialogue, never the planning or
 the marker, and that Chat has a Thinking row. It has no X11 or Windows leaf
 yet.
 
-`poke-mid-climb.sh` takes only the app binary and runs no Harness. It throws
+`poke-mid-climb.macos.sh` takes only the app binary and runs no Harness. It throws
 the sprite at a display's side edge with a real drag
 (`scripts/scenarios/helpers/throw-sprite.swift`), then clicks it until one click lands
 as a Poke while it climbs. From the frame trace, it checks that the Poke
@@ -106,7 +112,7 @@ by 3.5 s (`poke-mid-climb-check.py`). Set `FIDGET_SCENARIO_TRACE` to a saved
 app log to run only the check, as `fixtures/poke-mid-climb-trace.txt` does in
 `crates/verify`.
 
-`possession-keyup.sh` takes only the app binary and runs no Harness. It
+`possession-keyup.macos.sh` takes only the app binary and runs no Harness. It
 right-drags from the sprite onto the Possess row
 (`scripts/scenarios/helpers/possession-input.swift`), and posts arrow key
 edges. From the frame trace, it checks that a held arrow walks the sprite and
@@ -115,7 +121,7 @@ Finder to the front so the keyup lands there, clicks the sprite to give the
 overlay focus back, and checks that the sprite still stands. It has no X11 or
 Windows leaf yet.
 
-`possession-card-drag.sh` takes only the app binary and runs no Harness. It
+`possession-card-drag.macos.sh` takes only the app binary and runs no Harness. It
 possesses the sprite from the menu bar icon's Possess row (`ax open <pid>
 Possess ""`, where an empty title waits for no window), drags the bindings card by its heading with
 `throw-sprite.swift`'s slow drag, clicks a `type-target.swift` window, drags
@@ -125,7 +131,7 @@ comes back, that a plain click on the paused card resumes it in place, that
 an arrow still walks the sprite, and that the next possession seats the
 card in the corner again. It has no X11 or Windows leaf yet.
 
-`launcher-dies-at-startup.sh` takes the same two binaries. Its fixture aborts
+`launcher-dies-at-startup.macos.sh` takes the same two binaries. Its fixture aborts
 on the first launch, the way `npx` does over a broken Node. It opens Chat from
 the menu bar icon's Chat… row, checks that at 420 and 320 points the Harness
 error landing's boxes end inside the window and Error output starts above the
@@ -134,14 +140,14 @@ once. The landing's copy and the capture are unit-tested, not checked here.
 The menu bar icon takes one real click; Chat… and Codex go through AXPress,
 with a click at the control's centre only if AXPress is refused.
 
-`landing-link-click.sh` takes only the app binary: it picks Codex with no
+`landing-link-click.macos.sh` takes only the app binary: it picks Codex with no
 `npx` on `PATH`, so no Harness runs. It opens Chat from the menu bar icon,
 checks that the "Codex needs `npx`" landing draws `npx` and the install link as
 their own elements, then clicks the link. A recording `open` on `PATH` takes
 the hand-off, so the check is that exactly `https://nodejs.org/` reached it and
 that Chat still shows the landing. No browser opens.
 
-`hero-gif.sh` takes the same two binaries and records the display for 45 s
+`hero-gif.macos.sh` takes the same two binaries and records the display for 45 s
 while you throw, poke, double-click and chat with the Character for the README
 hero. Its `--crop` pass re-encodes the saved recording to an MP4 beside it,
 or an animated WebP with `--webp`, and launches nothing. The README embeds the
@@ -185,7 +191,7 @@ starts it cold, and that run says to rerun if it misses a step.
 `fidget-verify scenario <name>` prints the leaf for this host. With `--go` it
 runs that leaf, or skips when this host has none.
 
-`possession-displays` has a macOS `.sh` and a Windows `.win.ps1` leaf. It has
+`possession-displays` has a `.macos.sh` and a `.win.ps1` leaf. It has
 no X11 leaf: Xvfb gives GDK one display (#2147). It needs a display beside the
 sprite's display at the sprite's height, and skips without one. It
 possesses BMO from the menu and holds the arrow toward that display until the
@@ -336,7 +342,7 @@ go-ahead in `docs/agents/gui-takeover.md`.
 
 ## codex-sign-in-link
 
-`codex-sign-in-link.sh` checks the sign-in link against the real codex-acp,
+`codex-sign-in-link.macos.sh` checks the sign-in link against the real codex-acp,
 because the URL elicitation under test is codex-acp's own. It needs a ChatGPT
 account, the network, and you at the keyboard: the terminal prompts each click.
 It takes only the app binary:
@@ -351,7 +357,7 @@ exit, and the tokens with it.
 
 ## antigravity-sign-in
 
-`antigravity-sign-in.sh` checks Chat's Google sign-in against Google's real ACP
+`antigravity-sign-in.macos.sh` checks Chat's Google sign-in against Google's real ACP
 server, because the browser flow under test is the server's own. It needs a
 Google account, the network, and you at the keyboard. It takes the app binary
 and the folder you unzipped the `antigravity-acp` registry archive into:
@@ -383,7 +389,7 @@ The comment block at the top of each scenario, one field per line:
 - Isolated `HOME` under the evidence directory, so a run never reads or writes
   the owner's settings.
 - A fixture Harness from `src-tauri/src/harness.rs`, never a real one and never
-  a stub agent script. The two sign-in scenarios above and `hero-gif.sh
+  a stub agent script. The two sign-in scenarios above and `hero-gif.macos.sh
   --harness claude` are the exceptions.
 - Kill what the run started on exit, and nothing else.
 - Assert and exit non-zero. A count printed for someone to read is not a check.

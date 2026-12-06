@@ -13,7 +13,7 @@
 #   shows the waiting line; once authenticate completes, a session opens and
 #   the waiting line disappears.
 #
-# Usage: sign-in-button.sh --go <fidget binary> <fidget test binary>
+# Usage: sign-in-button.macos.sh --go <fidget binary> <fidget test binary>
 # Without --go it prints this header, which is the takeover prompt, and exits 2.
 set -euo pipefail
 
@@ -21,8 +21,8 @@ if [ "${1:-}" != --go ]; then
   sed -n '2,/^[^#]/s/^# \{0,1\}//p' "$0" || true
   exit 2
 fi
-bin=${2:?usage: sign-in-button.sh --go <fidget binary> <fidget test binary>}
-test_bin=${3:?usage: sign-in-button.sh --go <fidget binary> <fidget test binary>}
+bin=${2:?usage: sign-in-button.macos.sh --go <fidget binary> <fidget test binary>}
+test_bin=${3:?usage: sign-in-button.macos.sh --go <fidget binary> <fidget test binary>}
 # Absolute: the Harness spawns in the data folder, so a relative path misses.
 test_bin=$(cd "$(dirname "$test_bin")" && pwd)/$(basename "$test_bin")
 root=$(cd "$(dirname "$0")/../../.." && pwd)
@@ -40,8 +40,8 @@ fail() {
 
 [ -x "$tools/window-id" ] || swiftc -O "$root/scripts/scenarios/helpers/window-id.swift" -o "$tools/window-id"
 [ "$tools/ax" -nt "$root/scripts/ax-settings.swift" ] || swiftc -O "$root/scripts/ax-settings.swift" -o "$tools/ax"
-# shellcheck source=../helpers/wait-helpers.mac.sh
-. "$root/scripts/scenarios/helpers/wait-helpers.mac.sh"
+# shellcheck source=../helpers/wait-helpers.macos.sh
+. "$root/scripts/scenarios/helpers/wait-helpers.macos.sh"
 build_ax_events
 
 # FIDGET_HARNESS splits on whitespace, so no path in it may hold a space.

@@ -14,7 +14,7 @@
 #   walk stops, the keyup lands in Finder, and once a click hands the overlay
 #   focus back the sprite still stands, so no key is left stuck.
 #
-# Usage: possession-keyup.sh --go <fidget binary>
+# Usage: possession-keyup.macos.sh --go <fidget binary>
 # Without --go it prints this header, which is the takeover prompt, and exits 2.
 set -euo pipefail
 
@@ -22,10 +22,10 @@ if [ "${1:-}" != --go ]; then
   sed -n '2,/^[^#]/s/^# \{0,1\}//p' "$0" || true
   exit 2
 fi
-bin=${2:?usage: possession-keyup.sh --go <fidget binary>}
+bin=${2:?usage: possession-keyup.macos.sh --go <fidget binary>}
 root=$(cd "$(dirname "$0")/../../.." && pwd)
 tools="${TMPDIR:-/tmp}/fidget-scenario-tools"
-. "$root/scripts/scenarios/helpers/wait-helpers.mac.sh"
+. "$root/scripts/scenarios/helpers/wait-helpers.macos.sh"
 out=$(mktemp -d "${TMPDIR:-/tmp}/fidget-scenario-possession-keyup-$(date +%Y%m%d-%H%M%S)-XXXX")
 mkdir -p "$out/home" "$tools"
 seed_tour_shown "$out/home"

@@ -62,7 +62,7 @@ func value(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
     return AXUIElementCopyAttributeValue(element, name as CFString, &out) == .success ? out : nil
 }
 
-// The pop-up menu window sits at layer 100 or above (see control-click-menu.sh).
+// The pop-up menu window sits at layer 100 or above (see control-click-menu.macos.sh).
 func menuWindow() -> CGRect? {
     let info =
         CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: AnyObject]]

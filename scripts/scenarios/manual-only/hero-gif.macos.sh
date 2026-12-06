@@ -11,8 +11,8 @@
 # Asserts: the recording exists and ffprobe reads it. The look is yours to judge
 #   from the contact sheet and the full-frame GIF in the evidence directory.
 #
-# Usage: hero-gif.sh --go <fidget binary> <fidget test binary> [--harness fixture|claude|codex|grok] [--character <id>]
-#        hero-gif.sh --crop x:y:w:h [--webp] <recording.mp4> [<from s> [<length s>]]
+# Usage: hero-gif.macos.sh --go <fidget binary> <fidget test binary> [--harness fixture|claude|codex|grok] [--character <id>]
+#        hero-gif.macos.sh --crop x:y:w:h [--webp] <recording.mp4> [<from s> [<length s>]]
 # Without --go it prints this header, which is the takeover prompt, and exits 2.
 # --harness claude or codex reuses sign-in and npm cache; claude also links the
 #   keychain. Fidget's data stays isolated.
@@ -64,7 +64,7 @@ to_webp() { # <in> <out> <crop filter> <from s> <length s>
 
 case "${1:-}" in
   --crop)
-    crop_usage="usage: hero-gif.sh --crop x:y:w:h [--webp] <recording.mp4> [<from s> [<length s>]]"
+    crop_usage="usage: hero-gif.macos.sh --crop x:y:w:h [--webp] <recording.mp4> [<from s> [<length s>]]"
     crop=${2:?$crop_usage}
     shift 2
     encode=to_mp4 ext=mp4
@@ -87,7 +87,7 @@ case "${1:-}" in
 esac
 shift
 
-usage="usage: hero-gif.sh --go <fidget binary> <fidget test binary> [--harness fixture|claude|codex|grok] [--character <id>]"
+usage="usage: hero-gif.macos.sh --go <fidget binary> <fidget test binary> [--harness fixture|claude|codex|grok] [--character <id>]"
 harness_kind=fixture character=buddy-bot
 bin=${1:?$usage}
 test_bin=${2:?$usage}
