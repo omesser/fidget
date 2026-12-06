@@ -53,16 +53,16 @@ helper in `scripts/scenarios/helpers/` or a tool such as
 it. `.github/scripts/e2e-scope.py` picks them. The e2e labels are for the rest: a
 change to behavior a leaf covers, with no leaf or helper in the diff.
 
-`e2e-windows` runs `.github/workflows/e2e-windows.yml`: every
+`e2e-windows` runs the `e2e-windows` job of `.github/workflows/e2e.yml`: every
 `scripts/scenarios/ci/*.win.ps1` and the anchor scripts, live on a hosted
 runner. It is too heavy for every pull request, so add it when the diff
 touches Windows behavior. Remove and re-add it to run again.
 
-`e2e-linux` runs `.github/workflows/e2e-linux.yml`: every
+`e2e-linux` runs its `e2e-linux` job: every
 `scripts/scenarios/ci/*.x11.sh`, live on a hosted runner's Xvfb display. Add it
 when the diff touches Linux behavior. Remove and re-add it to run again.
 
-`e2e-macos` runs `.github/workflows/e2e-macos.yml`: every macOS leaf in
+`e2e-macos` runs its `e2e-macos` job: every macOS leaf in
 `scripts/scenarios/ci/`, live on a hosted runner. Add it when the diff touches
 macOS behavior. Remove and re-add it to run again.
 

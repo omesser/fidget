@@ -1,20 +1,30 @@
 #!/usr/bin/env python3
-"""Which e2e leaves a pull request's changes call for, on one platform.
+"""Which e2e leaves to run, on which platforms, as a GitHub Actions matrix.
 
 Usage:
-  e2e-scope.py <windows|linux|macos> < changed-paths
+  e2e-scope.py changed < changed-paths
+  e2e-scope.py run <all|linux|macos|windows> [SCENARIOS]
 
-Prints `run=` and `scenarios=` lines for $GITHUB_OUTPUT; an empty
-`scenarios` with `run=true` means every leaf.
+`changed` picks the leaves a pull request's paths call for; `run` takes the
+platforms and leaf names as given, for a label or a dispatch. Prints `run=` and
+`matrix=` lines for $GITHUB_OUTPUT. Each matrix entry is one platform; an
+empty `scenarios` means every leaf.
 """
 
+import json
 import os
 import re
 import sys
 
-SUFFIX = {"windows": ".win.ps1", "linux": ".x11.sh", "macos": ".macos.sh"}
+# Platform: the suffix of its leaves, and the runner they need.
+PLATFORMS = {
+    "linux": (".x11.sh", "ubuntu-latest"),
+    "macos": (".macos.sh", "macos-latest"),
+    "windows": (".win.ps1", "windows-latest"),
+}
 CI = "scripts/scenarios/ci/"
 HELPERS = "scripts/scenarios/helpers/"
+USAGE = f"usage: e2e-scope.py changed < changed-paths\n       e2e-scope.py run <all|{'|'.join(PLATFORMS)}> [SCENARIOS]"
 
 
 def mentions(text, name):
@@ -35,12 +45,8 @@ def text_of(path):
         return f.read()
 
 
-def main():
-    if len(sys.argv) != 2 or sys.argv[1] not in SUFFIX:
-        sys.exit(f"usage: e2e-scope.py <{'|'.join(SUFFIX)}> < changed-paths")
-    suffix = SUFFIX[sys.argv[1]]
-    changed = [line for line in sys.stdin.read().splitlines() if line]
-
+def scenarios_for(suffix, changed):
+    """The leaf names to run on one platform, "" for every leaf, or None for none."""
     # A deleted leaf is in the list too, and has nothing to run.
     leaves = [
         path[len(CI) : -len(suffix)]
@@ -66,10 +72,31 @@ def main():
 
     # A loaded file can change what any leaf that loads it does, so it runs them all.
     if any(path in loaded for path in changed):
-        print("run=true\nscenarios=")
+        return ""
+    return " ".join(leaves) if leaves else None
+
+
+def main():
+    args = sys.argv[1:]
+    if args[:1] == ["changed"] and len(args) == 1:
+        changed = [line for line in sys.stdin.read().splitlines() if line]
+        picked = {name: scenarios_for(suffix, changed) for name, (suffix, _) in PLATFORMS.items()}
+    elif args[:1] == ["run"] and len(args) in (2, 3) and (args[1] == "all" or args[1] in PLATFORMS):
+        names = list(PLATFORMS) if args[1] == "all" else [args[1]]
+        scenarios = args[2].strip() if len(args) == 3 else ""
+        picked = {name: scenarios for name in names}
     else:
-        print(f"run={'true' if leaves else 'false'}\nscenarios={' '.join(leaves)}")
+        return USAGE
+
+    matrix = [
+        {"platform": name, "os": PLATFORMS[name][1], "scenarios": scenarios}
+        for name, scenarios in picked.items()
+        if scenarios is not None
+    ]
+    print(f"run={'true' if matrix else 'false'}")
+    print(f"matrix={json.dumps(matrix)}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
