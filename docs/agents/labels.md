@@ -62,7 +62,7 @@ touches Windows behavior. Remove and re-add it to run again.
 `scripts/scenarios/ci/*.x11.sh`, live on a hosted runner's Xvfb display. Add it
 when the diff touches Linux behavior. Remove and re-add it to run again.
 
-`e2e-macos` runs its `e2e-macos` job: every macOS leaf in
+`e2e-macos` runs the `e2e-macos` job of the same workflow: every macOS leaf in
 `scripts/scenarios/ci/`, live on a hosted runner. Add it when the diff touches
 macOS behavior. Remove and re-add it to run again.
 

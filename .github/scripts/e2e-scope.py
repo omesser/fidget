@@ -95,7 +95,8 @@ def main():
             }
             missing = [n for n in named if not any(n in leaves for leaves in has.values())]
             if missing:
-                return f"no {CI} leaf on {args[1]} named: {' '.join(missing)}"
+                where = "any platform" if args[1] == "all" else args[1]
+                return f"no {CI} leaf on {where} named: {' '.join(missing)}"
             picked = {platform: " ".join(leaves) for platform, leaves in has.items() if leaves}
     else:
         return USAGE

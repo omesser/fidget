@@ -82,7 +82,7 @@ jobs:
   e2e:
     needs: scope
     if: needs.scope.outputs.run == 'true'
-    # The label names, so a label and the check it starts read the same.
+    # Named like the labels, so a label and the check it starts match.
     name: e2e-${{ matrix.platform }}
     strategy:
       fail-fast: false
