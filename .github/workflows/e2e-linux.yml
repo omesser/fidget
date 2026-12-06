@@ -50,6 +50,9 @@ jobs:
 
       - name: Pick the leaves to run
         id: scope
+        # `bash` turns on pipefail, so a failing script fails this step
+        # instead of printing no `run=` line and skipping the e2e job.
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           ACTION: ${{ github.event.action }}
@@ -62,7 +65,7 @@ jobs:
             printf 'run=true\nscenarios=%s\n' "$SCENARIOS" | tee -a "$GITHUB_OUTPUT"
           else
             gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename' \
-              | node .github/scripts/e2e-scope.mjs linux | tee -a "$GITHUB_OUTPUT"
+              | python3 .github/scripts/e2e-scope.py linux | tee -a "$GITHUB_OUTPUT"
           fi
 
   e2e-linux:
