@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { tempDir } from "./temp-path.js";
 
-const script = join(import.meta.dirname, "..", ".github", "scripts", "e2e-scope.mjs");
+const script = join(import.meta.dirname, "..", ".github", "scripts", "e2e-scope.py");
 
 // A scenario tree: each key a path under the repository, each value its text.
 function repo(t, files) {
@@ -18,7 +18,7 @@ function repo(t, files) {
 }
 
 function scope(dir, platform, changed) {
-  return execFileSync("node", [script, platform], { cwd: dir, input: changed.join("\n") + "\n", encoding: "utf8" });
+  return execFileSync("python3", [script, platform], { cwd: dir, input: changed.join("\n") + "\n", encoding: "utf8" });
 }
 
 const ci = "scripts/scenarios/ci";
