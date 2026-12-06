@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# X11 wait helpers: the shared core plus an inotify file wait and AT-SPI waits.
+# Linux wait helpers: the shared core plus an inotify file wait and AT-SPI waits.
 # shellcheck source=wait-helpers.sh
 . "$(dirname "${BASH_SOURCE[0]}")/wait-helpers.sh"
 

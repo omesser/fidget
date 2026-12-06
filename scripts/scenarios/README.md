@@ -14,9 +14,9 @@ run one: set up, post the prompt, and wait for a go-ahead for that run.
 | `helpers/` | Waits, the fixture Harness launcher, and the Swift and Python tools the leaves share. |
 | `fixtures/` | Saved dumps and traces for each leaf's fixture mode. |
 
-A file's suffix names its platform: `.macos.sh`, `.x11.sh` (the leaves drive an
-X server), `.linux.sh` (Linux, not tied to X11) or `.win.ps1`. A plain `.sh`
-names none: it is shared, and never a leaf.
+A file's suffix names its platform. A leaf ends in `.macos.sh`, `.x11.sh` (it
+drives an X server) or `.win.ps1`. A Linux helper not tied to X11 ends in
+`.linux.sh`. A plain `.sh` names none: it is shared, and never a leaf.
 
 A scenario's leaves can sit in both leaf folders: `chat-close-pill-type.x11.sh`
 is in `ci/`, its macOS and Windows leaves in `manual-only/`. `fidget-verify

@@ -18,7 +18,7 @@ const leaves = changed
   .filter((path) => path.startsWith(ci) && isLeaf(path) && existsSync(path))
   .map((path) => path.slice(ci.length, -suffix.length));
 
-// Whole names only: `wait-helpers.macos.sh` does not mention `wait-helpers.sh`.
+// Whole names only: `test-wait-helpers.ps1` does not mention `wait-helpers.ps1`.
 const escape = (text) => text.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
 const mentions = (text, file) => new RegExp(`(?<![\\w.-])${escape(file)}(?![\\w-])`).test(text);
 

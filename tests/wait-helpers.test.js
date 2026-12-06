@@ -237,9 +237,9 @@ bystander=`);
     assert.strictEqual(r.code, 0, r.out);
   });
 
-  for (const leaf of ["macos", "linux"]) {
-    test(`wait-helpers.${leaf}.sh loads the shared core`, async (t) => {
-      const r = await run(t, `for f in wait_for_trace wait_for_marks wait_for_file wait_until wait_for_count stop_fidget in_state wait_for_ax_dump answer_permission; do declare -F "$f" > /dev/null || { echo "missing $f"; exit 1; }; done`, path.join(scenarios, `wait-helpers.${leaf}.sh`));
+  for (const platform of ["macos", "linux"]) {
+    test(`wait-helpers.${platform}.sh loads the shared core`, async (t) => {
+      const r = await run(t, `for f in wait_for_trace wait_for_marks wait_for_file wait_until wait_for_count stop_fidget in_state wait_for_ax_dump answer_permission; do declare -F "$f" > /dev/null || { echo "missing $f"; exit 1; }; done`, path.join(scenarios, `wait-helpers.${platform}.sh`));
       assert.strictEqual(r.code, 0, r.out);
     });
   }

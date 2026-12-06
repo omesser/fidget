@@ -35,7 +35,7 @@ function missing(files, rule) {
   return files.filter((file) => !rule(code(file), file)).map(rel);
 }
 
-// A leaf names its platform; a plain `.sh` is shared, and never a leaf.
+// A plain `.sh` is shared, so a leaf ending in one would be skipped.
 test("every leaf's suffix names its platform", () => {
   assert.deepEqual(
     leaves.map(rel).filter((leaf) => !/\.(?:macos\.sh|x11\.sh|win\.ps1)$/.test(leaf)),
