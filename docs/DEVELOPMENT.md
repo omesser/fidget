@@ -661,7 +661,7 @@ brew install --cask omesser/fidget/fidget
 
 That command taps `omesser/homebrew-fidget`. Homebrew only reads a top-level `Casks/` directory, so the tap holds a copy of [`packaging/homebrew/Casks/fidget.rb`](../packaging/homebrew/Casks/fidget.rb) at `Casks/fidget.rb`. The copy in the tap is what `brew update` tracks.
 
-Publishing a GitHub Release builds the packages, then bumps this cask and pushes `Casks/fidget.rb` to the tap. The Release workflow checks out the default branch, runs `scripts/bump-homebrew-cask.sh` with the Release tag, runs `scripts/verify-homebrew-cask.sh`, and copies the cask into `omesser/homebrew-fidget`. A prerelease does not move the cask. `livecheck` uses `:github_latest`, which follows the marked Latest release and skips drafts and prereleases.
+Publishing a GitHub Release builds the packages, then bumps this cask and pushes `Casks/fidget.rb` to the tap. The Release workflow checks out the default branch, runs `scripts/bump-homebrew-cask.sh` with the Release tag, runs `.github/scripts/verify-homebrew-cask.sh`, and copies the cask into `omesser/homebrew-fidget`. A prerelease does not move the cask. `livecheck` uses `:github_latest`, which follows the marked Latest release and skips drafts and prereleases.
 
 The default branch requires a pull request. The job pushes the cask commit when it can, and otherwise opens or updates the `homebrew-cask-bump` pull request. The tap push does not wait for that pull request.
 
@@ -679,7 +679,7 @@ To push a tag that is already published, dispatch the itch.io workflow with that
 
 ## Crate Versions
 
-After a stable Release builds, the Release workflow runs `scripts/bump-crate-versions.sh` with its tag and opens or updates a `crate-version-bump/<branch>` pull request against the branch the Release targets, which sets `[workspace.package] version` and `Cargo.lock` to that tag. A tag the crates already carry opens nothing. The job fails if the tag isn't on the branch the Release targets, so set the target when you publish from another branch. A prerelease doesn't run the job. The package job stamps the shipping version into the workspace before it builds, so the binaries report that version over ACP and MCP. The pull request only keeps the checked-in version current.
+After a stable Release builds, the Release workflow runs `.github/scripts/bump-crate-versions.sh` with its tag and opens or updates a `crate-version-bump/<branch>` pull request against the branch the Release targets, which sets `[workspace.package] version` and `Cargo.lock` to that tag. A tag the crates already carry opens nothing. The job fails if the tag isn't on the branch the Release targets, so set the target when you publish from another branch. A prerelease doesn't run the job. The package job stamps the shipping version into the workspace before it builds, so the binaries report that version over ACP and MCP. The pull request only keeps the checked-in version current.
 
 ## Release Notes
 

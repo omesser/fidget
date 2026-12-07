@@ -192,7 +192,7 @@ jobs:
         run: |
           $env:FIDGET_DATA_DIR = Join-Path $env:RUNNER_TEMP "warmup"
           New-Item -ItemType Directory -Force -Path $env:FIDGET_DATA_DIR | Out-Null
-          ./scripts/show-tray-icon-win.ps1 target\debug\fidget.exe
+          ./.github/scripts/show-tray-icon-win.ps1 target\debug\fidget.exe
 
       - name: Run the Windows leaves and anchor scripts
         if: matrix.platform == 'windows'
