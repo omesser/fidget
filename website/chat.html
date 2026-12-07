@@ -394,7 +394,7 @@
       stays for the wakes with no window open.</li>
     <li>The title bar names the Instance, not the Character: <b>bmo</b> large, <code>BMO</code>
       small beside it. Two Instances of one Character differ in name, personality and
-      behavior — never in what they know, since Memory is one record they share — and the
+      behavior, and the
       title bar is where a user tells their windows apart.</li>
   </ul>
 
@@ -597,7 +597,7 @@ async function slowTurn() {
   const check = guard(mine);
   document.querySelectorAll(".state").forEach(b => b.setAttribute("aria-pressed", String(b.id === "s-slow")));
 
-  said("You", "What is on my screen right now? And remember that I keep the terminal on the left.", "you");
+  said("You", "What is on my screen right now? And note in ~/notes.md that I keep the terminal on the left.", "you");
   tHarness.textContent = "session/prompt · in flight";
   await wait(700); check();
 
@@ -612,7 +612,7 @@ async function slowTurn() {
 
   const row = said("bmo", "", "them");
   tHarness.textContent = "session/prompt · in flight";
-  await stream(row, "Three windows: Ghostty at the left of the display, Chrome on the right, Slack behind it. Ghostty is frontmost and has been since you sat down.\n\nI can put the terminal's place under Working setup, which is a write to Memory:", mine);
+  await stream(row, "Three windows: Ghostty at the left of the display, Chrome on the right, Slack behind it. Ghostty is frontmost and has been since you sat down.\n\nI can add the terminal's place to ~/notes.md, which is a file write:", mine);
   check();
   await wait(400); check();
 
@@ -624,12 +624,12 @@ async function slowTurn() {
 
   if (kind === "reject_once") {
     const no = said("bmo", "", "them");
-    await stream(no, "Left Memory as it was. Nothing was written.", mine);
+    await stream(no, "Left ~/notes.md as it was. Nothing was written.", mine);
   } else {
-    tool("remember", "\"Working setup\" · \"Terminal on the left\"");
+    tool("write", "~/notes.md · \"Terminal on the left\"");
     await wait(900); check();
     const done = said("bmo", "", "them");
-    await stream(done, "Done — Working setup now says the terminal lives on the left. Every Character Instance reads the same Memory, so the others have it too.", mine);
+    await stream(done, "Done — ~/notes.md now says the terminal lives on the left.", mine);
   }
   check();
   tHarness.textContent = "attached · idle";
@@ -640,14 +640,14 @@ async function slowTurn() {
 // of its own, not that it hides the Harness's.
 function permission() {
   const box = el("ask");
-  box.append(el("head", "bmo asks to write to Memory"));
+  box.append(el("head", "bmo asks to write a file"));
   const what = el("what");
-  what.textContent = "remember(\"Working setup\", \"Terminal on the left\") → ~/.fidget/memory.md";
+  what.textContent = "write ~/notes.md · \"Terminal on the left\"";
   box.append(what);
   const choices = el("choices");
   const opts = [
     ["Allow once", "allow_once", true],
-    ["Always allow remember", "allow_always", false],
+    ["Always allow write", "allow_always", false],
     ["Reject", "reject_once", false],
   ];
   box.append(choices, el("kind", "forwarded session/request_permission · Fidget draws this and never answers it"));
