@@ -15,17 +15,17 @@ if ! pwsh -NoProfile -Command 'if (-not (Get-Module -ListAvailable PSScriptAnaly
 fi
 
 # macos-latest pwsh aborts Invoke-ScriptAnalyzer with FileLoadException
-# (exit 134 / Abort trap: 6) — a runtime crash, not a finding. ubuntu-latest
-# still runs the real lint.
+# (exit 134 / Abort trap: 6), or segfaults silently (exit 139) — a runtime
+# crash, not a finding. ubuntu-latest still runs the real lint.
 pwsh_runtime_crash() {
   local status="$1"
   local output="$2"
   case "$output" in
     *FileLoadException* | *Microsoft.Management.Infrastructure* | *"Abort trap"* | *"not properly handled"*) return 0 ;;
   esac
-  # SIGABRT. EnableExit uses the finding count, so 134 findings would
-  # collide; those prints carry Severity/ParseError and are not skipped.
-  if [ "$status" -eq 134 ]; then
+  # SIGABRT or SIGSEGV. EnableExit uses the finding count, so 134 or 139
+  # findings would collide; those prints carry Severity/ParseError and are not skipped.
+  if [ "$status" -eq 134 ] || [ "$status" -eq 139 ]; then
     case "$output" in
       *ParseError* | *Severity*) return 1 ;;
     esac

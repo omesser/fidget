@@ -103,6 +103,24 @@ test("exit 134 with no analyzer finding text skips", (t) => {
   assert.match(result.stderr, /skipped - pwsh crashed running PSScriptAnalyzer/);
 });
 
+// macos-latest pwsh also segfaults (exit 139) with no output at all.
+test("exit 139 with no analyzer finding text skips", (t) => {
+  const result = runHook(t, { env: { PSSA_STATUS: "139" } });
+  assert.equal(result.status, 0);
+  assert.match(result.stderr, /skipped - pwsh crashed running PSScriptAnalyzer/);
+});
+
+test("exit 139 with Severity findings is not treated as a crash", (t) => {
+  const result = runHook(t, {
+    env: {
+      PSSA_STATUS: "139",
+      PSSA_OUTPUT: "Severity Error RuleName PSAvoidUsingCmdletAliases",
+    },
+  });
+  assert.equal(result.status, 139);
+  assert.doesNotMatch(result.stderr, /skipped - pwsh crashed/);
+});
+
 test("a ParseError finding still fails the hook", (t) => {
   const result = runHook(t, {
     env: { PSSA_STATUS: "1", PSSA_OUTPUT: "ParseError UnexpectedToken" },
