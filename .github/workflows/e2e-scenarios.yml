@@ -1,0 +1,248 @@
+name: E2E Scenarios
+
+# Live runs of the `scripts/scenarios/ci/` leaves on hosted runners. Too heavy to
+# run whole per pull request: it runs the leaves a PR changes (all of a platform's
+# for a helper or tool they load), every leaf of a label's platform, or a dispatch's.
+on:
+  pull_request:
+    # Not a `paths:` filter: it would hold back the labels' runs too.
+    types: [opened, synchronize, reopened, labeled]
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Platform to run on
+        type: choice
+        options: [linux, macos, windows]
+        required: true
+      scenarios:
+        description: Space-separated ci/ leaf names; empty runs them all
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  # Per label: another label's `labeled` run skips its jobs, and must not cancel
+  # an e2e run in flight. Re-adding a label replaces its run, and a push
+  # replaces the last push's run.
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}-${{ github.event.label.name }}
+  cancel-in-progress: true
+
+jobs:
+  scope:
+    # On a Linux runner, so a push that changes no leaf starts no macOS or
+    # Windows one. A label other than the three e2e ones runs nothing.
+    if: >-
+      github.event.action != 'labeled' ||
+      contains(fromJSON('["e2e-linux", "e2e-macos", "e2e-windows"]'), github.event.label.name)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      run: ${{ steps.scope.outputs.run }}
+      matrix: ${{ steps.scope.outputs.matrix }}
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/scripts
+            scripts
+
+      - name: Pick the platforms and leaves to run
+        id: scope
+        # `bash` turns on pipefail, so a failing script fails this step
+        # instead of printing no `run=` line and skipping every e2e job.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTION: ${{ github.event.action }}
+          LABEL: ${{ github.event.label.name }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+          PLATFORM: ${{ inputs.platform }}
+          SCENARIOS: ${{ inputs.scenarios }}
+        run: |
+          if [ -z "$PR" ]; then
+            python3 .github/scripts/e2e-scope.py run "$PLATFORM" "$SCENARIOS" | tee -a "$GITHUB_OUTPUT"
+          elif [ "$ACTION" = labeled ]; then
+            python3 .github/scripts/e2e-scope.py run "${LABEL#e2e-}" | tee -a "$GITHUB_OUTPUT"
+          else
+            gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename' \
+              | python3 .github/scripts/e2e-scope.py changed | tee -a "$GITHUB_OUTPUT"
+          fi
+
+  e2e:
+    needs: scope
+    if: needs.scope.outputs.run == 'true'
+    # Named like the labels, so a label and the check it starts match.
+    name: e2e-${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.scope.outputs.matrix) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      SCENARIOS: ${{ matrix.scenarios }}
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the X11 session packages
+        if: matrix.platform == 'linux'
+        # The build's packages from tests.yml, then the display, window
+        # managers, tray host and tools the leaves drive.
+        run: |
+          # The image's Chrome apt source can fail `apt-get update`, and nothing
+          # here needs it.
+          sudo find /etc/apt/sources.list.d -type f \
+            -exec grep -lE 'dl\.google\.com' {} + 2>/dev/null \
+            | sudo xargs -r rm -vf || true
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev patchelf \
+            libayatana-appindicator3-dev \
+            xvfb xfwm4 icewm picom xdotool x11-utils inotify-tools mousepad \
+            ayatana-indicator-application at-spi2-core dbus-x11 python3-pyatspi python3-pil \
+            elfutils
+          # A wait that runs out attaches eu-stack to Fidget, which is not its
+          # child; Yama's default lets a process trace only its children.
+          sudo sysctl -w kernel.yama.ptrace_scope=0
+
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal
+
+      - name: Cache cargo build
+        uses: Swatinem/rust-cache@v2.9.3
+        with:
+          workspaces: .
+          key: e2e-${{ matrix.platform }}
+          cache-on-failure: true
+
+      - name: Build the app, the test binary and fidget-verify
+        # Built here so no leaf spends its 3 min cap compiling. `bash` on every
+        # runner, so a failed build fails the step on Windows too.
+        shell: bash
+        run: |
+          cargo build -p fidget
+          cargo build -p fidget-verify
+          cargo test -p fidget --no-run
+
+      - name: Run the X11 leaves
+        if: matrix.platform == 'linux'
+        # One session bus for the AT-SPI bus, the tray watcher and every leaf.
+        shell: dbus-run-session -- bash --noprofile --norc -eo pipefail {0}
+        run: |
+          # The leaves write evidence under $TMPDIR: one folder to upload.
+          export TMPDIR="$RUNNER_TEMP/evidence"
+          mkdir -p "$TMPDIR"
+          # -displayfd writes the display number once Xvfb accepts clients.
+          exec {ready}< <(Xvfb -displayfd 1 -screen 0 1920x1080x24 -nolisten tcp 2> "$TMPDIR/xvfb.log")
+          read -r -t 3 n <&"$ready" || { echo "::error::Xvfb did not start in 3 s; see xvfb.log"; exit 1; }
+          export DISPLAY=":$n"
+          dbus-update-activation-environment DISPLAY
+          xfwm4 > "$TMPDIR/xfwm4.log" 2>&1 &
+          # Its service is the tray leaves' StatusNotifierWatcher.
+          /usr/libexec/ayatana-indicator-application/ayatana-indicator-application-service \
+            > "$TMPDIR/indicator.log" 2>&1 &
+          gdbus wait --session --timeout 3 org.kde.StatusNotifierWatcher
+          (
+            root=$PWD
+            . scripts/scenarios/helpers/wait-helpers.linux.sh
+            FIDGET_HARNESS=true warm_up "$TMPDIR/warmup/home" "$TMPDIR/warmup.log"
+          )
+          .github/scripts/e2e-run-leaves.sh .x11.sh
+
+      - name: Warm up WebKit
+        if: matrix.platform == 'macos'
+        env:
+          FIDGET_DIRECTOR_API_KEY: x
+        run: |
+          root=$PWD
+          . scripts/scenarios/helpers/wait-helpers.macos.sh
+          seed_tour_shown "$RUNNER_TEMP/warmup/home"
+          warm_up "$RUNNER_TEMP/warmup/home" "$RUNNER_TEMP/warmup.log"
+
+      - name: Run the macOS leaves
+        if: matrix.platform == 'macos'
+        env:
+          # Page-load, Chat-open, and `chat: built` lines, so a missed AX dump
+          # names what held the main thread.
+          FIDGET_TRACE_BUBBLE: "1"
+        run: |
+          # The leaves write evidence under $TMPDIR; keep it in one folder.
+          export TMPDIR="$RUNNER_TEMP/evidence"
+          mkdir -p "$TMPDIR"
+          .github/scripts/e2e-run-leaves.sh .macos.sh
+
+      - name: Warm up WebView2 and show the tray icon
+        if: matrix.platform == 'windows'
+        # A fresh runner starts WebView2 cold, past a leaf's launch budget, and
+        # hides a new tray icon in the overflow, where the leaves cannot click it.
+        shell: pwsh
+        run: |
+          $env:FIDGET_DATA_DIR = Join-Path $env:RUNNER_TEMP "warmup"
+          New-Item -ItemType Directory -Force -Path $env:FIDGET_DATA_DIR | Out-Null
+          ./scripts/show-tray-icon-win.ps1 target\debug\fidget.exe
+
+      - name: Run the Windows leaves and anchor scripts
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          # The leaves write evidence under $env:TEMP; keep it in one folder to upload.
+          $env:TEMP = Join-Path $env:RUNNER_TEMP "evidence"
+          $env:TMP = $env:TEMP
+          New-Item -ItemType Directory -Force -Path $env:TEMP | Out-Null
+          ./.github/scripts/e2e-run-leaves.ps1 .win.ps1
+
+      - name: Gather the Linux evidence
+        if: always() && matrix.platform == 'linux'
+        # Each leaf's private HOME holds caches and sockets; keep only its logs.
+        run: |
+          rsync -rlt --exclude home/ "$RUNNER_TEMP/evidence/" "$RUNNER_TEMP/upload/" || true
+          if cd "$RUNNER_TEMP/evidence"; then
+            find . -path '*/home/*' -name '*.log' -exec cp --parents {} "$RUNNER_TEMP/upload/" \; || true
+          fi
+
+      - name: Gather the macOS evidence
+        if: always() && matrix.platform == 'macos'
+        # Each leaf's private HOME holds WebKit caches; only its process.log is
+        # evidence, as it timestamps each line. The Swift tools are build
+        # output.
+        run: |
+          rsync -a --exclude home --exclude fidget-scenario-tools "$RUNNER_TEMP/evidence/" "$RUNNER_TEMP/upload/" || true
+          cd "$RUNNER_TEMP/evidence" || exit 0
+          for f in */home/Library/Application\ Support/fidget/process.log; do
+            if [ -e "$f" ]; then
+              cp "$f" "$RUNNER_TEMP/upload/${f%%/*}/" || true
+            fi
+          done
+          cp "$RUNNER_TEMP/warmup/home/Library/Application Support/fidget/process.log" "$RUNNER_TEMP/upload/warmup-process.log" || true
+
+      - name: Gather the Windows evidence
+        if: always() && matrix.platform == 'windows'
+        shell: pwsh
+        # Each leaf's private HOME and WebView2 profile hold system-locked caches
+        # the upload cannot read, and no evidence.
+        run: |
+          robocopy "$env:RUNNER_TEMP\evidence" "$env:RUNNER_TEMP\upload" /S /XD home webview2 /NFL /NDL /NJH /NJS | Out-Null
+          exit 0
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: e2e-${{ matrix.platform }}-evidence
+          path: ${{ runner.temp }}/upload
+          # Linux keeps each leaf's logs under home/.local.
+          include-hidden-files: ${{ matrix.platform == 'linux' }}
+          if-no-files-found: warn
