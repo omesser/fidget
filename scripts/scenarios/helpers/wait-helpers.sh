@@ -212,6 +212,21 @@ stop_fidget() {
   wait "$timer" 2> /dev/null || true
 }
 
+# A fresh runner draws Fidget's first frame seconds late, past a leaf's 3 s
+# launch wait. The e2e job launches it once here to take that cold start, which
+# can run past 3 s itself, so this one wait gets 30 s.
+warm_up() { # <home> <log file>
+  local drew=0
+  HOME="$1" FIDGET_TRACE_FRAMES=1 target/debug/fidget > "$2" 2>&1 &
+  pid=$!
+  wait_for_trace 30 "$2" '^frame: ' || drew=$?
+  stop_fidget
+  [ "$drew" = 0 ] && return 0
+  cat "$2"
+  echo "::error::the warm-up drew no frame in 30 s; see the log above"
+  return 1
+}
+
 # True when the newest five frame lines all show the sprite resting: Grounded
 # or Perched, in one spot, on an idle loop. A gesture, a sit, or a walk is
 # still in motion even when the feet have not moved. The frame index may change.
