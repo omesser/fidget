@@ -95,7 +95,7 @@ test("a tool in scripts/ a leaf builds runs every leaf", (t) => {
   assert.deepEqual(scope(dir, ["scripts/ax-settings.swift"]), { macos: "" });
 });
 
-// A label or a dispatch names the platforms and leaves itself.
+// A label or a dispatch names the platform and leaves itself.
 function run(dir, ...args) {
   return parse(execFileSync("python3", [script, "run", ...args], { cwd: dir, encoding: "utf8" }));
 }
