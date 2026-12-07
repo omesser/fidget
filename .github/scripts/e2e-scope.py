@@ -1,16 +1,13 @@
 #!/usr/bin/env python3
 """Which e2e leaves to run, on which platforms, as a GitHub Actions matrix.
 
-Usage:
-  e2e-scope.py changed < changed-paths
-  e2e-scope.py run <linux|macos|windows> [SCENARIOS]
-
 `changed` picks the leaves a pull request's paths call for; `run` takes the
 platform and leaf names a label or a dispatch gives. Prints `run=` and
 `matrix=` lines for $GITHUB_OUTPUT. Each matrix entry is one platform; an
 empty `scenarios` means every leaf.
 """
 
+import argparse
 import json
 import os
 import re
@@ -24,7 +21,6 @@ PLATFORMS = {
 }
 CI = "scripts/scenarios/ci/"
 HELPERS = "scripts/scenarios/helpers/"
-USAGE = f"usage: e2e-scope.py changed < changed-paths\n       e2e-scope.py run <{'|'.join(PLATFORMS)}> [SCENARIOS]"
 
 
 def mentions(text, name):
@@ -77,14 +73,19 @@ def scenarios_for(suffix, changed):
 
 
 def main():
-    args = sys.argv[1:]
-    if args[:1] == ["changed"] and len(args) == 1:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("changed", help="read a pull request's changed paths from stdin")
+    run = commands.add_parser("run", help="run a platform's leaves")
+    run.add_argument("platform", choices=PLATFORMS)
+    run.add_argument("scenarios", nargs="?", default="", help="space-separated leaf names; empty runs them all")
+    args = parser.parse_args()
+
+    if args.command == "changed":
         changed = [line for line in sys.stdin.read().splitlines() if line]
         picked = {name: scenarios_for(suffix, changed) for name, (suffix, _) in PLATFORMS.items()}
-    elif args[:1] == ["run"] and len(args) in (2, 3) and args[1] in PLATFORMS:
-        picked = {args[1]: " ".join(args[2].split()) if len(args) == 3 else ""}
     else:
-        return USAGE
+        picked = {args.platform: " ".join(args.scenarios.split())}
 
     matrix = [
         {"platform": name, "os": PLATFORMS[name][1], "scenarios": scenarios}
