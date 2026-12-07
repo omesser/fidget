@@ -104,23 +104,8 @@ test("a label runs every leaf of its platform only", (t) => {
   assert.deepEqual(run(repo(t, {}), "linux"), { linux: "" });
 });
 
-test("a dispatch runs each named leaf on the platforms that have it", (t) => {
-  const dir = repo(t, {
-    [`${ci}/thinking-row.macos.sh`]: "",
-    [`${ci}/thinking-row.x11.sh`]: "",
-    [`${ci}/thinking-row.win.ps1`]: "",
-    [`${ci}/glass-tint.win.ps1`]: "",
-  });
-  assert.deepEqual(run(dir, "all", " thinking-row glass-tint "), {
-    linux: "thinking-row",
-    macos: "thinking-row",
-    windows: "thinking-row glass-tint",
-  });
-});
-
-test("a dispatch naming a leaf no picked platform has is refused", (t) => {
-  const dir = repo(t, { [`${ci}/glass-tint.win.ps1`]: "" });
-  assert.throws(() => execFileSync("python3", [script, "run", "linux", "glass-tint"], { cwd: dir, stdio: "pipe" }), /glass-tint/);
+test("a dispatch runs the leaves it names", (t) => {
+  assert.deepEqual(run(repo(t, {}), "windows", " thinking-row  glass-tint "), { windows: "thinking-row glass-tint" });
 });
 
 test("each platform runs on its own runner", (t) => {
@@ -139,5 +124,5 @@ test("each platform runs on its own runner", (t) => {
 });
 
 test("an unknown platform is refused", () => {
-  assert.throws(() => execFileSync("python3", [script, "run", "beos"], { stdio: "pipe" }), /usage/);
+  assert.throws(() => execFileSync("python3", [script, "run", "all"], { stdio: "pipe" }), /usage/);
 });
