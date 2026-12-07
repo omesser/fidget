@@ -227,47 +227,7 @@ jobs:
           $env:TEMP = Join-Path $env:RUNNER_TEMP "evidence"
           $env:TMP = $env:TEMP
           New-Item -ItemType Directory -Force -Path $env:TEMP | Out-Null
-          $names = if ($env:SCENARIOS) { $env:SCENARIOS.Trim() -split '\s+' } else {
-            Get-ChildItem scripts\scenarios\ci\*.win.ps1 | ForEach-Object { $_.Name -replace '\.win\.ps1$', '' }
-          }
-          # A leaf that blocks (a UI Automation call can) would hold the job to its
-          # timeout; 3 min is well past the slowest leaf's own limit. pwsh bounds a
-          # process tree its own way, so this loop is not e2e-run-leaves.sh.
-          function Invoke-Bounded([string]$File, [string[]]$ArgList) {
-            $p = Start-Process $File -ArgumentList $ArgList -NoNewWindow -PassThru
-            $null = $p.Handle
-            if ($p.WaitForExit(180000)) { return $p.ExitCode }
-            & taskkill.exe /PID $p.Id /T /F | Out-Null
-            Write-Host "timed out after 3 min"
-            return 124
-          }
-          $results = @()
-          foreach ($name in $names) {
-            Write-Host "::group::scenario $name"
-            $code = Invoke-Bounded cargo @("run", "-q", "-p", "fidget-verify", "--", "scenario", $name, "--go")
-            $results += [pscustomobject]@{ Name = $name; Code = $code }
-            Write-Host "::endgroup::"
-          }
-          if (-not $env:SCENARIOS) {
-            foreach ($anchor in 'offscreen', 'taskbar') {
-              Write-Host "::group::anchor $anchor"
-              $code = Invoke-Bounded powershell @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts\verify-anchor-$anchor-win.ps1")
-              $results += [pscustomobject]@{ Name = "anchor-$anchor"; Code = $code }
-              Write-Host "::endgroup::"
-            }
-          }
-          # The anchor scripts write under .verify; keep their folders with the rest.
-          Copy-Item -Recurse .verify\anchor-* $env:TEMP -ErrorAction SilentlyContinue
-          # A SKIP fails the job: it means the runner's desktop could not prove the leaf.
-          $label = @{ 0 = "PASS"; 2 = "SKIP" }
-          $results | ForEach-Object {
-            $verdict = if ($label.ContainsKey($_.Code)) { $label[$_.Code] } else { "FAIL ($($_.Code))" }
-            "{0,-28} {1}" -f $_.Name, $verdict
-          } | Tee-Object -Variable summary
-          $fence = '```'
-          "$fence`n$($summary -join "`n")`n$fence" | Out-File $env:GITHUB_STEP_SUMMARY -Append
-          if ($results | Where-Object { $_.Code -ne 0 }) { exit 1 }
-          exit 0
+          ./.github/scripts/e2e-run-leaves.ps1 .win.ps1
 
       - name: Gather the Linux evidence
         if: always() && matrix.platform == 'linux'
