@@ -145,9 +145,10 @@ jobs:
           # The leaves write evidence under $TMPDIR: one folder to upload.
           export TMPDIR="$RUNNER_TEMP/evidence"
           mkdir -p "$TMPDIR"
-          # -displayfd writes the display number once Xvfb accepts clients.
+          # -displayfd writes the display number once Xvfb accepts clients, so a
+          # quick start goes on at once. A slow runner once took over 3 s.
           exec {ready}< <(Xvfb -displayfd 1 -screen 0 1920x1080x24 -nolisten tcp 2> "$TMPDIR/xvfb.log")
-          read -r -t 3 n <&"$ready" || { echo "::error::Xvfb did not start in 3 s; see xvfb.log"; exit 1; }
+          read -r -t 15 n <&"$ready" || { echo "::error::Xvfb did not start in 15 s; see xvfb.log"; exit 1; }
           export DISPLAY=":$n"
           dbus-update-activation-environment DISPLAY
           xfwm4 > "$TMPDIR/xfwm4.log" 2>&1 &
