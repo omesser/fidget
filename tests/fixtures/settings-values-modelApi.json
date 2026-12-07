@@ -32,6 +32,7 @@
   "harness_auth_retry_secs": "30",
   "harness_command": "",
   "harness_cwd": "",
+  "harness_memory": true,
   "harness_model": "gpt-4o-mini",
   "harness_state": "Not attached. The HTTP endpoint below is the AI brain.",
   "harness_turn_timeout_secs": "300",

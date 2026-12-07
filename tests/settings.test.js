@@ -71,7 +71,7 @@ test("the HTTP rows freeze when a Harness drives", () => {
 
 // the AI source picker decides which source section is the user's,
 // and it decides as soon as it changes, before Apply saves the pick.
-const HARNESS_ROWS = ["harness_model", "pi_project_mcp", "harness_command"];
+const HARNESS_ROWS = ["harness_model", "harness_memory", "pi_project_mcp", "harness_command"];
 const MODEL_API_ROWS = [
   "director_base_url_pick",
   "director_base_url",
@@ -185,6 +185,7 @@ const AI_ROWS = [
   ["statictext", "harness_state", null],
   ["heading", null, "Harness"],
   ["textfield", "harness_model", "Model"],
+  ["checkbox", "harness_memory", "Let the Harness remember"],
   ["checkbox", "pi_project_mcp", "Write .mcp.json in the working directory"],
   ["textfield", "harness_command", "Custom command line"],
   ["heading", null, "Model / API"],

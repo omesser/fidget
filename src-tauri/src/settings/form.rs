@@ -452,6 +452,7 @@ pub const HARNESS_MODEL_ID: &str = "harness_model";
 pub const NOTICE_SUFFIX: &str = "_notice";
 pub const HARNESS_HEADING: &str = "Harness";
 pub const PI_PROJECT_MCP_ID: &str = "pi_project_mcp";
+pub const HARNESS_MEMORY_ID: &str = "harness_memory";
 /// The registration box's rows.
 pub const BYO_HARNESS_ID: &str = "byo_harness";
 pub const BYO_SNIPPET_ID: &str = "byo_snippet";
@@ -1037,6 +1038,17 @@ fn harness_section(pi_mcp_dir: &str) -> FormSection {
                 help: Some("Leave blank for the Harness's own default. The same setting as Model under Model / API.".to_string()),
                 disclosure: None,
                 status: model_status,
+            },
+            FormRow::Checkbox {
+                id: HARNESS_MEMORY_ID.to_string(),
+                label: "Let the Harness remember".to_string(),
+                writes: BoolField::HarnessMemory,
+                batched: true,
+                frozen: false,
+                help: Some("Uses the Harness's own memory. Applies on the next attach.".to_string()),
+                comment: None,
+                disclosure: Some("On: a Harness that can remember does, and Fidget turns on memory that ships off (codex, grok, goose). Off: Fidget turns it off where the Harness allows (claude, codex, grok; copilot stops saving new memories). hermes has no switch Fidget can pass, and opencode and pi have no memory. The Harness stores what it remembers, not Fidget.".to_string()),
+                status: None,
             },
             FormRow::Checkbox {
                 id: PI_PROJECT_MCP_ID.to_string(),
@@ -2627,6 +2639,7 @@ pub(crate) mod tests {
             ids,
             [
                 Some(HARNESS_MODEL_ID),
+                Some(HARNESS_MEMORY_ID),
                 Some(PI_PROJECT_MCP_ID),
                 Some(HARNESS_COMMAND_ID)
             ]
@@ -2727,6 +2740,7 @@ pub(crate) mod tests {
             HARNESS_COMMAND_ID,
             HARNESS_ID,
             HARNESS_MODEL_ID,
+            HARNESS_MEMORY_ID,
             PI_PROJECT_MCP_ID,
             PROACTIVE_ID,
         ];

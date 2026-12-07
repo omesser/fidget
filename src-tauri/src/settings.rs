@@ -235,6 +235,7 @@ fn development_switches(settings: &Settings) -> HashMap<String, bool> {
             dev_flags::DIRECTOR_BLANK.in_force(settings.director_blank),
         ),
         (form::PI_PROJECT_MCP_ID.to_string(), settings.pi_project_mcp),
+        (form::HARNESS_MEMORY_ID.to_string(), settings.harness_memory),
         (
             form::CAPTURABLE_ID.to_string(),
             dev_flags::CAPTURABLE.in_force(settings.capturable),
@@ -1604,6 +1605,8 @@ pub struct CompleterPatch {
     pub byo_harness: Option<String>,
     #[serde(default)]
     pub pi_project_mcp: Option<bool>,
+    #[serde(default)]
+    pub harness_memory: Option<bool>,
 }
 
 /// Whether the sprite is shown, and which applications hide it.
@@ -1634,6 +1637,8 @@ pub enum BoolField {
     DirectorBlank,
     /// Apply writes the project `.mcp.json` when Pi is the Harness. Default on.
     PiProjectMcp,
+    /// The Harness keeps its own memory. Default on; read on the next attach.
+    HarnessMemory,
     /// Capture exclusion, through platform APIs on macOS and Windows. Linux has
     /// no exclusion API (ADR-0024), but the row is present and the patch field
     /// is ungated.
@@ -1705,6 +1710,7 @@ impl SettingsPatch {
             BoolField::TraceEngine => self.trace_engine = Some(value),
             BoolField::DirectorBlank => self.completer.director_blank = Some(value),
             BoolField::PiProjectMcp => self.completer.pi_project_mcp = Some(value),
+            BoolField::HarnessMemory => self.completer.harness_memory = Some(value),
             BoolField::Capturable => self.capturable = Some(value),
             #[cfg(target_os = "macos")]
             BoolField::UseAccessibility => self.use_accessibility = Some(value),
@@ -1818,6 +1824,7 @@ impl fmt::Debug for CompleterPatch {
             .field("mcp_bin", &self.mcp_bin)
             .field("byo_harness", &self.byo_harness)
             .field("pi_project_mcp", &self.pi_project_mcp)
+            .field("harness_memory", &self.harness_memory)
             .finish()
     }
 }
@@ -1934,6 +1941,9 @@ impl Settings {
         }
         if let Some(value) = patch.completer.pi_project_mcp {
             self.pi_project_mcp = value;
+        }
+        if let Some(value) = patch.completer.harness_memory {
+            self.harness_memory = value;
         }
         if let Some(value) = patch.capturable {
             self.capturable = value;
@@ -2100,6 +2110,10 @@ pub struct Settings {
     /// On, including for a file that predates the field.
     #[serde(default = "default_pi_project_mcp")]
     pub pi_project_mcp: bool,
+    /// "Let the Harness remember": the Harness's own memory, on where it can
+    /// be and off where it can be turned off. On for a file that predates it.
+    #[serde(default = "default_true")]
+    pub harness_memory: bool,
     /// Development switches. Off is the shipped answer for all of them; see
     /// `dev_flags`, which holds the live value each read site loads.
     pub trace_frames: bool,
@@ -2184,6 +2198,7 @@ impl Default for Settings {
             harness_cwd: String::new(),
             hover_delay_ms: String::new(),
             pi_project_mcp: true,
+            harness_memory: true,
             trace_frames: false,
             trace_hittest: false,
             trace_director: false,
@@ -2454,6 +2469,7 @@ mod tests {
             harness_cwd: String::new(),
             hover_delay_ms: String::new(),
             pi_project_mcp: true,
+            harness_memory: true,
             trace_frames: true,
             trace_hittest: true,
             trace_director: true,
@@ -2815,6 +2831,10 @@ mod tests {
         assert!(settings.director_model.is_empty());
         assert!(settings.pi_project_mcp);
         assert!(
+            settings.harness_memory,
+            "a file from before the toggle lets the Harness remember"
+        );
+        assert!(
             settings.caffeinate_display
                 && settings.caffeinate_idle
                 && settings.caffeinate_disk
@@ -2955,6 +2975,7 @@ mod tests {
             harness_cwd: String::new(),
             hover_delay_ms: String::new(),
             pi_project_mcp: true,
+            harness_memory: true,
             trace_frames: false,
             trace_hittest: false,
             trace_director: false,
@@ -3725,7 +3746,7 @@ mod tests {
             let description = form::describe();
             let draft = AiDraft::drawn(
                 &description,
-                serde_json::json!({ "director": !view.director_enabled, "proactive": !view.proactive_wakes, "pi_project_mcp": !view.development_switches[form::PI_PROJECT_MCP_ID], "director_wake_secs": "240", "byo_harness": "hermes" }),
+                serde_json::json!({ "director": !view.director_enabled, "proactive": !view.proactive_wakes, "pi_project_mcp": !view.development_switches[form::PI_PROJECT_MCP_ID], "harness_memory": !view.development_switches[form::HARNESS_MEMORY_ID], "director_wake_secs": "240", "byo_harness": "hermes" }),
             );
             let patch = draft.patch(&view).expect("the edits are staged");
             assert_eq!(
@@ -3736,6 +3757,10 @@ mod tests {
             assert_eq!(
                 patch.completer.pi_project_mcp,
                 Some(!view.development_switches[form::PI_PROJECT_MCP_ID])
+            );
+            assert_eq!(
+                patch.completer.harness_memory,
+                Some(!view.development_switches[form::HARNESS_MEMORY_ID])
             );
             assert_eq!(patch.completer.director_wake_secs.as_deref(), Some("240"));
             assert_eq!(patch.completer.byo_harness.as_deref(), Some("hermes"));

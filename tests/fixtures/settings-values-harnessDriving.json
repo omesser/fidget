@@ -32,6 +32,7 @@
   "harness_auth_retry_secs": "30",
   "harness_command": "",
   "harness_cwd": "",
+  "harness_memory": true,
   "harness_model": "gpt-4o-mini",
   "harness_state": "claude attached, session 01J8ZC6K9QF3TSN4PYRWX2HDAB.",
   "harness_turn_timeout_secs": "300",

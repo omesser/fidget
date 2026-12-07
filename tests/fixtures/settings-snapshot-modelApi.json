@@ -334,6 +334,18 @@
             },
             {
               "type": "Checkbox",
+              "id": "harness_memory",
+              "label": "Let the Harness remember",
+              "writes": "HarnessMemory",
+              "frozen": false,
+              "batched": true,
+              "help": "Uses the Harness's own memory. Applies on the next attach.",
+              "comment": null,
+              "disclosure": "On: a Harness that can remember does, and Fidget turns on memory that ships off (codex, grok, goose). Off: Fidget turns it off where the Harness allows (claude, codex, grok; copilot stops saving new memories). hermes has no switch Fidget can pass, and opencode and pi have no memory. The Harness stores what it remembers, not Fidget.",
+              "status": null
+            },
+            {
+              "type": "Checkbox",
               "id": "pi_project_mcp",
               "label": "Write .mcp.json in the working directory",
               "writes": "PiProjectMcp",

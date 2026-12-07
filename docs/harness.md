@@ -272,6 +272,35 @@ Session handling:
 - † What `initialize` advertised: `claude`, `codex`, `opencode`, `grok`, `goose`, `copilot` and `antigravity` set `agentCapabilities.mcpCapabilities.http` (the running app hands the loopback URL); `hermes` and `pi` omit it and get the stdio binary that relays to the same endpoint (ADR-0023, ADR-0026). `cursor-agent` omits it and ignores `mcpServers`, so Fidget writes the endpoint into `<cwd>/.cursor/mcp.json` instead ([details](#how-cursor-agent-is-reached)). `opencode`, `grok`, `copilot` and `antigravity` also advertise `sse`, which nothing here reads.
 - ‡ `authMethods` is what is *available*, not what is outstanding — an empty list is no proof a login is unnecessary. Only `session/new` answering `-32000` is (ADR-0022).
 
+### Memory
+
+Fidget keeps no memory of its own. Each Harness remembers through its own
+memory system, and Settings → AI → Harness → **Let the Harness remember** (on
+by default) decides which switch Fidget passes. The switch goes on the child's
+command line or environment, so a change applies on the next attach. Fidget
+never edits a Harness's own config file for it.
+
+| Harness | Toggle on | Toggle off | Source |
+|---|---|---|---|
+| `claude` | nothing: auto memory is on by default | `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` | [Claude Code memory](https://code.claude.com/docs/en/memory#enable-or-disable-auto-memory). The adapter hands the CLI `...process.env` ([`acp-agent.ts` l.10884-10885 at `af40e38`](https://github.com/agentclientprotocol/claude-agent-acp/blob/af40e384d873fcf0d7fc19371138c6e644b79248/src/v1/acp-agent.ts#L10884-L10885)) |
+| `codex` | `features.memories = true` in `CODEX_CONFIG` | `features.memories = false` | [Codex memories](https://learn.chatgpt.com/docs/customization/memories?surface=cli#configuration): "off by default", `[features] memories = true`. `key: "memories"`, `default_enabled: false` in [`codex-rs/features/src/lib.rs` at `rust-v0.174.0`](https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/features/src/lib.rs#L1587-L1592), the Codex codex-acp 2.13.0 resolves to |
+| `grok` | `GROK_MEMORY=1` | `GROK_MEMORY=0` | `~/.grok/docs/user-guide/13-memory.md` shipped with grok 1.0.100: "`GROK_MEMORY=1` turns memory on for the process", "`export GROK_MEMORY=0`" force-disables. Also [Grok settings reference](https://docs.grok.com/build/settings/reference). The `--experimental-memory` flag in the CLI reference is gone from 1.0.100's `--help` |
+| `copilot` | nothing: your GitHub account setting decides | `--deny-tool=memory` | [Copilot CLI reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference): permission kind `memory` is "Storing facts to agent memory", and deny rules beat allow rules. It stops new memories only; ones already stored can still be read. `--enable-memory` is documented for prompt mode (`-p`) only, so Fidget does not pass it |
+| `goose` | `--with-builtin developer,memory` | nothing: Memory is not a default extension | `goose acp --with-builtin` and the default `developer` selection in [`cli.rs`](https://github.com/aaif-goose/goose/blob/v1.62.0/crates/goose-cli/src/cli.rs#L850-L863) and [`acp/server.rs`](https://github.com/aaif-goose/goose/blob/v1.62.0/crates/goose/src/acp/server.rs#L264-L277) at v1.62.0. A list replaces the default, so it names `developer` too. A custom line that already passes `--with-builtin` is left alone |
+| `hermes` | nothing: memory is on by default | nothing: no per-launch switch | `hermes acp` builds its agent without `skip_memory` ([`acp_adapter/session.py` at `e04a4ab`](https://github.com/NousResearch/hermes-agent/blob/e04a4ab4bfee575d5913795132c4c6c849997efc/acp_adapter/session.py#L617-L629)). Only `memory.memory_enabled` and `memory.user_profile_enabled` in your own `~/.hermes/config.yaml` turn it off |
+| `opencode` | nothing | nothing | No memory, only `AGENTS.md` and `CLAUDE.md` ([opencode rules](https://opencode.ai/docs/rules/)) |
+| `pi` | nothing | nothing | No built-in memory in [pi 1.8.0's docs](https://unpkg.com/@earendil-works/pi-coding-agent@1.8.0/README.md), only sessions and `AGENTS.md` |
+| `cursor-agent` | nothing | nothing | Unknown. No documented memory or switch for the CLI |
+| `antigravity` | nothing | nothing | Unknown. No documented switch for Knowledge Items under `agy_acp_server` |
+| anything else | nothing | nothing | Unknown |
+
+Where the memory lives depends on the attach cwd. Claude keys auto memory to
+the git repository or folder, so with `FIDGET_HARNESS_CWD` pointing at a
+project (#782), the character's notes land in that project's memory, which
+your own coding sessions there also read and write. Grok keeps a global and a
+per-repository scope, Hermes one store per profile, and Codex one under
+`$CODEX_HOME`.
+
 ### Finding programs on `PATH`
 
 launchd starts a Finder or Dock launch of Fidget.app with `/usr/bin:/bin:/usr/sbin:/sbin`, and a Linux desktop file often skips `~/.bashrc`. Neither has Homebrew, nvm, volta, or `~/.local/bin` (#1436). So at startup, before it starts any Harness, Fidget runs your `$SHELL -l -i` once and merges the `PATH` it prints into its own. Then it stops that shell and anything its rc files left running. Every Harness, `npx`, and version probe inherits the result.
