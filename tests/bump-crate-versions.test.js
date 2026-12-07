@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { tempDir } from "./temp-path.js";
 
-const script = join(import.meta.dirname, "..", "scripts", "bump-crate-versions.sh");
+const script = join(import.meta.dirname, "..", ".github", "scripts", "bump-crate-versions.sh");
 // Probed outside the repository, where the fixtures run: inside it,
 // rust-toolchain.toml finds a toolchain the fixtures wouldn't have.
 const skip = spawnSync("cargo", ["--version"], { cwd: tmpdir() }).status === 0 ? false : "cargo is not usable";

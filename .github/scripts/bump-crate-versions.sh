@@ -6,7 +6,7 @@ set -euo pipefail
 
 tag="${1:-}"
 [[ $tag =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]] || {
-  echo "usage: scripts/bump-crate-versions.sh <tag, such as v1.2.3 or v1.2.3-dev.gabc1234>" >&2
+  echo "usage: .github/scripts/bump-crate-versions.sh <tag, such as v1.2.3 or v1.2.3-dev.gabc1234>" >&2
   exit 2
 }
 version="${tag#v}"

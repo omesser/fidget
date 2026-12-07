@@ -1,18 +1,24 @@
 #!/usr/bin/env python3
-"""Which e2e leaves a pull request's changes call for, on one platform.
+"""Which e2e leaves to run, on which platforms, as a GitHub Actions matrix.
 
-Usage:
-  e2e-scope.py <windows|linux|macos> < changed-paths
-
-Prints `run=` and `scenarios=` lines for $GITHUB_OUTPUT; an empty
-`scenarios` with `run=true` means every leaf.
+`changed` picks the leaves a pull request's paths call for; `run` takes the
+platform and leaf names a label or a dispatch gives. Prints `run=` and
+`matrix=` lines for $GITHUB_OUTPUT. Each matrix entry is one platform; an
+empty `scenarios` means every leaf.
 """
 
+import argparse
+import json
 import os
 import re
 import sys
 
-SUFFIX = {"windows": ".win.ps1", "linux": ".x11.sh", "macos": ".macos.sh"}
+# Platform: the suffix of its leaves, and the runner they need.
+PLATFORMS = {
+    "linux": (".x11.sh", "ubuntu-latest"),
+    "macos": (".macos.sh", "macos-latest"),
+    "windows": (".win.ps1", "windows-latest"),
+}
 CI = "scripts/scenarios/ci/"
 HELPERS = "scripts/scenarios/helpers/"
 
@@ -35,12 +41,8 @@ def text_of(path):
         return f.read()
 
 
-def main():
-    if len(sys.argv) != 2 or sys.argv[1] not in SUFFIX:
-        return f"usage: e2e-scope.py <{'|'.join(SUFFIX)}> < changed-paths"
-    suffix = SUFFIX[sys.argv[1]]
-    changed = [line for line in sys.stdin.read().splitlines() if line]
-
+def scenarios_for(suffix, changed):
+    """The leaf names to run on one platform, "" for every leaf, or None for none."""
     # A deleted leaf is in the list too, and has nothing to run.
     leaves = [
         path[len(CI) : -len(suffix)]
@@ -66,9 +68,32 @@ def main():
 
     # A loaded file can change what any leaf that loads it does, so it runs them all.
     if any(path in loaded for path in changed):
-        print("run=true\nscenarios=")
+        return ""
+    return " ".join(leaves) if leaves else None
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("changed", help="read a pull request's changed paths from stdin")
+    run = commands.add_parser("run", help="run a platform's leaves")
+    run.add_argument("platform", choices=PLATFORMS)
+    run.add_argument("scenarios", nargs="?", default="", help="space-separated leaf names; empty runs them all")
+    args = parser.parse_args()
+
+    if args.command == "changed":
+        changed = [line for line in sys.stdin.read().splitlines() if line]
+        picked = {name: scenarios_for(suffix, changed) for name, (suffix, _) in PLATFORMS.items()}
     else:
-        print(f"run={'true' if leaves else 'false'}\nscenarios={' '.join(leaves)}")
+        picked = {args.platform: " ".join(args.scenarios.split())}
+
+    matrix = [
+        {"platform": name, "os": PLATFORMS[name][1], "scenarios": scenarios}
+        for name, scenarios in picked.items()
+        if scenarios is not None
+    ]
+    print(f"run={'true' if matrix else 'false'}")
+    print(f"matrix={json.dumps(matrix)}")
     return 0
 
 

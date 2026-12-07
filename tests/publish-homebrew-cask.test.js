@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { tempDir } from "./temp-path.js";
 
-const script = join(import.meta.dirname, "..", "scripts", "publish-homebrew-cask.sh");
+const script = join(import.meta.dirname, "..", ".github", "scripts", "publish-homebrew-cask.sh");
 
 function git(args, cwd) {
   return execFileSync("git", args, { cwd, encoding: "utf8" });

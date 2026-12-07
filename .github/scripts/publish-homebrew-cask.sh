@@ -14,7 +14,7 @@ cask="packaging/homebrew/Casks/fidget.rb"
 semver='^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$'
 
 usage() {
-  echo "usage: scripts/publish-homebrew-cask.sh --tag <tag> [--tap <dir>] [--branch <name>] [--tap-branch <name>] [--only canonical|tap|all]" >&2
+  echo "usage: .github/scripts/publish-homebrew-cask.sh --tag <tag> [--tap <dir>] [--branch <name>] [--tap-branch <name>] [--only canonical|tap|all]" >&2
   exit 2
 }
 
