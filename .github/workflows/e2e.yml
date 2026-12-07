@@ -14,10 +14,10 @@ on:
       platform:
         description: Platform to run on
         type: choice
-        options: [all, linux, macos, windows]
-        default: all
+        options: [linux, macos, windows]
+        required: true
       scenarios:
-        description: Space-separated ci/ leaf names, each run on the picked platforms that have it; empty runs them all
+        description: Space-separated ci/ leaf names; empty runs them all
         required: false
         default: ""
 
