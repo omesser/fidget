@@ -1,10 +1,8 @@
 name: e2e
 
-# Live runs of the `scripts/scenarios/ci/` leaves on hosted runners: `.x11.sh`
-# on Linux's Xvfb display, `.macos.sh` on macOS, `.win.ps1` and the anchor
-# scripts on Windows. Too heavy to run whole on every pull request: it runs the
-# leaves a pull request changes, every leaf of a platform when it changes a
-# helper they load, and otherwise on dispatch or an `e2e-<platform>` label.
+# Live runs of the `scripts/scenarios/ci/` leaves on hosted runners. Too heavy
+# to run whole on every pull request: it runs the leaves a pull request changes
+# (every leaf of a platform for a helper they load), a label's, or a dispatch's.
 on:
   pull_request:
     # Not a `paths:` filter: it would hold back the labels' runs too.

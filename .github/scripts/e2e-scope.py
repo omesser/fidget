@@ -7,8 +7,8 @@ Usage:
 
 `changed` picks the leaves a pull request's paths call for; `run` takes the
 platform and leaf names a label or a dispatch gives. Prints `run=` and
-`matrix=` lines for $GITHUB_OUTPUT. Each matrix entry is one platform; an empty `scenarios` means
-every leaf.
+`matrix=` lines for $GITHUB_OUTPUT. Each matrix entry is one platform; an
+empty `scenarios` means every leaf.
 """
 
 import json
