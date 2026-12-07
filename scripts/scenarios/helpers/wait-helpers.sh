@@ -213,11 +213,11 @@ stop_fidget() {
 }
 
 # A fresh runner draws Fidget's first frame seconds late, past a leaf's 3 s
-# launch wait. The e2e job launches it once here to take that cold start, which
-# can run past 3 s itself, so this one wait gets 30 s.
+# launch wait. The e2e job launches it once to take that cold start, which can
+# run past 3 s itself, so this one wait gets 30 s. Sets pid, as a leaf does.
 warm_up() { # <home> <log file>
   local drew=0
-  HOME="$1" FIDGET_TRACE_FRAMES=1 target/debug/fidget > "$2" 2>&1 &
+  HOME="$1" FIDGET_TRACE_FRAMES=1 "$root/target/debug/fidget" > "$2" 2>&1 &
   pid=$!
   wait_for_trace 30 "$2" '^frame: ' || drew=$?
   stop_fidget
