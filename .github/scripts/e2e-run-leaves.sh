@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
-# Runs the e2e leaves of one platform through fidget-verify, prints a verdict
-# per leaf, and fails when any leaf did not pass.
-# Usage: e2e-run-leaves.sh <leaf suffix>, with $SCENARIOS naming the leaves
-# (empty runs every scripts/scenarios/ci/*<suffix>). Run from the repository
-# root in a CI job ($RUNNER_TEMP, $GITHUB_STEP_SUMMARY), with the binaries built.
+# Runs one platform's e2e leaves through fidget-verify from the repository root of
+# a CI job, after the build. Usage: e2e-run-leaves.sh <leaf suffix>; $SCENARIOS
+# names the leaves (empty runs every scripts/scenarios/ci/*<suffix>).
 set -euo pipefail
 
 suffix=${1:?usage: e2e-run-leaves.sh <leaf suffix>}
