@@ -5,7 +5,7 @@ Decisions and their rejected alternatives are recorded in [DESIGN.md](../DESIGN.
 and in [docs/adr/](./adr/). This document does not re-argue them.
 
 Scope is v1 as cut in DESIGN.md: Spatial Layer, Character Packages, Director on
-desktop sensing without screen recording, MCP server, Harness attach, chat, Memory.
+desktop sensing without screen recording, MCP server, Harness attach, chat.
 Voice is deferred.
 Ambient Capture, On-Demand Capture, and Local Gate are
 dropped (not deferred) per [ADR-0031](./adr/0031-drop-capture-tiers.md).
@@ -50,9 +50,8 @@ fidget-side tools and attaches a **Harness** the user supplies. The Harness reas
 acts; Fidget never posts synthetic mouse or keyboard events itself. Summoning the character
 opens a chat surface that reaches the attached Harness.
 
-**Memory** is one shared Markdown file recording what the characters know about the user.
-Every **Character Instance** reads the same file. The user can open it in any text editor,
-edit it, and wipe it.
+Fidget keeps no memory of its own. Remembering the user belongs to the attached Harness,
+through whatever memory system it has.
 
 Characters are packages, and several ship with the app. The format is first-class from day one so
 that adding a character is drawing, not programming.
@@ -172,25 +171,6 @@ that adding a character is drawing, not programming.
 49. As a user, I want a character's personality to be unable to grant it new abilities, so
     that no character can talk its way into doing more than the others.
 
-### Memory
-
-50. As a user, I want the character to remember things about me between restarts, so that I do
-    not re-explain myself daily.
-51. As a user, I want a second character to already know my name, so that spawning one does
-    not feel like starting over.
-52. As a user, I want to open the memory in a normal text editor and read exactly what it
-    knows, so that nothing about me is hidden in an opaque store.
-53. As a user, I want to edit the memory by hand and have Fidget pick up my changes, so
-    that I can correct or remove something without asking the character nicely.
-54. As a user, I want a malformed hand-edit to degrade rather than break the app, so that
-    a typo does not cost me the character.
-55. As a user, I want to wipe the memory completely in one action, so that I can start
-    clean.
-56. As a user, I want a backup kept before a wipe, so that an accidental wipe is
-    recoverable.
-57. As a user, I want to see when the character writes something to memory, so that I am not
-    surprised by what accumulates.
-
 ### Functional Layer
 
 58. As a user, I want to attach an agent Harness I already have, so that I am not forced
@@ -228,8 +208,8 @@ that adding a character is drawing, not programming.
 
 ### Overall shape
 
-Tauri application. A Rust core owns state, physics, platform access, the MCP server, and
-Memory. A webview front end renders the sprite and the chat surface, and holds no
+Tauri application. A Rust core owns state, physics, platform access, and the MCP server.
+A webview front end renders the sprite and the chat surface, and holds no
 authoritative state.
 
 Three concentric parts:
@@ -237,16 +217,14 @@ Three concentric parts:
 - **Engine** — pure, synchronous, no I/O. Owns physics, State, Perch collision,
   Behavior selection and playback, and Character validation.
 - **Adapters** — trait implementations that reach the outside world: `WindowSource`,
-  `Director`, `Clock`, renderer. Memory is not one of them: it is a concrete type
-  that reads and writes the Memory Manifest directly.
+  `Director`, `Clock`, renderer.
 - **Shell** — the Tauri app, tray, windows, settings, MCP server, Harness attachment.
 
 These are enforced by the crate layout, not only by convention. The workspace has
-a **core crate** carrying the Engine, the overlay hit-testing arithmetic, and
-Memory, which depends on neither `tauri` nor any platform binding; and a **shell
-crate** depending on core, which holds `main.rs`, the Tauri setup, the AppKit
-panel work, and `WindowSource`. Memory performs file I/O and belongs in core
-regardless: the rule is no platform or toolkit dependency, not no I/O.
+a **core crate** carrying the Engine and the overlay hit-testing arithmetic, which
+depends on neither `tauri` nor any platform binding; and a **shell crate**
+depending on core, which holds `main.rs`, the Tauri setup, the AppKit panel work,
+and `WindowSource`. The rule is no platform or toolkit dependency, not no I/O.
 
 The purpose is to make the Engine's purity a build property rather than a
 property of the source that the next change can quietly remove. It also lets the
@@ -458,22 +436,6 @@ Behavior identifiers are supplied back as context to suppress repetition.
 The Director is never awaited on the render path. A pending proposal is applied on the
 next tick after it arrives, or discarded.
 
-### Memory
-
-One Markdown file, append-structured under stable headings. Headings are advisory and are
-never parsed for correctness. Malformed content is still valid Markdown, so a bad
-hand-edit degrades rather than breaks.
-
-Shared by every Character Instance. Every recall reads the file, so an edit made outside
-Fidget is visible to the next recall without a watcher or a reload path. A single
-timestamped backup is written before a wipe.
-
-Memory is treated as untrusted input. It reaches Harness prompts, and the user can type
-anything into it.
-
-Memory reaches the Harness as MCP tools rather than injected prompt text, so Fidget owns
-no relevance ranking and every read and write appears in the tool log.
-
 ### MCP server and Harness
 
 Fidget exposes an MCP server. Tool surface, by responsibility:
@@ -483,7 +445,6 @@ Fidget exposes an MCP server. Tool surface, by responsibility:
 - **Sensing** — list visible windows with bounds and owning application; describe what is
   on screen (window metadata only; Capture is dropped per
   [ADR-0031](./adr/0031-drop-capture-tiers.md)).
-- **Memory** — recall; remember.
 - **Identity** — list Character Instances and their names.
 - **Placement** — report connected displays and where each Instance sits on them.
 
@@ -565,8 +526,8 @@ waiting. Coverage:
 
 ### Second seam: MCP tools
 
-Dispatch is tested at tool-call level with a fake `WindowSource` and a temporary Memory
-file, not over the MCP transport. Coverage: each tool's success shape; behavior when no
+Dispatch is tested at tool-call level with a fake `WindowSource`, not over the MCP
+transport. Coverage: each tool's success shape; behavior when no
 Character Instance exists; that no tool posts input events; that the denylist removes
 excluded applications and password fields from every sensing result.
 
@@ -577,19 +538,10 @@ header; a URL naming anything but this machine is refused; no app, a refused tok
 oversized answer and an answer with no body are each reported as a failure rather than a
 success; a notification is answered with nothing.
 
-### Memory
-
-Tested as a store against a temporary file. Coverage: round-trip of a remembered fact; an
-edit made outside Fidget is visible to the next recall; malformed content still reads
-back and preserves what it can; wipe writes a backup first; a hand-written file that has
-never been touched by Fidget reads back correctly.
-
 ### Fakes, not mocks
 
 `WindowSource`, `Director`, and `Clock` get hand-written fakes with straightforward
-behavior. Assertions are on Engine output, not on fake interactions. Memory is
-exercised as itself against a temporary file, because a single-implementation trait
-faked in place of a file buys nothing the file does not already give.
+behavior. Assertions are on Engine output, not on fake interactions.
 
 ### Not unit tested
 
@@ -635,7 +587,7 @@ Decided against, not merely deferred:
 - A second confirmation layer over the Harness's own action prompts.
 - An undo system for desktop actions.
 - A provider abstraction layer over harnesses.
-- Per-Instance memory. May become configurable later; not built now.
+- Memory of the user. It belongs to the Harness.
 - Ambient Capture, On-Demand Capture, and the Local Gate. Fidget never takes screenshots,
   never analyzes screen pixels, and never embeds OCR or vision models. Agents that need
   pixel access or desktop control use harness-native computer use or attach an MCP server
@@ -651,8 +603,8 @@ Director that proposes dull or repetitive Behaviors makes the product feel worse
 static weights, which is a thesis failure rather than a bug. Measure it early against the
 static fallback, with the same Characters.
 
-**Prompt injection reaches a model with Harness access through three paths**: Character
-Packages, the Memory file, and window titles under consent.
+**Prompt injection reaches a model with Harness access through two paths**: Character
+Packages and window titles under consent.
 
 **Attribution.** WindowPet (MIT) is the reference for click-through and the tray/updater
 shape. Attribution lives in the README's prior-art section.

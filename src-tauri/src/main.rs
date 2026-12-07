@@ -86,8 +86,8 @@ use fidget_core::engine::{
     AnimationSource, Cue, Dialogue, Frame, Point, SpriteFootprint, State, Verb,
 };
 use fidget_core::input::Pointer;
-use fidget_core::memory;
 use fidget_core::overlay::{display_index_for, SpriteRect};
+use fidget_core::paths;
 use fidget_core::roster::{self, InstanceId, InstanceSpec, Roster};
 use fidget_core::snapshot::starting_position;
 use fidget_core::speech::SpeechBubble;
@@ -568,7 +568,6 @@ impl RevealSlot {
 struct SettingsState {
     settings: Arc<Mutex<Settings>>,
     path: PathBuf,
-    memory_path: PathBuf,
     installed: Vec<String>,
     /// Each installed Character's Personality Prompt, by Character name. Read
     /// once at launch, because a package changes only between runs, and shared
@@ -981,7 +980,6 @@ fn settings_session(app: &tauri::AppHandle, state: &SettingsState) -> SettingsSe
     SettingsSession {
         settings: Arc::clone(&state.settings),
         path: state.path.clone(),
-        memory_path: state.memory_path.clone(),
         rules: Arc::clone(&state.rules),
         inspect: Arc::clone(&state.inspect),
         instances: Arc::clone(&state.instances),
@@ -1265,16 +1263,8 @@ mod settings_event_tests {
     }
 
     impl Operations for Recorded {
-        fn open_memory(&self) -> Result<(), String> {
-            self.note("open_memory")
-        }
-
         fn open_action_log(&self) -> Result<(), String> {
             self.note("open_action_log")
-        }
-
-        fn wipe_memory(&self) -> Result<(), String> {
-            self.note("wipe_memory")
         }
 
         fn spawn(&self, character: String, name: String) {
@@ -1289,7 +1279,6 @@ mod settings_event_tests {
     fn one_instance() -> settings::SettingsView {
         settings::SettingsView::from_parts(
             &settings::Settings::default(),
-            std::path::Path::new("/tmp/memory.md"),
             None,
             Vec::new(),
             vec![settings::InstanceRow {
@@ -1305,23 +1294,6 @@ mod settings_event_tests {
 
     fn no_fields() -> std::collections::HashMap<String, String> {
         std::collections::HashMap::new()
-    }
-
-    /// A press handed to the page reaches nothing that acts on it.
-    #[test]
-    fn opening_and_wiping_memory_run_here_and_do_not_cross_to_the_page() {
-        use settings::form::RowOperation;
-
-        let session = Recorded::default();
-        assert_eq!(
-            run_operation(&session, &RowOperation::OpenMemory, &no_fields()),
-            Ok(SettingsEventResponse::Nothing)
-        );
-        assert_eq!(
-            run_operation(&session, &RowOperation::WipeMemory, &no_fields()),
-            Ok(SettingsEventResponse::Refresh)
-        );
-        assert_eq!(session.ran(), ["open_memory", "wipe_memory"]);
     }
 
     #[test]
@@ -1392,10 +1364,9 @@ mod settings_event_tests {
         assert!(session.ran().is_empty());
     }
 
-    /// A failed wipe is the user's to see. Answering Refresh would redraw the
-    /// same Memory file and read as a wipe that worked.
+    /// A failed open is the user's to see, not a press that did nothing.
     #[test]
-    fn a_refused_wipe_answers_with_the_reason() {
+    fn a_refused_open_answers_with_the_reason() {
         use settings::form::RowOperation;
 
         let session = Recorded {
@@ -1403,7 +1374,7 @@ mod settings_event_tests {
             ..Recorded::default()
         };
         assert_eq!(
-            run_operation(&session, &RowOperation::WipeMemory, &no_fields()),
+            run_operation(&session, &RowOperation::OpenActionLog, &no_fields()),
             Err("the store said no".to_string())
         );
     }
@@ -1849,24 +1820,14 @@ fn respond(
 /// `SettingsSession` is the real one and needs a live `AppHandle`. Without this
 /// seam a test cannot see a press that reaches no method at all.
 trait Operations {
-    fn open_memory(&self) -> Result<(), String>;
     fn open_action_log(&self) -> Result<(), String>;
-    fn wipe_memory(&self) -> Result<(), String>;
     fn spawn(&self, character: String, name: String);
     fn dismiss(&self, id: String);
 }
 
 impl Operations for settings::SettingsSession {
-    fn open_memory(&self) -> Result<(), String> {
-        settings::SettingsSession::open_memory(self)
-    }
-
     fn open_action_log(&self) -> Result<(), String> {
         settings::SettingsSession::open_action_log(self)
-    }
-
-    fn wipe_memory(&self) -> Result<(), String> {
-        settings::SettingsSession::wipe_memory(self)
     }
 
     fn spawn(&self, character: String, name: String) {
@@ -1904,16 +1865,9 @@ fn run_operation(
     use settings::form::RowOperation;
     let field = |id: &str| fields.get(id).cloned().unwrap_or_default();
     match op {
-        RowOperation::OpenMemory => session
-            .open_memory()
-            .map(|()| SettingsEventResponse::Nothing),
         RowOperation::OpenActionLog => session
             .open_action_log()
             .map(|()| SettingsEventResponse::Nothing),
-        // The file is gone, so the window redraws from what is left.
-        RowOperation::WipeMemory => session
-            .wipe_memory()
-            .map(|()| SettingsEventResponse::Refresh),
         // Nothing to redraw yet: the frame loop owns the roster and pushes
         // `settings-refresh` on the tick that spawns the Instance.
         RowOperation::Spawn => {
@@ -4893,8 +4847,7 @@ fn follow_lone_default(
 }
 
 /// Spawn every requested Instance into a Roster, and build the Shell state
-/// each keeps beside its Engine. Memory is one file for every Instance:
-/// `Roster` holds it behind an `Arc` so a second character already knows the user.
+/// each keeps beside its Engine.
 fn spawn_instances(
     loaded: &[(InstanceSpec, Arc<Character>)],
     start: Point,
@@ -5509,7 +5462,7 @@ fn main() {
             // No Character means no overlay. Reported and exited rather than
             // returned as a setup error: Tauri turns that into a panic the
             // event loop cannot unwind, burying the one line under a backtrace.
-            let settings_file = settings::settings_path(&memory::data_dir());
+            let settings_file = settings::settings_path(&paths::data_dir());
             let (mut settings, first_launch) = Settings::load_launch(&settings_file);
             // Before anything reads a development switch: the frame loop and
             // the overlay panel load them from `dev_flags`, not the env.
@@ -5828,7 +5781,6 @@ fn main() {
             app.manage(SettingsState {
                 settings: Arc::clone(&settings),
                 path: settings_file.clone(),
-                memory_path: memory::shared_path(),
                 installed,
                 personalities: Arc::new(
                     character_cache

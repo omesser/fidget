@@ -155,15 +155,15 @@ struct PackageRoots<'a> {
 /// Unset or empty `$XDG_DATA_DIRS` means these two, per the XDG base spec.
 const XDG_DATA_DIRS_DEFAULT: &[&str] = &["/usr/local/share", "/usr/share"];
 
-/// Where a user adds a Character Package, beside settings and Memory.
+/// Where a user adds a Character Package, beside settings.
 pub fn user_characters_dir() -> PathBuf {
-    fidget_core::memory::data_dir().join("characters")
+    fidget_core::paths::data_dir().join("characters")
 }
 
 /// Where Settings > Character Imports keeps its own copies. Fidget owns every
 /// file here, so Remove can delete them; the user folder is never touched.
 pub fn imported_characters_dir() -> PathBuf {
-    fidget_core::memory::data_dir().join(IMPORTED_CHARACTERS)
+    fidget_core::paths::data_dir().join(IMPORTED_CHARACTERS)
 }
 
 /// The managed folder's name under the data dir.
@@ -173,7 +173,7 @@ const IMPORTED_CHARACTERS: &str = "imported-characters";
 /// goes in front, the way `PATH` does, and earlier wins. Replacing the other
 /// directories would hide the user folder and the shipped packages.
 pub fn search_paths(bundled: Option<PathBuf>) -> Vec<PathBuf> {
-    let data_dir = fidget_core::memory::data_dir();
+    let data_dir = fidget_core::paths::data_dir();
     let extra = std::env::var_os(SEARCH_PATH_VAR);
     let xdg_data_dirs = std::env::var_os("XDG_DATA_DIRS");
     search_paths_from(
@@ -869,7 +869,7 @@ mod tests {
     const FRAME: &[u8] = include_bytes!("../../crates/core/tests/fixtures/alpha-2x2.png");
 
     /// A directory of our own under the system temp dir, removed when the test
-    /// ends. A handful of lines rather than a dev-dependency, as in `memory`.
+    /// ends. A handful of lines rather than a dev-dependency.
     struct TempDir(PathBuf);
 
     impl TempDir {
@@ -1714,7 +1714,7 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn search_paths_on_linux_read_the_data_directory() {
-        let user = fidget_core::memory::data_dir().join("characters");
+        let user = fidget_core::paths::data_dir().join("characters");
         let bundled = PathBuf::from("/bundled/characters");
         let paths = search_paths(Some(bundled.clone()));
         assert!(

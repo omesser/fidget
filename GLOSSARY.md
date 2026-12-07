@@ -29,7 +29,7 @@ The declaration at the root of a Character Package: the frames, fps and loop
 mode of each Animation, the Behaviors the Character declares, and how
 proactive model calls space themselves. Frame size and frame count are read
 from the art rather than declared.
-_Avoid_: Manifest on its own — a Memory Manifest is one too
+_Avoid_: Manifest on its own
 
 **Personality Prompt**:
 The natural-language description of who a Character is, carried in its package
@@ -120,8 +120,8 @@ _Avoid_: Base set, defaults
 
 **Character Instance**:
 One spawned character: a Character plus a user-given name and a stable id. Instances
-differ in personality and behavior, never in what they know — the Instance
-Prompt is where that difference is written. ADR-0012.
+differ in personality and behavior, and the Instance Prompt is where that
+difference is written. ADR-0012.
 _Avoid_: Session, spawn, copy, clone
 
 **fidget**:
@@ -130,17 +130,6 @@ used to call a buddy, not the Character Package and not the sprites being
 rendered. Prose may say character or fidget for that presence; the same
 lowercase spelling is the product's slug in paths and identifiers.
 _Avoid_: Title-case Fidget for this presence — that is the product
-
-**Memory**:
-The single durable record of what the characters know about the user. Shared by
-every Character Instance, and owned by the user: readable, editable in any text
-editor, and wipeable.
-_Avoid_: History, context, knowledge base, store, profile
-
-**Memory Manifest**:
-The on-disk form of Memory: one Markdown file of facts under stable headings,
-which the user may read and edit by hand.
-_Avoid_: Manifest on its own — a Character Package has one too
 
 ### Life on screen
 

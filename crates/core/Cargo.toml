@@ -1,6 +1,6 @@
 [package]
 name = "fidget-core"
-description = "fidget's pure core: engine, character packages, memory, and the adapter traits"
+description = "fidget's pure core: engine, character packages, and the adapter traits"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -14,8 +14,8 @@ toml_edit = { version = "0.25", default-features = false, features = ["parse"] }
 uuid = { version = "1.11", features = ["v4"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-# Known OS data directories. Not a window-server binding: Memory lives in
-# Application Support so a reboot does not wipe what the characters know. #18.
+# Known OS data directories. Not a window-server binding: settings and logs
+# live in Application Support so a reboot does not wipe them.
 dirs = "7"
 
 # Local civil time for the Free tier. One `localtime_r` call. Not a

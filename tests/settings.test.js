@@ -145,7 +145,7 @@ const HEADINGS = {
   Presence: ["Language", "Do Not Disturb", "Hide", "Launch"],
   Character: ["Character", "Instances"],
   AI: ["AI", "AI source", "Harness", "Model / API", "BYO - Point existing Harness at Fidget", "Last user turn"],
-  Privacy: ["What the fidget can see", "Excluded applications", "Memory File"],
+  Privacy: ["What the fidget can see", "Excluded applications"],
   Caffeinate: ["Awake"],
   Development: ["Traces", "Blank AI", "HTTP limits", "Harness attachment", "Quick message", "Action Log"],
   Chat: ["Appearance"],
@@ -273,16 +273,6 @@ test("a Multiline keeps its lines and is live while the form says editable", () 
     label: null,
     value: "Keynote\nzoom.us",
     frozen: false,
-  });
-});
-
-test("an InspectPath is a path and nothing else", () => {
-  assert.deepEqual(byId(tab(MODEL_API, "Privacy"), "memory_path"), {
-    role: "statictext",
-    id: "memory_path",
-    label: null,
-    value: "/Users/fixture/Library/Application Support/fidget/memory",
-    frozen: true,
   });
 });
 

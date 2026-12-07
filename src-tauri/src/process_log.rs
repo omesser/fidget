@@ -1,4 +1,4 @@
-//! Process diagnostics: stderr and panics, rotated beside Memory.
+//! Process diagnostics: stderr and panics, rotated in the data folder.
 //!
 //! Packaged builds have no console. This file is what those lines become. It is
 //! not the Action Log. That file is JSONL Harness events with a different
@@ -27,14 +27,14 @@ use file_rotate::compression::Compression;
 use file_rotate::suffix::AppendCount;
 use file_rotate::{ContentLimit, FileRotate};
 
-/// The log file name, in the data folder beside Memory.
+/// The log file name, in the data folder.
 pub const FILE: &str = "process.log";
 
 /// The log as it stands now, for anything that opens it rather than writes it.
 ///
 /// Rotated siblings get no accessor: the current file is what a user wants after a crash.
 pub fn current_path() -> PathBuf {
-    fidget_core::memory::data_dir().join(FILE)
+    fidget_core::paths::data_dir().join(FILE)
 }
 
 /// The size bound per log file, in bytes.
@@ -76,11 +76,11 @@ pub fn init() {
     });
 }
 
-/// Append one timestamped line to the process log beside Memory.
+/// Append one timestamped line to the process log in the data folder.
 ///
 /// Failures drop so a diagnostic never blocks the app.
 pub fn append(msg: &str) {
-    append_to(&fidget_core::memory::data_dir(), msg);
+    append_to(&fidget_core::paths::data_dir(), msg);
 }
 
 /// Write to the process log always, and to stderr in debug builds, where the
@@ -106,7 +106,7 @@ fn append_to(dir: &Path, msg: &str) {
     let message = msg.replace(['\n', '\r'], " ");
     let line = format!("{ts} {message}");
 
-    // init() can run before Memory creates the data folder. A startup panic
+    // init() can run before anything else creates the data folder. A startup panic
     // still has to land somewhere.
     if let Err(e) = std::fs::create_dir_all(dir) {
         report_error(&format!("process_log: failed to create dir: {e}"));
@@ -339,14 +339,14 @@ mod tests {
 
     /// Every writer and reader must land on one file.
     #[test]
-    fn the_log_sits_beside_memory() {
+    fn the_log_sits_in_the_data_dir() {
         let opened = current_path();
 
         assert_eq!(opened.file_name().unwrap(), FILE);
         assert_eq!(
             opened.parent().unwrap(),
-            fidget_core::memory::data_dir(),
-            "the data folder Memory is in, not a temp copy"
+            fidget_core::paths::data_dir(),
+            "the data folder settings is in, not a temp copy"
         );
     }
 

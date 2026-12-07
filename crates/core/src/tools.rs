@@ -1,15 +1,13 @@
 //! Tool types and shared logic for the MCP server: Expression (play a
-//! Behavior), Sensing (list windows), Memory (recall, remember) and Identity
-//! (list Instances). No tool posts input events (ADR-0003); a denylist filters sensing.
+//! Behavior), Sensing (list windows) and Identity (list Instances). No tool
+//! posts input events (ADR-0003); a denylist filters sensing.
 
 use serde::{Deserialize, Serialize};
-use std::io;
 
 use crate::display::Whereabouts;
 use crate::engine::{
     AnimationSource, BehaviorProposal, Direction, MoveRefusal, MoveRequest, Point,
 };
-use crate::memory::MemoryManifest;
 use crate::window_source::Rect;
 
 /// Tool result for the `play_behavior` tool.
@@ -77,18 +75,6 @@ pub struct DescribeScreenResult {
     pub description: String,
 }
 
-/// Tool result for the `recall` tool.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct RecallResult {
-    pub content: String,
-}
-
-/// Tool result for the `remember` tool.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct RememberResult {
-    pub recorded: String,
-}
-
 /// Tool result for the `list_instances` tool. The three prompts are the
 /// Character Prompt layers the Prompt tab shows, so a session that never
 /// heard its opening can read them back (ADR-0012).
@@ -125,18 +111,6 @@ impl DenyList {
             .iter()
             .any(|excluded| excluded.eq_ignore_ascii_case(application))
     }
-}
-
-/// Recall everything Memory holds.
-pub fn recall(memory: &MemoryManifest) -> io::Result<RecallResult> {
-    let content = memory.recall()?;
-    Ok(RecallResult { content })
-}
-
-/// Remember one fact under a heading.
-pub fn remember(memory: &MemoryManifest, heading: &str, fact: &str) -> io::Result<RememberResult> {
-    let recorded = memory.remember(heading, fact)?;
-    Ok(RememberResult { recorded })
 }
 
 pub fn list_instances(instances: &[InstanceInfo]) -> ListInstancesResult {
@@ -455,16 +429,6 @@ pub(crate) fn describe_screen(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn recall_returns_empty_string_when_memory_is_empty() {
-        let dir = tempfile::tempdir().expect("temp dir is creatable");
-        let memory = MemoryManifest::new(dir.path().join("memory.md"));
-
-        let result = recall(&memory).expect("recall succeeds");
-
-        assert_eq!(result.content, "");
-    }
 
     #[test]
     fn denylist_match_is_case_insensitive() {

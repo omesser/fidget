@@ -199,7 +199,7 @@ turn
   The probe exits 1 on the last three, because none proved a set. An exported `FIDGET_DIRECTOR_MODEL` or `FIDGET_DIRECTOR_REASONING_EFFORT` wins over the Apply, so leave unset the one you change.
 - `mcp listed` is whether the Harness asked for `tools/list`. A tool it calls is answered through the app's `dispatch` against an empty desktop and no Instances, so `play_behavior` fails and `list_windows` is empty. Each call prints as `mcp call`.
 - Exit code: 2 means never asked (nothing configured, no binary, not signed in), 1 means asked and not answered, 0 means `end_turn`, a completed turn.
-- The `probe` folder keeps the session file and the Action Log away from a real install. Memory is not isolated: a `remember` during a probe writes the real `memory.md`.
+- The `probe` folder keeps the session file and the Action Log away from a real install.
 
 Dated transcripts belong on the issue that ran the probe. Update the README's [Harness Support](../README.md#harness-support) table when a row's command or user-visible session behavior changes, not when a probe is re-run.
 
@@ -238,10 +238,10 @@ What each named Harness keeps under an ACP attach, measured in the [tool-class p
 |---|---|
 | `claude` | Keeps shell, web search and fetch, filesystem, and user-scope MCP plus claude.ai connectors, loads local and project MCP only when `cwd` matches, and does not list `AskUserQuestion`. |
 | `codex` | Keeps shell, web search and fetch, filesystem, the user's own MCP servers, and `request_user_input`. |
-| `copilot` | Keeps shell (`bash`, with `read_bash`, `stop_bash` and `list_bash`), filesystem (`view`, `create`, `edit`, `grep`, `glob`), `web_fetch` and no web-search tool, its subagent set (`task`, `parallel`, `search_code_subagent`, `read_agent`, `list_agents`, `write_agent`), `skill`, `sql` and `session_store_sql`, and five tools from its bundled `github-mcp-server`, and lists no ask-user tool. It takes Fidget's own MCP over HTTP, and lists Fidget's nine tools alongside its own, under an `fidget-` prefix. |
+| `copilot` | Keeps shell (`bash`, with `read_bash`, `stop_bash` and `list_bash`), filesystem (`view`, `create`, `edit`, `grep`, `glob`), `web_fetch` and no web-search tool, its subagent set (`task`, `parallel`, `search_code_subagent`, `read_agent`, `list_agents`, `write_agent`), `skill`, `sql` and `session_store_sql`, and five tools from its bundled `github-mcp-server`, and lists no ask-user tool. It takes Fidget's own MCP over HTTP, and lists Fidget's tools alongside its own, under an `fidget-` prefix. |
 | `cursor-agent` | Keeps shell, web search and fetch, filesystem, and the user's own MCP servers, and lists no ask-user tool. |
 | `grok` | Keeps shell, web search and fetch, filesystem, and `ask_user_question`, and the user's own MCP servers were empty on a machine with none configured, and project scope keys off `cwd` per vendor docs. |
-| `goose` | Lists eighteen tools of its own: `shell`, the `developer` filesystem set (`edit`, `write`, `load`, `tree`, `read_image`), `analyze`, `delegate`, `load_skill`, and its `apps__`, `todo__` and `extensionmanager__` built-in extensions. No web tool, neither search nor fetch, and no ask-user tool. It takes Fidget's own MCP over HTTP, and lists Fidget's nine tools alongside its own, under an `fidget__` prefix. |
+| `goose` | Lists eighteen tools of its own: `shell`, the `developer` filesystem set (`edit`, `write`, `load`, `tree`, `read_image`), `analyze`, `delegate`, `load_skill`, and its `apps__`, `todo__` and `extensionmanager__` built-in extensions. No web tool, neither search nor fetch, and no ask-user tool. It takes Fidget's own MCP over HTTP, and lists Fidget's tools alongside its own, under an `fidget__` prefix. |
 | `opencode` | Keeps shell, web fetch, filesystem, and the user's own MCP servers, and lists no web-search tool and no ask-user tool. |
 | `hermes` | Keeps shell, web search and extract, filesystem, and the user's own MCP servers via the vendor mcp subcommand that the probe did not exercise, lists no ask-user tool, and lists browser tools that the start-up CDP check marks unavailable. |
 | `pi` | Keeps its own `read`, `bash`, `edit`, and `write` tools, has no web tool, and on `initialize` has `http` and `sse` both false. Handed Fidget's stdio server on `session/new`, it never asked for the tool list: `pi-acp` stores those servers and does not pass them to `pi` (#1019), which reads the project `.mcp.json` the app writes on Apply and the probe does not. |
@@ -282,7 +282,7 @@ launchd starts a Finder or Dock launch of Fidget.app with `/usr/bin:/bin:/usr/sb
 - **Only `PATH`:** other variables in your rc files do not reach Fidget. A provider key exported there would switch a signed-in Harness to API billing, and a `FIDGET_DIRECTOR_*` export would take over its Settings row.
 - **Windows:** not affected, because a Windows app reads `PATH` from the registry.
 
-The process log beside Memory has one `path:` line that names which case ran and the `PATH` in force.
+The process log in the data folder has one `path:` line that names which case ran and the `PATH` in force.
 
 `fidget --probe-harness` (`scripts/probe-harness.sh`) returns before this step and keeps the caller's `PATH`, so it does not show what a Finder launch finds.
 
@@ -341,7 +341,7 @@ Each session belongs to the Instance it was opened for, from the moment it opens
 #### Out of scope
 
 - **Live Harness scheduled-fire prove:** Unit and fake-ACP proof shipped (#1370, #1383); proving with a real Harness cron is optional follow-on.
-- **Memory scheduling:** Harness cron is session-scoped, jittery, and not portable across Directors. A systematic parse-and-act path for reminders committed to Memory (due-at / remind facts) is future work and does not block this contract.
+- **Reminder scheduling:** Harness cron is session-scoped, jittery, and not portable across Directors. A systematic parse-and-act path for reminders (due-at / remind facts) is future work and does not block this contract.
 
 ### Setting up `pi`
 
@@ -356,7 +356,7 @@ Unzip the `antigravity-acp` archive from the [ACP registry](https://cdn.agentcli
 Two transports, not to be conflated:
 
 1. **ACP** (Fidget ↔ Harness): always stdio. Fidget spawns the Harness and prompts it over newline-delimited JSON-RPC.
-2. **MCP** (Harness → Fidget): the Harness calls back so Behaviors, sensing, and Memory reach the fidget. It says things only in its reply (ADR-0040).
+2. **MCP** (Harness → Fidget): the Harness calls back so Behaviors and sensing reach the fidget. It says things only in its reply (ADR-0040).
 
 The README lists the [tools and resources](../README.md#harness--mcp). `move` walks a Character Instance left or right by a distance or for a time, or to the x of a spot from `whereabouts`. The spot's y is optional and ignored.
 

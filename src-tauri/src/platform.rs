@@ -760,8 +760,8 @@ pub fn refresh_settings(app: &tauri::AppHandle) {
 }
 
 /// Hand a file the user owns to its extension's app, else the text editor.
-/// Created empty first: Memory has no file until the Director remembers, and
-/// an opener given a missing path reports it missing.
+/// Created empty first: the Action Log has no file until something is logged,
+/// and an opener given a missing path reports it missing.
 pub fn open_path(path: &Path) -> Result<(), String> {
     ensure_file(path)?;
     #[cfg(unix)]
@@ -1937,7 +1937,7 @@ mod tests {
         );
     }
 
-    /// Memory has no file until the Director remembers, so the opener is
+    /// The Action Log has no file until something is logged, so the opener is
     /// handed a path that does not exist yet. This tests the step before spawn.
     #[test]
     fn the_file_is_there_before_the_opener_is() {
@@ -1947,9 +1947,9 @@ mod tests {
             std::thread::current().id()
         ));
         let _ = fs::remove_dir_all(&dir);
-        let path = dir.join("memory.md");
+        let path = dir.join("action-log.jsonl");
 
-        ensure_file(&path).expect("a missing Memory Manifest is created, not an error");
+        ensure_file(&path).expect("a missing file is created, not an error");
         assert_eq!(fs::read_to_string(&path).unwrap(), "");
 
         fs::write(&path, "remembered").unwrap();
@@ -1957,7 +1957,7 @@ mod tests {
         assert_eq!(
             fs::read_to_string(&path).unwrap(),
             "remembered",
-            "opening Memory must not blank it"
+            "opening a file must not blank it"
         );
 
         let _ = fs::remove_dir_all(&dir);
@@ -1969,7 +1969,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn the_opener_is_handed_the_whole_path() {
-        let path = Path::new("/tmp/fidget data/memory.md");
+        let path = Path::new("/tmp/fidget data/action-log.jsonl");
         let command = opener(path.as_os_str());
 
         assert_eq!(command.get_args().last(), Some(path.as_os_str()));
@@ -2016,7 +2016,7 @@ mod tests {
     #[cfg(not(unix))]
     #[test]
     fn windows_opener_keeps_ampersand_percent_and_space() {
-        let path = Path::new(r"C:\Users\a & b\100%\memory.md");
+        let path = Path::new(r"C:\Users\a & b\100%\action-log.jsonl");
         let wide = shell_execute_file_wide(path.as_os_str());
         assert_eq!(
             wide.last().copied(),
@@ -2042,10 +2042,10 @@ mod tests {
             std::process::id(),
             std::thread::current().id()
         ));
-        let path = root.join("a & b").join("100%").join("memory.md");
+        let path = root.join("a & b").join("100%").join("action-log.jsonl");
         let _ = fs::remove_dir_all(&root);
         open_path(&path).expect("ShellExecuteW must open a path that holds &, %, and a space");
-        assert!(path.is_file(), "ensure_file still creates Memory first");
+        assert!(path.is_file(), "ensure_file still creates the file first");
         let _ = fs::remove_dir_all(&root);
     }
 

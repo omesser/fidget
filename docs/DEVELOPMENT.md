@@ -19,10 +19,11 @@ The data folder:
 - Linux: `~/.local/share/fidget`
 - Windows: `%APPDATA%\fidget` (e.g. `C:\Users\<user>\AppData\Roaming\fidget`)
 
-It holds two files:
+Among other files, it holds:
 
-- **`memory.md`**: everything the fidgets know about you, shared across all Character Instances. Human-editable Markdown with no size limit.
 - **`action-log.jsonl`**: one JSON line per Harness action (prompts, tool calls, usage). Append-only, rotated.
+
+Earlier versions kept what the characters knew about you in a Markdown file here. Fidget no longer reads or writes it, and never deletes it: it is yours.
 
 ### Action Log rotation
 
@@ -40,10 +41,6 @@ To inspect it:
 - Linux: `tail -f ~/.local/share/fidget/action-log.jsonl`
 - Windows (PowerShell): `Get-Content -Wait -Tail 50 $env:APPDATA\fidget\action-log.jsonl`
 - Settings → Development → Action Log → Open in editor opens the current file in the system editor.
-
-### Memory size
-
-Memory has no automatic size limit, on purpose: it is user-owned, and auto-deletion or write refusal would break that. Trim it in any editor, wipe it in Settings (a timestamped backup is kept), and watch what the Harness writes in the Action Log.
 
 ## Toolchains
 

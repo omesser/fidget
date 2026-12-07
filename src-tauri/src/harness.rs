@@ -461,7 +461,7 @@ pub(crate) fn sync_pi_project_mcp(source: Option<&str>, cwd_row: &str) -> Result
         );
     }
     let cwd = target.cwd.map_err(|error| error.to_string())?;
-    if cwd.as_path() == fidget_core::memory::data_dir() {
+    if cwd.as_path() == fidget_core::paths::data_dir() {
         std::fs::create_dir_all(cwd.as_path())
             .map_err(|error| format!("{}: {error}", cwd.as_path().display()))?;
     }
@@ -476,7 +476,7 @@ impl AttachCwd {
     fn resolve(raw: &str) -> Result<Self, CwdError> {
         let trimmed = raw.trim();
         if trimmed.is_empty() {
-            return Ok(Self(fidget_core::memory::data_dir()));
+            return Ok(Self(fidget_core::paths::data_dir()));
         }
         let path = PathBuf::from(trimmed);
         if !path.is_absolute() {
@@ -501,11 +501,11 @@ impl AttachCwd {
 
 impl SessionDataDir {
     fn app() -> Self {
-        Self(fidget_core::memory::data_dir())
+        Self(fidget_core::paths::data_dir())
     }
 
     fn probe() -> Self {
-        Self(fidget_core::memory::data_dir().join("probe"))
+        Self(fidget_core::paths::data_dir().join("probe"))
     }
 
     #[cfg(test)]
@@ -2879,8 +2879,7 @@ pub fn run_probe() -> i32 {
         target.launch,
         target.cwd,
         // The probe's own folder keeps the session file and Action Log out of a
-        // real install. Memory cannot be isolated. The MCP server resolves it
-        // from the data folder, so a probe `remember` writes the real `memory.md`.
+        // real install.
         SessionDataDir::probe(),
         // Named, never answered. Only a click on the Chat surface may answer a
         // permission request, and the probe has no surface. The ask
@@ -3202,12 +3201,10 @@ fn or_unset(value: &str) -> &str {
 /// reached nobody rather than a success nothing shows.
 fn answer_probe_calls(calls: std::sync::mpsc::Receiver<crate::mcp_http::Call>) {
     use fidget_core::dispatch::{dispatch, DenyList, DispatchContext, PlacementQuery};
-    let memory_path = fidget_core::memory::shared_path();
     while let Ok(call) = calls.recv() {
         println!("  mcp call     {}", call.tool);
         let mut context = DispatchContext {
             window_source: &fidget_core::window_source::StubWindowSource,
-            memory_path: memory_path.clone(),
             denylist: DenyList {
                 excluded_applications: Vec::new(),
                 filter_password_fields: true,
@@ -3366,7 +3363,7 @@ pub fn note_parsed(instance: &str, wake: &Wake, reactive: bool, near_miss: Optio
     let dir = session
         .as_ref()
         .map(|session| session.data.as_path().to_path_buf())
-        .unwrap_or_else(fidget_core::memory::data_dir);
+        .unwrap_or_else(fidget_core::paths::data_dir);
     // Asked here rather than carried through `crates/core`. The caller has the
     // wake and not the words, and this already holds the session that knows
     // whose wake took it.
@@ -6242,7 +6239,7 @@ mod tests {
     fn reattach_stands_on_the_same_resolved_cwd_and_opens_on_a_different_one() {
         crate::model::tests::with_env(None, None, None, || {
             let hermes = launched("hermes");
-            let data = fidget_core::memory::data_dir();
+            let data = fidget_core::paths::data_dir();
             let data_row = data.to_string_lossy().into_owned();
             let same_data = Target::from_settings(Some("hermes"), &data_row).unwrap();
             assert_eq!(
@@ -6251,7 +6248,7 @@ mod tests {
                 "empty and an explicit data_dir resolve equal"
             );
 
-            let home = fidget_core::memory::home_dir().expect("the test user has a home");
+            let home = fidget_core::paths::home_dir().expect("the test user has a home");
             let home_row = home.to_string_lossy().into_owned();
             let named_home = Target::from_settings(Some("hermes"), &home_row).unwrap();
             assert!(
@@ -6312,7 +6309,7 @@ mod tests {
     #[test]
     fn attach_cwd_resolve_empty_is_data_dir_absolute_kept_relative_refused() {
         crate::model::tests::with_env(None, None, None, || {
-            let data = fidget_core::memory::data_dir();
+            let data = fidget_core::paths::data_dir();
             assert_eq!(AttachCwd::resolve("").unwrap().as_path(), data.as_path());
             assert_eq!(AttachCwd::resolve("   ").unwrap().as_path(), data.as_path());
             // `/tmp/...` is relative on Windows (`Path::is_absolute` wants a drive).
@@ -6363,7 +6360,7 @@ mod tests {
         crate::model::tests::with_env(None, None, None, || {
             assert_eq!(
                 attach_cwd_placeholder(),
-                fidget_core::memory::data_dir().display().to_string()
+                fidget_core::paths::data_dir().display().to_string()
             );
 
             let from_env = std::env::temp_dir().join("from-env");
@@ -6516,7 +6513,7 @@ mod tests {
                 "got {}",
                 session.data.as_path().display()
             );
-            let data = fidget_core::memory::data_dir();
+            let data = fidget_core::paths::data_dir();
             assert_eq!(
                 session.cwd.as_ref().unwrap().as_path(),
                 data.as_path(),

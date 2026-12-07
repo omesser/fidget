@@ -1,6 +1,6 @@
 //! The Action Log: one JSON line per thing the attached Harness did.
 //!
-//! Append-only, in the data folder beside Memory. It points at the Harness's
+//! Append-only, in the data folder beside settings. It points at the Harness's
 //! own session (session id, tool call ids) rather than copying a transcript,
 //! which is what GLOSSARY.md asks of it. Settings → Development opens the
 //! current file in the user's editor, and `tail -f` is the other way to read it.
@@ -45,7 +45,7 @@ pub const FILE: &str = "action-log.jsonl";
 ///
 /// Rotated siblings get no accessor: the current file is what a user wants after a session.
 pub fn current_path() -> PathBuf {
-    fidget_core::memory::data_dir().join(FILE)
+    fidget_core::paths::data_dir().join(FILE)
 }
 
 /// The size bound per log file, in bytes.
@@ -71,7 +71,7 @@ static ROTATORS: OnceLock<Mutex<HashMap<PathBuf, RotatorHandle>>> = OnceLock::ne
 
 /// Write one event. Failed writes drop so a turn is never blocked.
 ///
-/// ponytail: seconds since the epoch, as `memory.rs` does, so no date crate.
+/// ponytail: seconds since the epoch, so no date crate.
 pub fn append(dir: &Path, event: &str, mut fields: Value) {
     let ts = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -196,14 +196,14 @@ mod tests {
     /// The tray row and every writer must land on one file. Two callers joining
     /// the same name are two places for it to stop being the same name.
     #[test]
-    fn the_log_the_tray_opens_sits_beside_memory() {
+    fn the_log_the_tray_opens_sits_in_the_data_dir() {
         let opened = current_path();
 
         assert_eq!(opened.file_name().unwrap(), FILE);
         assert_eq!(
             opened.parent().unwrap(),
-            fidget_core::memory::data_dir(),
-            "the data folder Memory is in, not a temp copy"
+            fidget_core::paths::data_dir(),
+            "the data folder settings is in, not a temp copy"
         );
     }
 

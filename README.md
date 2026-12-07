@@ -373,7 +373,7 @@ Tools each harness keeps under ACP, session and auth behavior, and per-harness s
 
 Fidget attaches to a Harness over ACP on stdio. The Harness calls back over MCP, on the route the [MCP transport column](./docs/harness.md#harness-support) describes. [harness.md](./docs/harness.md#mcp-server) has the transport details.
 
-**Nine tools** from `crates/core/src/dispatch.rs`. The opening turn of the Character Prompt tells the model to use the tools it has, without naming them, so this table stays the only catalog (#917). There is no tool for saying something: a Character says things only in its reply (ADR-0040).
+**Seven tools** from `crates/core/src/dispatch.rs`. The opening turn of the Character Prompt tells the model to use the tools it has, without naming them, so this table stays the only catalog (#917). There is no tool for saying something: a Character says things only in its reply (ADR-0040).
 
 | Tool | Category | What it does |
 |---|---|---|
@@ -381,20 +381,17 @@ Fidget attaches to a Harness over ACP on stdio. The Harness calls back over MCP,
 | `move` | Expression | Walk a Character Instance left or right, by a distance or for a time, or to a spot from `whereabouts`. Say at once whether the walk started, or why not |
 | `list_windows` | Sensing | List visible windows with bounds, and their names under consent |
 | `describe_screen` | Sensing | Describe screen (v1: window metadata only) |
-| `recall` | Memory | Read everything Memory holds |
-| `remember` | Memory | Write one fact under a heading |
 | `list_instances` | Identity | List Character Instances: id, name, and the three Character Prompt layers |
 | `whereabouts` | Placement | Which display each Instance is on, the other displays, and its feet in that display. Each display includes its name when the platform has one, its origin, and its size, in logical points |
 | `caffeinate` | Power | Keep the computer awake until turned off or Fidget quits, and say what keeps it awake |
 
 Every tool takes an optional `instance_id`. Each Character Instance has its own Harness session, and that session's opening turn names its id, so `play_behavior` lands on the Instance whose session called it. An id no running Instance has is refused.
 
-**Three readonly resources** (`resources/list`, `resources/read`; no write, no subscribe):
+**Two readonly resources** (`resources/list`, `resources/read`; no write, no subscribe):
 
 | URI | What it is |
 |---|---|
 | `fidget://windows` | Visible windows, frontmost first, with the owning application and the title. Empty without the window-names consent, which covers both (ADR-0032). Same excluded applications as `list_windows`. |
-| `fidget://memory` | The Memory Manifest file every Character Instance shares. |
 | `fidget://action-log` | The current Action Log file only. Rotated siblings are not this resource. A large current file is tailed to complete JSONL lines. |
 
 **Explicitly not served:** mouse/keyboard/Executor tools (ADR-0003). No click, no type, no input events by design.

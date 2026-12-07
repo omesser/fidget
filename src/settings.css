@@ -321,19 +321,6 @@
   overflow-wrap: anywhere;
 }
 
-/* A path is read and copied, never edited, and it wraps rather than
-   truncates. The Memory File's home is long, and the middle is the part
-   that matters. */
-.set-path {
-  margin: 0;
-  color: var(--ui-ink-2);
-  font-family: var(--ui-mono);
-  font-size: 11.5px;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-  user-select: text;
-}
-
 .set-disclosure {
   margin: 2px 0 0;
   font-size: 12px;

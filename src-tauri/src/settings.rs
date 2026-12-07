@@ -1,8 +1,8 @@
 //! The user's standing choices, as a file they own.
 //!
-//! Settings is how the user reaches the Director, hide rules, Memory, and
-//! launch without finding the sprite. The document is JSON so a hand-edit is a
-//! text editor, the same deal Memory already makes. Missing keys take their
+//! Settings is how the user reaches the Director, hide rules, and launch
+//! without finding the sprite. The document is JSON so a hand-edit is a text
+//! editor. Missing keys take their
 //! defaults, so an older file keeps working when a field is added.
 
 pub mod controller;
@@ -22,7 +22,6 @@ use std::thread;
 #[cfg(test)]
 use std::time::{Duration, Instant};
 
-use fidget_core::memory::MemoryManifest;
 use fidget_core::roster::InstanceSpec;
 use fidget_core::visibility::HideRules;
 use serde::de::{self, Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
@@ -150,7 +149,6 @@ pub struct SettingsView {
     pub hide_hotkey: String,
     pub excluded_applications: Vec<String>,
     pub character: String,
-    pub memory_path: String,
     pub last_payload: Option<String>,
     pub installed: Vec<String>,
     pub instances: Vec<InstanceRow>,
@@ -578,7 +576,6 @@ pub fn byo_rows(harness: &str) -> ByoRegistration {
 impl SettingsView {
     pub fn from_parts(
         settings: &Settings,
-        memory_path: &Path,
         last_payload: Option<String>,
         installed: Vec<String>,
         instances: Vec<InstanceRow>,
@@ -600,7 +597,6 @@ impl SettingsView {
             hide_hotkey: settings.hide_hotkey.display(ModifierWords::current()),
             excluded_applications: settings.excluded_applications.clone(),
             character: settings.character.clone(),
-            memory_path: memory_path.display().to_string(),
             last_payload,
             installed,
             instances,
@@ -712,7 +708,6 @@ impl SettingsView {
                 form::EXCLUDED_ID.to_string(),
                 RowValue::Text(self.excluded_text()),
             ),
-            (form::MEMORY_PATH_ID.to_string(), text(&self.memory_path)),
         ]);
         // These three are keyed by row id already.
         values.extend(
@@ -1297,7 +1292,6 @@ fn chat_appearance_op(before: ChatAppearance, patch: &SettingsPatch) -> Option<S
 pub struct SettingsSession {
     pub settings: Arc<Mutex<Settings>>,
     pub path: PathBuf,
-    pub memory_path: PathBuf,
     pub rules: Arc<Mutex<HideRules>>,
     pub inspect: Arc<Mutex<DirectorInspect>>,
     pub instances: Arc<Mutex<Vec<InstanceRow>>>,
@@ -1336,7 +1330,6 @@ impl SettingsSession {
         };
         SettingsView::from_parts(
             &settings,
-            &self.memory_path,
             last_payload,
             self.installed.clone(),
             instances,
@@ -1527,22 +1520,10 @@ impl SettingsSession {
         (set, fingerprint, error)
     }
 
-    /// Hand the Memory file to the desktop's opener, in Rust rather than in
-    /// the page, which keeps the file system out of JavaScript.
-    pub fn open_memory(&self) -> Result<(), String> {
-        crate::platform::open_path(&self.memory_path)
-    }
-
-    /// Hand the current Action Log to the desktop's opener.
+    /// Hand the current Action Log to the desktop's opener, in Rust rather
+    /// than in the page, which keeps the file system out of JavaScript.
     pub fn open_action_log(&self) -> Result<(), String> {
         crate::platform::open_path(&crate::action_log::current_path())
-    }
-
-    pub fn wipe_memory(&self) -> Result<(), String> {
-        MemoryManifest::new(&self.memory_path)
-            .wipe()
-            .map(|_| ())
-            .map_err(|error| error.to_string())
     }
 
     /// The loop pushes `settings-refresh` on the tick that runs the op, so
@@ -2298,7 +2279,7 @@ impl Settings {
     }
 }
 
-/// Where settings lives beside Memory, so both are in one folder the user owns.
+/// Where settings lives, in the data folder the user owns.
 pub fn settings_path(data_dir: &Path) -> PathBuf {
     data_dir.join("settings.json")
 }
@@ -2701,7 +2682,6 @@ mod tests {
         model::tests::with_env(None, None, None, || {
             let view = SettingsView::from_parts(
                 &settings,
-                Path::new("/tmp/fidget/memory.md"),
                 Some("You are Nim.".to_string()),
                 vec!["nim".to_string()],
                 Vec::new(),
@@ -2723,7 +2703,6 @@ mod tests {
         model::tests::with_env(None, None, None, || {
             let view = SettingsView::from_parts(
                 &Settings::default(),
-                Path::new("/tmp/fidget/memory.md"),
                 None,
                 Vec::new(),
                 Vec::new(),
@@ -2740,7 +2719,6 @@ mod tests {
         model::tests::with_env(None, None, None, || {
             let view = SettingsView::from_parts(
                 &Settings::default(),
-                Path::new("/tmp/fidget/memory.md"),
                 None,
                 Vec::new(),
                 Vec::new(),
@@ -2901,7 +2879,7 @@ mod tests {
     }
 
     #[test]
-    fn settings_sit_beside_memory_in_the_data_dir() {
+    fn settings_sit_in_the_data_dir() {
         assert_eq!(
             settings_path(Path::new("/tmp/fidget")),
             PathBuf::from("/tmp/fidget/settings.json")
@@ -2999,7 +2977,6 @@ mod tests {
         };
         let view = SettingsView::from_parts(
             &settings,
-            Path::new("/tmp/fidget/memory.md"),
             Some("You are Nim.".to_string()),
             vec!["bmo".to_string(), "nim".to_string()],
             vec![InstanceRow {
@@ -3026,7 +3003,6 @@ mod tests {
         );
         assert_eq!(view.excluded_text(), "1Password\nKeychain Access");
         assert_eq!(view.character, "nim");
-        assert_eq!(view.memory_path, "/tmp/fidget/memory.md");
         assert_eq!(view.last_payload.as_deref(), Some("You are Nim."));
         assert_eq!(view.installed, ["bmo", "nim"]);
         assert_eq!(view.instances[0].name, "Nim");
@@ -3146,7 +3122,6 @@ mod tests {
         }
         let view = SettingsView::from_parts(
             &settings,
-            Path::new("/tmp/memory.md"),
             None,
             Vec::new(),
             Vec::new(),
@@ -3212,7 +3187,6 @@ mod tests {
         }];
         let view = SettingsView::from_parts(
             &settings,
-            Path::new("/tmp/memory.md"),
             None,
             vec!["Trump".to_string(), "Cat".to_string()],
             remaining,
@@ -3478,7 +3452,6 @@ mod tests {
         assert!(fingerprint.is_empty());
         let view = SettingsView::from_parts(
             &Settings::default(),
-            Path::new("/tmp/fidget/memory.md"),
             None,
             Vec::new(),
             Vec::new(),
@@ -3650,7 +3623,6 @@ mod tests {
         };
         SettingsView::from_parts(
             &endpoint_settings(),
-            Path::new("/tmp/fidget/memory.md"),
             None,
             Vec::new(),
             Vec::new(),
@@ -4134,7 +4106,6 @@ mod tests {
                 };
                 let view = SettingsView::from_parts(
                     &settings,
-                    Path::new("/tmp/fidget/memory.md"),
                     None,
                     Vec::new(),
                     Vec::new(),
@@ -4154,7 +4125,6 @@ mod tests {
     fn endpoint_view(settings: &Settings) -> SettingsView {
         SettingsView::from_parts(
             settings,
-            Path::new("/tmp/fidget/memory.md"),
             None,
             Vec::new(),
             Vec::new(),
@@ -4700,7 +4670,6 @@ mod tests {
             };
             let view = SettingsView::from_parts(
                 &settings,
-                Path::new("/tmp/memory.md"),
                 None,
                 Vec::new(),
                 Vec::new(),
@@ -4904,7 +4873,6 @@ mod tests {
         let view = |not_applied: Vec<crate::harness::NotAppliedNotice>| {
             SettingsView::from_parts(
                 &Settings::default(),
-                Path::new("/tmp/memory.md"),
                 None,
                 Vec::new(),
                 Vec::new(),
@@ -5039,7 +5007,7 @@ mod tests {
                 "the raw row did not move"
             );
 
-            let data = fidget_core::memory::data_dir();
+            let data = fidget_core::paths::data_dir();
             let mut data_patch = SettingsPatch::default();
             data_patch.set_text(TextField::HarnessCwd, &data.to_string_lossy());
             assert!(
@@ -5047,7 +5015,7 @@ mod tests {
                 "empty and an explicit data_dir resolve equal"
             );
 
-            let home = fidget_core::memory::home_dir().expect("the test user has a home");
+            let home = fidget_core::paths::home_dir().expect("the test user has a home");
             let mut home_patch = SettingsPatch::default();
             home_patch.set_text(TextField::HarnessCwd, &home.to_string_lossy());
             assert!(

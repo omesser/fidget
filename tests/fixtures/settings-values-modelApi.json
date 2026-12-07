@@ -54,7 +54,6 @@
   ],
   "launch": false,
   "mcp_bin": "",
-  "memory_path": "/Users/fixture/Library/Application Support/fidget/memory",
   "new_character": "bmo",
   "new_name": "",
   "payload": "Ambient wake for bmo, 3 behaviors, 412 tokens.",
