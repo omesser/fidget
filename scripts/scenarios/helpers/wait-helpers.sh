@@ -217,6 +217,7 @@ stop_fidget() {
 # run past 3 s itself, so this one wait gets 30 s. Sets pid, as a leaf does.
 warm_up() { # <home> <log file>
   local drew=0
+  # shellcheck disable=SC2154 # the caller sets root
   HOME="$1" FIDGET_TRACE_FRAMES=1 "$root/target/debug/fidget" > "$2" 2>&1 &
   pid=$!
   wait_for_trace 30 "$2" '^frame: ' || drew=$?
