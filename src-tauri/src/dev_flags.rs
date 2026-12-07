@@ -84,7 +84,6 @@ static MAX_TOKENS: AtomicU32 = AtomicU32::new(0);
 static WAKE_SECS: AtomicU64 = AtomicU64::new(0);
 static AUTH_RETRY_SECS: AtomicU64 = AtomicU64::new(0);
 static HARNESS_TURN_TIMEOUT_SECS: AtomicU64 = AtomicU64::new(0);
-static HARNESS_MEMORY: AtomicBool = AtomicBool::new(true);
 static HOVER_DELAY_MS: AtomicU64 = AtomicU64::new(0);
 
 /// How hard the Completer is asked to think. A `Mutex<String>` because the
@@ -128,11 +127,6 @@ pub fn harness_auth_retry_secs() -> Option<u64> {
 pub fn harness_turn_timeout_secs() -> Option<u64> {
     let secs = HARNESS_TURN_TIMEOUT_SECS.load(Ordering::Relaxed);
     (secs > 0).then_some(secs)
-}
-
-/// Settings' "Let the Harness remember", read when the Harness is spawned.
-pub fn harness_memory() -> bool {
-    HARNESS_MEMORY.load(Ordering::Relaxed)
 }
 
 /// The quick message hover delay in force, in ms. Zero is unset: a pill that
@@ -216,7 +210,6 @@ pub fn seed(settings: &Settings) {
     TRACE_CLICKS.seed(false);
     CAPTURABLE.seed(settings.capturable);
     DIRECTOR_BLANK.seed(settings.director_blank);
-    HARNESS_MEMORY.store(settings.harness_memory, Ordering::Relaxed);
     TIMEOUT_SECS.store(
         model::env_or_file(model::TIMEOUT_SECS, &settings.director_timeout_secs)
             .trim()

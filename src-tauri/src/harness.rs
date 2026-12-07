@@ -244,8 +244,12 @@ impl Launch {
             }
         }
         match (self.name.as_str(), memory) {
-            ("claude", false) => {
-                command.env("CLAUDE_CODE_DISABLE_AUTO_MEMORY", "1");
+            // `0` forces it on over an inherited `1` or `autoMemoryEnabled: false`.
+            ("claude", _) => {
+                command.env(
+                    "CLAUDE_CODE_DISABLE_AUTO_MEMORY",
+                    if memory { "0" } else { "1" },
+                );
             }
             ("grok", _) => {
                 command.env("GROK_MEMORY", if memory { "1" } else { "0" });
@@ -279,8 +283,11 @@ impl Launch {
             command.env(fidget_mcp_server::TOKEN_VAR, token.expose_to_code());
         }
         if self.name == "codex" {
-            if let Some(config) = codex_memory_config(codex_config.as_deref(), memory) {
-                command.env("CODEX_CONFIG", config);
+            match codex_memory_config(codex_config.as_deref(), memory) {
+                Ok(config) => {
+                    command.env("CODEX_CONFIG", config);
+                }
+                Err(why) => eprintln!("harness: {why}"),
             }
         }
         apply_isolation(&mut command, interrupt.is_some());
@@ -318,18 +325,28 @@ fn codex_fidget_config(
     Some(config.to_string())
 }
 
-/// Sets `features.memories`, which Codex ships off. `None` leaves an
-/// unparsable inherited `CODEX_CONFIG` for codex-acp to report.
-fn codex_memory_config(existing: Option<&str>, memory: bool) -> Option<String> {
-    let mut config: Value =
-        existing.map_or_else(|| Some(json!({})), |text| serde_json::from_str(text).ok())?;
+/// Sets `features.memories`, which Codex ships off. An inherited `CODEX_CONFIG`
+/// that is not a JSON object is the user's to fix, so it stays as it is for
+/// codex-acp to report rather than being replaced by one that drops it.
+fn codex_memory_config(existing: Option<&str>, memory: bool) -> Result<String, String> {
+    let unreadable = || {
+        "CODEX_CONFIG is not a JSON object with a `features` table; \
+         passed on as it is, so \"Let the Harness remember\" does not reach Codex"
+            .to_string()
+    };
+    let mut config: Value = match existing {
+        None => json!({}),
+        Some(text) => serde_json::from_str(text).map_err(|_| unreadable())?,
+    };
     config
-        .as_object_mut()?
+        .as_object_mut()
+        .ok_or_else(unreadable)?
         .entry("features")
         .or_insert_with(|| json!({}))
-        .as_object_mut()?
+        .as_object_mut()
+        .ok_or_else(unreadable)?
         .insert("memories".into(), json!(memory));
-    Some(config.to_string())
+    Ok(config.to_string())
 }
 
 /// `<data_dir>/.codex/config.toml` — Codex project layer when attach cwd is the data dir.
@@ -2384,7 +2401,7 @@ impl Session {
             cwd,
             mcp_stdio().is_some(),
             owned_interrupt(),
-            crate::dev_flags::harness_memory(),
+            self.harness_memory(),
         );
         if self.launch.name == "codex" {
             let inputs = self.open_inputs();
@@ -2461,6 +2478,13 @@ impl Session {
             model: crate::model::env_or_file(crate::model::MODEL, &settings.director_model),
             effort: Some(effort.trim().to_string()).filter(|effort| !effort.is_empty()),
         }
+    }
+
+    /// Settings' "Let the Harness remember", from this Session's file as
+    /// `open_inputs` reads it.
+    fn harness_memory(&self) -> bool {
+        crate::settings::Settings::load(&crate::settings::settings_path(self.data.as_path()))
+            .harness_memory
     }
 
     /// `session/load` when the Harness can and the file names this Harness,
@@ -5945,7 +5969,10 @@ mod tests {
             serde_json::from_str::<Value>(config).unwrap()["features"]["memories"].clone()
         };
 
-        assert_eq!(launched("claude", true).1, env(&[]));
+        assert_eq!(
+            launched("claude", true).1,
+            env(&[("CLAUDE_CODE_DISABLE_AUTO_MEMORY", "0")])
+        );
         assert_eq!(
             launched("claude", false).1,
             env(&[("CLAUDE_CODE_DISABLE_AUTO_MEMORY", "1")])
@@ -5966,6 +5993,20 @@ mod tests {
         assert_eq!(launched("goose", false).0, ["acp"]);
         for name in ["hermes", "opencode", "cursor-agent", "pi", "antigravity"] {
             assert_eq!(launched(name, true), launched(name, false), "{name}");
+        }
+    }
+
+    /// An inherited `CODEX_CONFIG` fidget cannot read is left for codex-acp to
+    /// report, and the reason says the memory switch was not applied.
+    #[test]
+    fn an_unreadable_codex_config_is_reported_not_rewritten() {
+        assert_eq!(
+            codex_memory_config(Some(r#"{"features":{"memories":true}}"#), false).unwrap(),
+            r#"{"features":{"memories":false}}"#
+        );
+        for broken in ["not json", "[]", r#"{"features":1}"#] {
+            let why = codex_memory_config(Some(broken), true).unwrap_err();
+            assert!(why.contains("CODEX_CONFIG"), "{broken}: {why}");
         }
     }
 
@@ -6670,14 +6711,19 @@ mod tests {
                     .and_then(|(_, value)| value)
                     .and_then(|value| value.to_str())
                     .map(|value| serde_json::from_str::<Value>(value).unwrap());
-                if let Some((config, _)) = codex_config {
+                // Another test may serve the endpoint between the two reads,
+                // so the command's own token says which shape it took.
+                if env.iter().any(|key| key == fidget_mcp_server::TOKEN_VAR) {
                     assert_eq!(env, ["CODEX_CONFIG", fidget_mcp_server::TOKEN_VAR]);
+                    let (config, _) = codex_config.or_else(|| launch.codex_mcp_config()).unwrap();
                     let config: Value = serde_json::from_str(&config).unwrap();
                     assert_eq!(sent.unwrap()["mcp_servers"], config["mcp_servers"]);
                 } else {
                     assert_eq!(env, ["CODEX_CONFIG"]);
                     assert!(sent.unwrap().get("mcp_servers").is_none());
                 }
+            } else if name == "claude" {
+                assert_eq!(env, ["CLAUDE_CODE_DISABLE_AUTO_MEMORY"]);
             } else if name == "grok" {
                 assert_eq!(env, ["GROK_MEMORY"]);
             } else if name == "opencode" {

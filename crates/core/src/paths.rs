@@ -2,17 +2,11 @@
 
 use std::path::PathBuf;
 
-/// The folder settings, logs and imported characters share, so they sit in
-/// one place the user owns.
+/// The folder settings, logs and imported characters share.
 ///
-/// ponytail: `dirs::data_dir` can be missing in a container or a test with no
-/// home, and then we fall back to `/tmp`. A reboot wipes that copy. The
-/// shipped app always has an Application Support directory; keep the fallback
-/// only for those environments, and drop it if a launch without a data dir
-/// should refuse instead.
-/// `FIDGET_DATA_DIR` replaces the whole folder, so one variable isolates a
-/// verifier run. On Windows `home_dir` ignores `USERPROFILE`, so a private
-/// `HOME` alone leaves the debug IPC files in the real profile.
+/// ponytail: with no `dirs::data_dir` (a container, a test with no home) this
+/// falls back to `/tmp`, which a reboot wipes. The shipped app always has one;
+/// make a launch without it refuse instead if that copy ever matters.
 pub fn data_dir() -> PathBuf {
     data_dir_override().unwrap_or_else(|| {
         dirs::data_dir()
@@ -21,7 +15,9 @@ pub fn data_dir() -> PathBuf {
     })
 }
 
-/// Test-only: a non-empty `FIDGET_DATA_DIR`. Debug IPC files move with it.
+/// A non-empty `FIDGET_DATA_DIR`, which isolates a verifier run, debug IPC
+/// files included. On Windows `home_dir` ignores `USERPROFILE`, so a private
+/// `HOME` alone leaves those files in the real profile.
 pub fn data_dir_override() -> Option<PathBuf> {
     std::env::var_os("FIDGET_DATA_DIR")
         .filter(|dir| !dir.is_empty())

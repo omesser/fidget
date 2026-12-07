@@ -341,7 +341,7 @@
               "batched": true,
               "help": "Uses the Harness's own memory. Applies on the next attach.",
               "comment": null,
-              "disclosure": "On: a Harness that can remember does, and Fidget turns on memory that ships off (codex, grok, goose). Off: Fidget turns it off where the Harness allows (claude, codex, grok; copilot stops saving new memories). hermes has no switch Fidget can pass, and opencode and pi have no memory. The Harness stores what it remembers, not Fidget.",
+              "disclosure": "Where a Harness has a switch, this wins over its own config. On: Fidget turns memory on (claude, codex, grok, goose); copilot follows your GitHub setting and hermes is on already. Off: Fidget turns it off (claude, codex, grok; copilot stops saving new memories but still reads old ones). hermes, and goose when its own config loads memory, cannot be turned off from here. opencode and pi have no memory. The Harness stores what it remembers, not Fidget.",
               "status": null
             },
             {

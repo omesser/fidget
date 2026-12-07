@@ -2,8 +2,8 @@
 //!
 //! Settings is how the user reaches the Director, hide rules, and launch
 //! without finding the sprite. The document is JSON so a hand-edit is a text
-//! editor. Missing keys take their
-//! defaults, so an older file keeps working when a field is added.
+//! editor. Missing keys take their defaults, so an older file keeps working
+//! when a field is added.
 
 pub mod controller;
 pub mod form;
@@ -141,6 +141,7 @@ impl<'de> Visitor<'de> for ChatAppearanceVisitor {
 pub struct SettingsView {
     pub director_enabled: bool,
     pub proactive_wakes: bool,
+    pub harness_memory: bool,
     pub do_not_disturb: bool,
     pub sound: bool,
     pub hidden: bool,
@@ -235,7 +236,6 @@ fn development_switches(settings: &Settings) -> HashMap<String, bool> {
             dev_flags::DIRECTOR_BLANK.in_force(settings.director_blank),
         ),
         (form::PI_PROJECT_MCP_ID.to_string(), settings.pi_project_mcp),
-        (form::HARNESS_MEMORY_ID.to_string(), settings.harness_memory),
         (
             form::CAPTURABLE_ID.to_string(),
             dev_flags::CAPTURABLE.in_force(settings.capturable),
@@ -590,6 +590,7 @@ impl SettingsView {
             // exported switch reads as it exported, however the file has it.
             director_enabled: model::director_in_force(settings.director_enabled),
             proactive_wakes: settings.proactive_wakes,
+            harness_memory: settings.harness_memory,
             do_not_disturb: settings.do_not_disturb,
             sound: settings.sound,
             hidden: settings.hidden,
@@ -671,6 +672,10 @@ impl SettingsView {
             (
                 form::PROACTIVE_ID.to_string(),
                 RowValue::Bool(self.proactive_wakes),
+            ),
+            (
+                form::HARNESS_MEMORY_ID.to_string(),
+                RowValue::Bool(self.harness_memory),
             ),
             (form::HARNESS_ID.to_string(), text(&self.harness)),
             (
@@ -3746,7 +3751,7 @@ mod tests {
             let description = form::describe();
             let draft = AiDraft::drawn(
                 &description,
-                serde_json::json!({ "director": !view.director_enabled, "proactive": !view.proactive_wakes, "pi_project_mcp": !view.development_switches[form::PI_PROJECT_MCP_ID], "harness_memory": !view.development_switches[form::HARNESS_MEMORY_ID], "director_wake_secs": "240", "byo_harness": "hermes" }),
+                serde_json::json!({ "director": !view.director_enabled, "proactive": !view.proactive_wakes, "pi_project_mcp": !view.development_switches[form::PI_PROJECT_MCP_ID], "harness_memory": !view.harness_memory, "director_wake_secs": "240", "byo_harness": "hermes" }),
             );
             let patch = draft.patch(&view).expect("the edits are staged");
             assert_eq!(
@@ -3758,10 +3763,7 @@ mod tests {
                 patch.completer.pi_project_mcp,
                 Some(!view.development_switches[form::PI_PROJECT_MCP_ID])
             );
-            assert_eq!(
-                patch.completer.harness_memory,
-                Some(!view.development_switches[form::HARNESS_MEMORY_ID])
-            );
+            assert_eq!(patch.completer.harness_memory, Some(!view.harness_memory));
             assert_eq!(patch.completer.director_wake_secs.as_deref(), Some("240"));
             assert_eq!(patch.completer.byo_harness.as_deref(), Some("hermes"));
         });

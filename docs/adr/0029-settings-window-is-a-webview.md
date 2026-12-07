@@ -38,8 +38,7 @@ row cannot be read at build and forgotten at draw.
 
 Committing moves out of the renderers into Rust, once. The page sends row
 events by id, and Rust folds them into the settings patch and session. Consent
-prompts, the Keychain, opening and wiping Memory, spawn and dismiss stay in
-Rust. None of them reaches JavaScript.
+prompts, the Keychain, spawn and dismiss stay in Rust. None of them reaches JavaScript.
 
 The page uses semantic HTML only, so the platform webview exposes it to
 Accessibility. The same flat list of controls the native AX dump read is

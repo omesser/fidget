@@ -315,19 +315,19 @@ Which Harness you attach changes what Fidget can do with it.
 <td nowrap width="170"><img src="https://cdn.simpleicons.org/claude" width="14" alt="" />&nbsp;<code>claude</code></td>
 <td><code>npx -y @agentclientprotocol/claude-agent-acp@latest</code></td>
 <td>Zed's adapter over the Claude Agent SDK; no first-party ACP mode. Fresh and resumed sessions both work.</td>
-<td>On by default. Off: <code>CLAUDE_CODE_DISABLE_AUTO_MEMORY=1</code>.</td>
+<td>On: <code>CLAUDE_CODE_DISABLE_AUTO_MEMORY=0</code>, which wins over your <code>autoMemoryEnabled: false</code>. Off: <code>CLAUDE_CODE_DISABLE_AUTO_MEMORY=1</code>.</td>
 </tr>
 <tr>
 <td nowrap width="170"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/readme/openai-on-dark.svg" /><img src="./docs/readme/openai-on-light.svg" width="14" alt="" /></picture>&nbsp;<code>codex</code></td>
 <td><code>npx -y @agentclientprotocol/codex-acp@latest</code></td>
 <td>Zed's adapter (<code>codex-acp</code>); no first-party ACP mode. Fresh and resumed sessions both work.</td>
-<td>Off by default; Fidget turns it on with <code>features.memories</code> in <code>CODEX_CONFIG</code>. Off: the same key, <code>false</code>.</td>
+<td>Off by default in Codex. On: <code>features.memories = true</code> in <code>CODEX_CONFIG</code>. Off: the same key, <code>false</code>. Both win over your <code>config.toml</code>.</td>
 </tr>
 <tr>
 <td nowrap width="170"><img src="https://cdn.simpleicons.org/githubcopilot" width="14" alt="" />&nbsp;<code>copilot</code></td>
 <td><code>copilot --acp</code></td>
 <td>First-party, GitHub. <code>copilot</code> alone is the interactive TUI. Fresh and resumed sessions both work, smoked on copilot 1.0.88 (<a href="https://github.com/omesser/fidget/issues/1016">#1016</a>).</td>
-<td>Your GitHub account setting decides. Off: <code>--deny-tool=memory</code> stops new memories; stored ones can still be read.</td>
+<td>On: not controllable; your GitHub account setting decides. Off: <code>--deny-tool=memory</code> stops new memories, but Copilot can still read ones already stored.</td>
 </tr>
 <tr>
 <td nowrap width="170"><img src="https://cdn.simpleicons.org/cursor" width="14" alt="" />&nbsp;<code>cursor-agent</code></td>
@@ -339,13 +339,13 @@ Which Harness you attach changes what Fidget can do with it.
 <td nowrap width="170"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/readme/grok-on-dark.svg" /><img src="./docs/readme/grok-on-light.svg" width="14" alt="" /></picture>&nbsp;<code>grok</code></td>
 <td><code>grok agent stdio</code></td>
 <td>First-party, Grok Build. <code>grok</code> alone is the interactive TUI. Fresh and resumed sessions both work.</td>
-<td>Fidget turns it on with <code>GROK_MEMORY=1</code>. Off: <code>GROK_MEMORY=0</code>.</td>
+<td>On: <code>GROK_MEMORY=1</code>. Off: <code>GROK_MEMORY=0</code>. Both win over your grok config.</td>
 </tr>
 <tr>
 <td nowrap width="170"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/readme/goose-on-dark.svg" /><img src="./docs/readme/goose-on-light.svg" width="14" alt="" /></picture>&nbsp;<code>goose</code></td>
 <td><code>goose acp</code></td>
 <td>First-party, Block. <code>goose</code> alone is the interactive CLI. Fresh and resumed sessions both work, smoked on goose 1.51.0.</td>
-<td>Off by default; Fidget turns it on with <code>--with-builtin developer,memory</code>. Off: not loaded, unless your goose config enables it.</td>
+<td>Off by default in goose. On: <code>--with-builtin developer,memory</code>. Off: not controllable; Fidget does not load it, but a goose config that enables the memory extension still loads it.</td>
 </tr>
 <tr>
 <td nowrap width="170"><img src="https://cdn.simpleicons.org/opencode" width="14" alt="" />&nbsp;<code>opencode</code></td>
@@ -357,7 +357,7 @@ Which Harness you attach changes what Fidget can do with it.
 <td nowrap width="170"><img src="./docs/readme/nous.svg" width="14" alt="" />&nbsp;<code>hermes</code></td>
 <td><code>hermes acp</code></td>
 <td>First-party. Fresh sessions work; a resume that cannot restore the session reopens (<a href="https://github.com/omesser/fidget/issues/448">#448</a>).</td>
-<td>On by default. Off: not controllable per launch; only <code>memory.memory_enabled</code> in your own hermes config.</td>
+<td>On by default in Hermes. Off: not controllable per launch; only <code>memory.memory_enabled: false</code> in your own hermes config turns it off.</td>
 </tr>
 <tr>
 <td nowrap width="170"><img src="https://cdn.simpleicons.org/pi" width="14" alt="" />&nbsp;<code>pi</code></td>
@@ -382,7 +382,7 @@ Which Harness you attach changes what Fidget can do with it.
 
 Tools each harness keeps under ACP, session and auth behavior, and per-harness setup notes are in [docs/harness.md](./docs/harness.md#harness-support).
 
-**Memory** is the Harness's own, not Fidget's. Settings → AI → Harness → **Let the Harness remember** (on by default) sets the switch in the Memory column on the next attach. Where a row says not available, that is the Harness's limit. Sources are in [docs/harness.md](./docs/harness.md#memory).
+**Memory** is the Harness's own, not Fidget's. Settings → AI → Harness → **Let the Harness remember** (on by default) sets the switch in the Memory column on the next attach. Where a Harness has a switch, the toggle wins in both directions over your own Harness config. Where a row says not controllable or not available, that is the Harness's limit. Sources are in [docs/harness.md](./docs/harness.md#memory).
 
 ### Harness ↔ MCP
 

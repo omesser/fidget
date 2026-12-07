@@ -85,16 +85,15 @@ A comment that stops the next reader putting the bug back is the exception. The 
 
 ## `ponytail:` comments
 
-A deliberate shortcut with a known ceiling names the ceiling and the upgrade path. From `backup_path` in `crates/core/src/memory.rs`.
+A deliberate shortcut with a known ceiling names the ceiling and the upgrade path. From `data_dir` in `crates/core/src/paths.rs`.
 
 ```rust
-/// ponytail: seconds since the epoch rather than a civil timestamp. It sorts
-/// correctly and costs no date library; swap it for an ISO stamp if one ever
-/// arrives for another reason. Two wipes in the same second share a name, and
-/// the later one wins.
+/// ponytail: with no `dirs::data_dir` (a container, a test with no home) this
+/// falls back to `/tmp`, which a reboot wipes. The shipped app always has one;
+/// make a launch without it refuse instead if that copy ever matters.
 ```
 
-The ceiling, the cost, and the condition under which it changes. Without all three it is a shortcut nobody can price. The summary above the marker is part of the same block. On `backup_path` that summary is two lines, and the marker adds four. The marker is the exception that keeps the block.
+The ceiling, the cost, and the condition under which it changes. Without all three it is a shortcut nobody can price. The summary above the marker is part of the same block. On `data_dir` that summary is one line, and the marker adds three. The marker is what lets the block run past the bar.
 
 ## The lint
 

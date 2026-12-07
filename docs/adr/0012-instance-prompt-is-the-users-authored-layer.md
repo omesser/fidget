@@ -1,5 +1,10 @@
 # The Instance Prompt is the user's authored layer of the Character Prompt
 
+**Status:** Accepted, with its Memory parts superseded by
+[ADR-0042](./0042-the-harness-remembers-fidget-keeps-no-memory.md): fidget keeps
+no Memory, and the Harness remembers. The text below states the amended clauses.
+The Instance Prompt decision stands.
+
 The Character Prompt gains a second authored layer. The Character Package says
 who the Character is; the user's own text says who this Character Instance is.
 The chat surface (#17) gets a tab showing both: the Character's
@@ -27,8 +32,8 @@ Prompt` entry is added beside it.
 what they know". This layer is what that clause was always describing, not a
 second thing beside it. Until now the clause was a promise with no mechanism:
 two Instances of one Character were identical in voice, differing only in name
-and position. Its second half is untouched — Memory stays shared, so Instances
-still never differ in what they know.
+and position. What Instances know about the user is the Harness's memory
+(ADR-0042), not something this layer writes.
 
 ## Editing it reopens the session
 
@@ -44,9 +49,9 @@ old host stops generating, `in_flight` clears, and the next wake opens fresh.
 
 So saving is a real act with a visible cost, and the surface must say so rather
 than imply a live edit: **saving starts a new conversation.** The model-side
-transcript of the chat is gone, including anything in it never written to
-Memory. That is the price of the edit taking effect at all, and Memory — not the
-session — is where anything worth keeping lives.
+transcript of the chat is gone, including anything the Harness did not
+remember. That is the price of the edit taking effect at all, and the Harness's
+memory, not the session, is where anything worth keeping lives.
 
 - The trigger is an explicit save, never a keystroke. Per-keystroke
   invalidation would wipe the conversation mid-sentence.
@@ -103,7 +108,7 @@ inside it. Not a jailbreak surface for the model behind the Completer: text
 aiming at that model's own limits is unsupported, not a feature. Not a place to
 paste a Harness's own instructions, which belong in the Harness's own session
 (ADR-0003, ADR-0008) — pasting them here confuses demeanour with a tool
-contract. Not a place for facts about the user; that is Memory.
+contract. Not a place for facts about the user; the Harness remembers those.
 
 ## Consequences
 
