@@ -1,4 +1,4 @@
-name: e2e
+name: E2E Scenarios
 
 # Live runs of the `scripts/scenarios/ci/` leaves on hosted runners. Too heavy to
 # run whole per pull request: it runs the leaves a PR changes (all of a platform's
