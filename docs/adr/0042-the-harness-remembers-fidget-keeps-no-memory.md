@@ -20,7 +20,7 @@ single view of either.
 Fidget runs no memory system. Remembering the user belongs to the Harness, in
 whatever memory system it has.
 
-One Settings toggle, **Use harness memory**, on by default, decides
+One Settings toggle, on by default, decides
 whether the Harness remembers. Wherever a Harness has a documented switch that
 Fidget can set at launch, the toggle is authoritative in both directions: On
 forces that memory on and Off forces it off, whatever the user's own Harness
@@ -44,8 +44,8 @@ gap.
 - **Feed Fidget's facts into the Harness's memory:** Rejected: Fidget would
   write into a store the user manages elsewhere, with no way to see or undo it.
 - **Leave native memory as each Harness ships it, with no toggle:** Rejected:
-  Codex ships it off, so the character would forget the user on that
-  Harness for no reason the user could see or change.
+  a Harness that ships memory off would leave the character forgetting the
+  user for no reason the user could see or change.
 
 ## Consequences
 

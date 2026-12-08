@@ -1252,7 +1252,7 @@ mod settings_event_tests {
         fn note(&self, what: &str) -> Result<(), String> {
             self.ran.borrow_mut().push(what.to_string());
             if self.fails {
-                return Err("the store said no".to_string());
+                return Err("the opener said no".to_string());
             }
             Ok(())
         }
@@ -1375,7 +1375,7 @@ mod settings_event_tests {
         };
         assert_eq!(
             run_operation(&session, &RowOperation::OpenActionLog, &no_fields()),
-            Err("the store said no".to_string())
+            Err("the opener said no".to_string())
         );
     }
 
