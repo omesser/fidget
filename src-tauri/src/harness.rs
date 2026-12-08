@@ -6705,7 +6705,12 @@ mod tests {
                 .collect();
             env.sort();
             // The memory switches are pinned in memory_toggle_sets_each_harness_switch.
-            env.retain(|key| !matches!(key.as_str(), "CLAUDE_CODE_DISABLE_AUTO_MEMORY" | "GROK_MEMORY"));
+            env.retain(|key| {
+                !matches!(
+                    key.as_str(),
+                    "CLAUDE_CODE_DISABLE_AUTO_MEMORY" | "GROK_MEMORY"
+                )
+            });
             if name == "pi" {
                 let expected = vec![
                     fidget_mcp_server::TOKEN_VAR.to_string(),
