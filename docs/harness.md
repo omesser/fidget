@@ -199,6 +199,7 @@ turn
   - `(kept, NO SET SENT: …)` means nothing changed on the conversation, for example because an exported variable won.
 
   The probe exits 1 on the last three, because none proved a set. An exported `FIDGET_DIRECTOR_MODEL` or `FIDGET_DIRECTOR_REASONING_EFFORT` wins over the Apply, so leave unset the one you change.
+- `FIDGET_PROBE_MEMORY=0` attaches with **Use harness memory** off, and the `memory` header line says which switch that passed. Unset is on; a value no switch can read exits 2 without asking. [Memory](#memory) has the detail.
 - `mcp listed` is whether the Harness asked for `tools/list`. A tool it calls is answered through the app's `dispatch` against an empty desktop and no Instances, so `play_behavior` fails and `list_windows` is empty. Each call prints as `mcp call`.
 - Exit code: 2 means never asked (nothing configured, no binary, not signed in), 1 means asked and not answered, 0 means `end_turn`, a completed turn.
 - The `probe` folder keeps the session file and the Action Log away from a real install.

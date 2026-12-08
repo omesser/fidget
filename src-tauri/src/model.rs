@@ -349,6 +349,20 @@ pub(crate) fn env_switch(var: &str) -> Option<bool> {
     switch_from(&env_override(var)?)
 }
 
+/// The vocabulary, spelled for a message that has to name it.
+const SWITCH_SPELLINGS: &str = "1/0, true/false, yes/no";
+
+/// `env_switch`, but a value no switch can read is the caller's to refuse
+/// rather than ignore. For a one-shot run a typo would leave proving nothing.
+pub(crate) fn env_switch_checked(var: &str) -> Result<Option<bool>, String> {
+    match env_override(var) {
+        None => Ok(None),
+        Some(value) => switch_from(&value)
+            .map(Some)
+            .ok_or_else(|| format!("{var}={value} is not on or off ({SWITCH_SPELLINGS})")),
+    }
+}
+
 /// One line per variable in `vars` holding a value no switch could read.
 pub fn env_switch_warnings(vars: &[&str]) -> Vec<String> {
     vars.iter()
@@ -356,7 +370,7 @@ pub fn env_switch_warnings(vars: &[&str]) -> Vec<String> {
             let value = env_override(var)?;
             switch_from(&value).is_none().then(|| {
                 format!(
-                    "env: warning: {var}={value} is not on or off (1/0, true/false, yes/no); ignoring it"
+                    "env: warning: {var}={value} is not on or off ({SWITCH_SPELLINGS}); ignoring it"
                 )
             })
         })
