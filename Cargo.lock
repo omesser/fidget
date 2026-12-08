@@ -1307,6 +1307,7 @@ name = "fidget-core"
 version = "0.10.0"
 dependencies = [
  "dirs 7.0.0",
+ "jiff 1.1.0",
  "libc",
  "png",
  "serde",

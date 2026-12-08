@@ -4,6 +4,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::num::NonZeroU32;
+use std::time::Duration;
 
 use crate::caffeinate::{CaffeinateHandle, Fact};
 use crate::display;
@@ -59,10 +60,30 @@ pub struct DispatchContext<'a, 'c> {
     /// Its own lifetime, because Caffeinate outlives this call's window lists.
     /// `None` where this build has no Caffeinate, and the tool errors.
     pub caffeinate: Option<&'c mut dyn CaffeinateHandle>,
+    /// `None` where no app runs, and the presence tools error.
+    pub presence: Option<&'c mut dyn PresenceHandle>,
     /// Who an Expression from this call is attributed to. The code that
     /// builds the context says so, never the tool's arguments, and the label
     /// grants nothing: it is the request's route, not an authenticated author.
     pub animation_source: AnimationSource,
+}
+
+/// When an Instance next wakes on its own, its Do Not Disturb, and Go away, as
+/// `dispatch` sees them. Each `None` reads; each answer is the state after.
+pub trait PresenceHandle {
+    /// Now, in the user's time zone.
+    fn now(&self) -> jiff::ZonedDateTime {
+        jiff::ZonedDateTime::now()
+    }
+    /// Time left until the Instance's next proactive wake, or why none is
+    /// coming. `Some` first sets that time.
+    fn next_wake(
+        &mut self,
+        instance: &str,
+        set: Option<Duration>,
+    ) -> Result<Duration, &'static str>;
+    fn do_not_disturb(&mut self, instance: &str, on: Option<bool>) -> bool;
+    fn away(&mut self, on: Option<bool>) -> bool;
 }
 
 /// Reborrow a taken handle for one call. `as_deref_mut` on `Option<&mut dyn>`
@@ -313,11 +334,135 @@ pub fn dispatch(
                 }),
             }
         }
+        "next_wake" => {
+            #[derive(Deserialize)]
+            struct Args {
+                #[serde(default)]
+                instance_id: Option<String>,
+                #[serde(default)]
+                at: Option<String>,
+            }
+            let args: Args = parse_args(arguments, tool_name)?;
+            let instance = target_instance(args.instance_id, context.roster)?;
+            let presence = presence_of(context)?;
+            let now = presence.now();
+            let set = args.at.map(|at| wake_wait(&at, &now)).transpose()?;
+            let mut answer = serde_json::json!({ "now": local_time(&now) });
+            match presence.next_wake(&instance, set) {
+                Ok(left) => {
+                    answer["next_wake"] = local_time(&now.checked_add(left).map_err(failed)?).into()
+                }
+                Err(why) => {
+                    answer["next_wake"] = Value::Null;
+                    answer["why_none"] = why.into();
+                }
+            }
+            Ok(answer)
+        }
+        "do_not_disturb" => {
+            #[derive(Deserialize)]
+            struct Args {
+                #[serde(default)]
+                instance_id: Option<String>,
+                on: Option<bool>,
+            }
+            let args: Args = parse_args(arguments, tool_name)?;
+            let instance = target_instance(args.instance_id, context.roster)?;
+            let on = presence_of(context)?.do_not_disturb(&instance, args.on);
+            Ok(serde_json::json!({ "on": on }))
+        }
+        "away" => {
+            #[derive(Deserialize)]
+            struct Args {
+                on: Option<bool>,
+            }
+            let args: Args = parse_args(arguments, tool_name)?;
+            let away = presence_of(context)?.away(args.on);
+            Ok(serde_json::json!({ "away": away }))
+        }
         _ => Err(DispatchError {
             code: ErrorCode::UnknownTool,
             message: format!("Unknown tool: {}", tool_name),
         }),
     }
+}
+
+/// The shortest and longest wait `next_wake` sets, so a model can neither
+/// wake itself every few seconds nor go quiet for days.
+const WAKE_RANGE: (Duration, Duration) =
+    (Duration::from_secs(60), Duration::from_secs(24 * 60 * 60));
+
+fn failed(error: impl std::fmt::Display) -> DispatchError {
+    DispatchError {
+        code: ErrorCode::ExecutionFailed,
+        message: error.to_string(),
+    }
+}
+
+fn invalid(message: String) -> DispatchError {
+    DispatchError {
+        code: ErrorCode::InvalidArguments,
+        message,
+    }
+}
+
+fn presence_of<'h>(
+    context: &'h mut DispatchContext,
+) -> Result<&'h mut dyn PresenceHandle, DispatchError> {
+    match context.presence.as_mut() {
+        Some(handle) => Ok(&mut **handle),
+        None => Err(failed("No live connection to the running app.")),
+    }
+}
+
+/// The Instance a presence tool acts on. `dispatch` already refused an id the
+/// roster does not carry.
+fn target_instance(id: Option<String>, roster: &[InstanceInfo]) -> Result<String, DispatchError> {
+    match (id, roster) {
+        (Some(id), _) => Ok(id),
+        (None, [only]) => Ok(only.id.clone()),
+        (None, []) => Err(failed("No Character Instance is running.")),
+        (None, _) => Err(invalid(
+            "Several Character Instances are running; name one with instance_id. \
+             Call list_instances to find each one's instance_id."
+                .to_string(),
+        )),
+    }
+}
+
+/// `2026-12-08T15:30:00+02:00`: the user's local time with its UTC offset.
+fn local_time(at: &jiff::ZonedDateTime) -> String {
+    at.strftime("%Y-%m-%dT%H:%M:%S%:z").to_string()
+}
+
+/// How long from `now` until `at`, a timestamp with an offset or `Z`, or a
+/// local one without. Refused outside `WAKE_RANGE`.
+fn wake_wait(at: &str, now: &jiff::ZonedDateTime) -> Result<Duration, DispatchError> {
+    let zone = now.time_zone().clone();
+    let when = at
+        .parse::<jiff::Timestamp>()
+        .map(|instant| instant.to_zoned_datetime(zone.clone()))
+        .or_else(|_| {
+            at.parse::<jiff::civil::DateTime>()
+                .and_then(|local| local.to_zoned_datetime(zone))
+        })
+        .map_err(|_| {
+            invalid(format!(
+                "at must be an ISO 8601 date and time, such as {}. Got {at}.",
+                local_time(now)
+            ))
+        })?;
+    let (shortest, longest) = WAKE_RANGE;
+    Duration::try_from(when.duration_since(now))
+        .ok()
+        .filter(|wait| (shortest..=longest).contains(wait))
+        .ok_or_else(|| {
+            invalid(format!(
+                "at must be between 1 minute and 24 hours from now, {}. Got {}.",
+                local_time(now),
+                local_time(&when)
+            ))
+        })
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -457,11 +602,57 @@ pub fn list_tools() -> Vec<ToolInfo> {
                 }
             }),
         },
+        ToolInfo {
+            name: "next_wake".to_string(),
+            description: "Read or set when this Character Instance next wakes on its own, without the user addressing it. \
+                 Omit at to read. The answer gives now and next_wake as the user's local time with its UTC offset. \
+                 next_wake is null while no such wake is coming, and why_none says why, such as do_not_disturb. \
+                 Set it to stay quiet until a time, or to look in sooner. \
+                 After that wake the wait grows again on its own, and the user addressing the Character starts it over.".to_string(),
+            input_schema: serde_json::json!({
+                "type": "object",
+                "properties": {
+                    "at": {
+                        "type": "string",
+                        "description": "A full ISO 8601 date and time, such as 2026-12-08T15:30:00+02:00. With a UTC offset or Z it is that instant; without one it is the user's local time. Between 1 minute and 24 hours from now. Omit it to read."
+                    }
+                }
+            }),
+        },
+        ToolInfo {
+            name: "do_not_disturb".to_string(),
+            description: "Read or set Do Not Disturb for this Character Instance, as its context menu does. \
+                 While it is on, the Character makes no wakes of its own and plays no Behaviors, and the user can still talk to it. \
+                 Returns whether it is on.".to_string(),
+            input_schema: serde_json::json!({
+                "type": "object",
+                "properties": {
+                    "on": {
+                        "type": "boolean",
+                        "description": "true turns Do Not Disturb on and false turns it off. Omit it to read."
+                    }
+                }
+            }),
+        },
+        ToolInfo {
+            name: "away".to_string(),
+            description: "Read or set whether the Characters are away, as the context menu's Go away and Come back do. \
+                 Away hides every Character Instance until it comes back. Returns whether they are away.".to_string(),
+            input_schema: serde_json::json!({
+                "type": "object",
+                "properties": {
+                    "on": {
+                        "type": "boolean",
+                        "description": "true goes away and false comes back. Omit it to read."
+                    }
+                }
+            }),
+        },
     ];
     for tool in &mut tools {
         tool.input_schema["properties"]["instance_id"] = serde_json::json!({
             "type": "string",
-            "description": "Your Character Instance id, named in your prompt. play_behavior and move act on that Instance. Optional while only one Instance runs."
+            "description": "Your Character Instance id, named in your prompt. play_behavior, move, next_wake and do_not_disturb act on that Instance. Optional while only one Instance runs."
         });
     }
     tools
@@ -499,6 +690,7 @@ mod tests {
             expression: None,
             placement: PlacementQuery::empty(),
             caffeinate: None,
+            presence: None,
             animation_source: AnimationSource::AiMcp,
         }
     }
@@ -617,7 +809,7 @@ mod tests {
         let tools = list_tools();
         let names: Vec<_> = tools.iter().map(|t| t.name.as_str()).collect();
 
-        assert_eq!(names.len(), 7);
+        assert_eq!(names.len(), 10);
         assert!(
             !names.contains(&"speak"),
             "a Character says things only in its reply"
@@ -629,6 +821,9 @@ mod tests {
         assert!(names.contains(&"list_instances"));
         assert!(names.contains(&"whereabouts"));
         assert!(names.contains(&"caffeinate"));
+        assert!(names.contains(&"next_wake"));
+        assert!(names.contains(&"do_not_disturb"));
+        assert!(names.contains(&"away"));
     }
 
     struct ScriptedCaffeinate {
@@ -680,6 +875,232 @@ mod tests {
         assert_eq!(again, json!({ "on": true, "flags": flags }));
         assert_eq!(off, json!({ "on": false }));
         assert_eq!(caffeinate.sets, [true, true, false]);
+    }
+
+    struct ScriptedPresence {
+        left: Result<Duration, &'static str>,
+        sets: Vec<(String, Duration)>,
+        dnd: bool,
+        away: bool,
+    }
+
+    impl ScriptedPresence {
+        fn waking_in(left: Duration) -> Self {
+            Self {
+                left: Ok(left),
+                sets: Vec::new(),
+                dnd: false,
+                away: false,
+            }
+        }
+    }
+
+    impl PresenceHandle for ScriptedPresence {
+        /// 15:00 at UTC+2, so local and UTC differ in every assertion.
+        fn now(&self) -> jiff::ZonedDateTime {
+            let at: jiff::Timestamp = "2026-12-08T13:00:00Z".parse().unwrap();
+            at.to_zoned_datetime(jiff::tz::TimeZone::fixed(jiff::tz::offset(2)))
+        }
+        fn next_wake(
+            &mut self,
+            instance: &str,
+            set: Option<Duration>,
+        ) -> Result<Duration, &'static str> {
+            if let Some(wait) = set {
+                self.sets.push((instance.to_string(), wait));
+                self.left = self.left.map(|_| wait);
+            }
+            self.left
+        }
+        fn do_not_disturb(&mut self, _instance: &str, on: Option<bool>) -> bool {
+            self.dnd = on.unwrap_or(self.dnd);
+            self.dnd
+        }
+        fn away(&mut self, on: Option<bool>) -> bool {
+            self.away = on.unwrap_or(self.away);
+            self.away
+        }
+    }
+
+    fn presence_call(
+        presence: &mut ScriptedPresence,
+        roster: &[InstanceInfo],
+        tool: &str,
+        args: serde_json::Value,
+    ) -> Result<serde_json::Value, DispatchError> {
+        let source = fake_source(vec![]);
+        let mut context = test_context(&source, roster);
+        context.presence = Some(presence);
+        dispatch(tool, args, &mut context)
+    }
+
+    fn one_instance() -> Vec<InstanceInfo> {
+        vec![InstanceInfo {
+            id: "a".to_string(),
+            name: "Ada".to_string(),
+            ..Default::default()
+        }]
+    }
+
+    #[test]
+    fn next_wake_reads_local_time_with_its_offset() {
+        let mut presence = ScriptedPresence::waking_in(Duration::from_secs(30 * 60));
+        let read = presence_call(&mut presence, &one_instance(), "next_wake", json!({}))
+            .expect("dispatch");
+        assert_eq!(
+            read,
+            json!({"now": "2026-12-08T15:00:00+02:00", "next_wake": "2026-12-08T15:30:00+02:00"})
+        );
+        assert!(presence.sets.is_empty());
+    }
+
+    #[test]
+    fn next_wake_is_null_with_the_reason_when_none_is_coming() {
+        let mut presence = ScriptedPresence::waking_in(Duration::ZERO);
+        presence.left = Err("do_not_disturb");
+        let read = presence_call(&mut presence, &one_instance(), "next_wake", json!({}))
+            .expect("dispatch");
+        assert_eq!(
+            read,
+            json!({"now": "2026-12-08T15:00:00+02:00", "next_wake": null, "why_none": "do_not_disturb"})
+        );
+    }
+
+    #[test]
+    fn next_wake_sets_an_instant_given_with_an_offset() {
+        let mut presence = ScriptedPresence::waking_in(Duration::from_secs(120));
+        let set = presence_call(
+            &mut presence,
+            &one_instance(),
+            "next_wake",
+            json!({"at": "2026-12-08T14:00:00Z"}),
+        )
+        .expect("dispatch");
+        assert_eq!(set["next_wake"], json!("2026-12-08T16:00:00+02:00"));
+        assert_eq!(
+            presence.sets,
+            [("a".to_string(), Duration::from_secs(60 * 60))]
+        );
+    }
+
+    #[test]
+    fn next_wake_reads_a_time_without_an_offset_as_local() {
+        let mut presence = ScriptedPresence::waking_in(Duration::from_secs(120));
+        let set = presence_call(
+            &mut presence,
+            &one_instance(),
+            "next_wake",
+            json!({"at": "2026-12-08T15:45:00"}),
+        )
+        .expect("dispatch");
+        assert_eq!(set["next_wake"], json!("2026-12-08T15:45:00+02:00"));
+        assert_eq!(
+            presence.sets,
+            [("a".to_string(), Duration::from_secs(45 * 60))]
+        );
+    }
+
+    #[test]
+    fn next_wake_refuses_a_time_it_cannot_read_or_out_of_range() {
+        for at in [
+            "in half an hour",
+            "2026-12-08T14:59:00+02:00",
+            "2026-12-08T15:00:30+02:00",
+            "2026-12-09T15:00:01+02:00",
+        ] {
+            let mut presence = ScriptedPresence::waking_in(Duration::from_secs(120));
+            let err = presence_call(
+                &mut presence,
+                &one_instance(),
+                "next_wake",
+                json!({"at": at}),
+            )
+            .unwrap_err();
+            assert_eq!(err.code, ErrorCode::InvalidArguments, "{at}");
+            assert!(
+                err.message.contains("2026-12-08T15:00:00+02:00"),
+                "the refusal says what now is: {}",
+                err.message
+            );
+            assert!(presence.sets.is_empty(), "{at} set nothing");
+        }
+    }
+
+    #[test]
+    fn next_wake_at_the_edges_of_its_range_is_accepted() {
+        for (at, wait) in [
+            ("2026-12-08T15:01:00+02:00", 60),
+            ("2026-12-09T15:00:00+02:00", 24 * 60 * 60),
+        ] {
+            let mut presence = ScriptedPresence::waking_in(Duration::from_secs(120));
+            presence_call(
+                &mut presence,
+                &one_instance(),
+                "next_wake",
+                json!({"at": at}),
+            )
+            .expect(at);
+            assert_eq!(presence.sets[0].1, Duration::from_secs(wait), "{at}");
+        }
+    }
+
+    #[test]
+    fn presence_tools_need_an_instance_named_when_several_run() {
+        let two = [
+            InstanceInfo {
+                id: "a".to_string(),
+                ..Default::default()
+            },
+            InstanceInfo {
+                id: "b".to_string(),
+                ..Default::default()
+            },
+        ];
+        let mut presence = ScriptedPresence::waking_in(Duration::from_secs(120));
+        for tool in ["next_wake", "do_not_disturb"] {
+            let err = presence_call(&mut presence, &two, tool, json!({})).unwrap_err();
+            assert!(
+                err.message.contains("instance_id"),
+                "{tool}: {}",
+                err.message
+            );
+        }
+        presence_call(
+            &mut presence,
+            &two,
+            "next_wake",
+            json!({"instance_id": "b", "at": "2026-12-08T15:10:00+02:00"}),
+        )
+        .expect("named");
+        assert_eq!(presence.sets[0].0, "b");
+    }
+
+    #[test]
+    fn do_not_disturb_and_away_read_when_on_is_omitted_and_set_when_present() {
+        let mut presence = ScriptedPresence::waking_in(Duration::from_secs(120));
+        let roster = one_instance();
+        let mut call =
+            |tool: &str, args| presence_call(&mut presence, &roster, tool, args).expect(tool);
+        assert_eq!(call("do_not_disturb", json!({})), json!({"on": false}));
+        assert_eq!(
+            call("do_not_disturb", json!({"on": true})),
+            json!({"on": true})
+        );
+        assert_eq!(call("do_not_disturb", json!({})), json!({"on": true}));
+        assert_eq!(call("away", json!({})), json!({"away": false}));
+        assert_eq!(call("away", json!({"on": true})), json!({"away": true}));
+        assert_eq!(call("away", json!({"on": false})), json!({"away": false}));
+    }
+
+    #[test]
+    fn presence_tools_without_a_handle_error() {
+        let source = fake_source(vec![]);
+        let roster = one_instance();
+        for tool in ["next_wake", "do_not_disturb", "away"] {
+            let mut context = test_context(&source, &roster);
+            let err = dispatch(tool, json!({}), &mut context).unwrap_err();
+            assert_eq!(err.code, ErrorCode::ExecutionFailed, "{tool}");
+        }
     }
 
     #[test]
@@ -976,6 +1397,7 @@ mod tests {
             expression: Some(&mut expression),
             placement: PlacementQuery::empty(),
             caffeinate: None,
+            presence: None,
             animation_source: AnimationSource::AiMcp,
         };
 
@@ -1024,6 +1446,7 @@ mod tests {
             expression: Some(&mut captured),
             placement: PlacementQuery::empty(),
             caffeinate: None,
+            presence: None,
             animation_source: AnimationSource::AiMcp,
         };
 
@@ -1085,6 +1508,7 @@ mod tests {
             expression: Some(&mut captured),
             placement: PlacementQuery::empty(),
             caffeinate: None,
+            presence: None,
             animation_source: AnimationSource::AiMcp,
         };
 
@@ -1249,6 +1673,7 @@ mod tests {
             expression: Some(&mut roster),
             placement: PlacementQuery::empty(),
             caffeinate: None,
+            presence: None,
             animation_source: AnimationSource::AiMcp,
         };
 
@@ -1332,6 +1757,7 @@ mod tests {
                 instances: &[],
             },
             caffeinate: None,
+            presence: None,
             animation_source: AnimationSource::AiMcp,
         };
         dispatch("move", arguments, &mut context)
@@ -2337,6 +2763,7 @@ mod tests {
             expression: Some(&mut roster),
             placement: PlacementQuery::empty(),
             caffeinate: None,
+            presence: None,
             animation_source: AnimationSource::AiMcp,
         };
 
@@ -2408,6 +2835,7 @@ mod tests {
             expression: Some(&mut roster),
             placement: PlacementQuery::empty(),
             caffeinate: None,
+            presence: None,
             animation_source: AnimationSource::AiMcp,
         };
 
@@ -2634,6 +3062,7 @@ mod tests {
             expression: Some(&mut live),
             placement: PlacementQuery::empty(),
             caffeinate: None,
+            presence: None,
             animation_source: AnimationSource::AiMcp,
         };
 
@@ -2669,6 +3098,7 @@ mod tests {
             expression: Some(&mut roster),
             placement: PlacementQuery::empty(),
             caffeinate: None,
+            presence: None,
             animation_source: AnimationSource::AiMcp,
         };
 
@@ -2729,6 +3159,7 @@ mod tests {
                 instances: &spots,
             },
             caffeinate: None,
+            presence: None,
             animation_source: AnimationSource::AiMcp,
         };
 

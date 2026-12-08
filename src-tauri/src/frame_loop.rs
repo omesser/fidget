@@ -8,7 +8,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use fidget_core::character::IdleBeat;
 use fidget_core::director::{self, Context, Happened, Lately, Wake};
 use fidget_core::dispatch::{
-    dispatch, DenyList, DispatchContext, FeetAt, InstanceInfo, PlacementQuery,
+    dispatch, DenyList, DispatchContext, FeetAt, InstanceInfo, PlacementQuery, PresenceHandle,
 };
 use fidget_core::engine::{BehaviorProposal, DigitAnimation, State, Verb};
 use fidget_core::input::press_target;
@@ -397,6 +397,9 @@ pub(crate) fn run_frame_loop(
         let activity_source = platform::activity_source();
         let mut since_sense = Duration::ZERO;
         let mut last_activity: Option<Activity> = None;
+        // Do Not Disturb and Go away switches a presence tool asked for, applied
+        // next tick as the context menu applies them.
+        let mut agent_menu: Vec<(InstanceId, menu::MenuAction)> = Vec::new();
 
         // One click-through flag per overlay, `None` until that overlay's first
         // decision so the first tick always applies.
@@ -939,7 +942,7 @@ pub(crate) fn run_frame_loop(
             // Which Instance a click belongs to is decided by which one's menu
             // carries the id, not by which one the cursor is over: the sprite is
             // free to have walked out from under its own menu.
-            let picked: Vec<(InstanceId, menu::MenuAction)> = chosen
+            let mut picked: Vec<(InstanceId, menu::MenuAction)> = chosen
                 .iter()
                 .filter_map(|id| {
                     lives.iter().find_map(|live| {
@@ -950,6 +953,8 @@ pub(crate) fn run_frame_loop(
                     })
                 })
                 .collect();
+            let tray_applies = picked.is_empty();
+            picked.append(&mut agent_menu);
 
             for (id, action) in &picked {
                 let effect = apply_menu_action(
@@ -984,7 +989,7 @@ pub(crate) fn run_frame_loop(
 
             // Tray clicks have no menu_hold: the same ids land here, and the
             // first Instance is the one they apply to when nobody's menu is open.
-            if picked.is_empty() {
+            if tray_applies {
                 for id in &chosen {
                     if let Some(action) = tray_actions.get(id).cloned() {
                         let target = lives
@@ -1423,6 +1428,29 @@ pub(crate) fn run_frame_loop(
                     .lock()
                     .map(|settings| settings.excluded_applications.clone())
                     .unwrap_or_default();
+                let displays_asleep = last_activity
+                    .as_ref()
+                    .is_some_and(|activity| activity.displays_asleep);
+                let switches = lives
+                    .iter()
+                    .filter_map(|live| {
+                        let instance = roster.get(&live.id)?;
+                        let why_none = no_proactive_wake(
+                            config.enabled && config.proactive_allowed,
+                            live.model.is_some(),
+                            instance.do_not_disturb(),
+                            instance.possessed(),
+                            displays_asleep,
+                        );
+                        Some((live.id.clone(), instance.do_not_disturb(), why_none))
+                    })
+                    .collect();
+                let mut presence = Presence {
+                    away: rules.lock().is_ok_and(|rules| rules.is_away()),
+                    lives: &mut lives,
+                    switches,
+                    queued: &mut agent_menu,
+                };
                 answer_tool_call(
                     call,
                     &mut roster,
@@ -1431,6 +1459,7 @@ pub(crate) fn run_frame_loop(
                     excluded,
                     &displays,
                     Some(&mut caffeinate_switch),
+                    Some(&mut presence),
                 );
             }
             let (caffeinate_fact, caffeinate_drawn) = {
@@ -2474,13 +2503,16 @@ pub(crate) fn run_frame_loop(
                 // Pushed on change, like the trace. `proactive_coming` is
                 // `session_due`'s proactive arm, so the bar counts down only
                 // to a wake that is coming.
-                let proactive_coming = config.enabled
-                    && config.proactive_allowed
-                    && live.model.is_some()
-                    && !instance.do_not_disturb()
-                    && !last_activity
+                let proactive_coming = no_proactive_wake(
+                    config.enabled && config.proactive_allowed,
+                    live.model.is_some(),
+                    instance.do_not_disturb(),
+                    instance.possessed(),
+                    last_activity
                         .as_ref()
-                        .is_some_and(|activity| activity.displays_asleep);
+                        .is_some_and(|activity| activity.displays_asleep),
+                )
+                .is_none();
                 let wake_ms = proactive_coming.then(|| {
                     live.pace
                         .wait()
@@ -3441,16 +3473,117 @@ fn retarget_for_settings(
     );
 }
 
+/// Why `session_due` makes no proactive wake for an Instance, or `None` when
+/// one is coming. The countdown bar and `next_wake` both read it.
+fn no_proactive_wake(
+    wakes_on: bool,
+    has_model: bool,
+    do_not_disturb: bool,
+    possessed: bool,
+    displays_asleep: bool,
+) -> Option<&'static str> {
+    [
+        (!wakes_on, "wakes_off"),
+        (!has_model, "no_model"),
+        (do_not_disturb, "do_not_disturb"),
+        (possessed, "possessed"),
+        (displays_asleep, "displays_asleep"),
+    ]
+    .into_iter()
+    .find_map(|(holds, why)| holds.then_some(why))
+}
+
+/// The presence tools' view of the frame loop, read before the call. A switch
+/// is queued as the context menu's own action, so it persists and ends
+/// possession exactly as a click does.
+struct Presence<'a> {
+    lives: &'a mut [InstanceState],
+    /// Each Instance's Do Not Disturb, and why it makes no proactive wake.
+    switches: Vec<(InstanceId, bool, Option<&'static str>)>,
+    away: bool,
+    queued: &'a mut Vec<(InstanceId, menu::MenuAction)>,
+}
+
+impl Presence<'_> {
+    /// Whether `action` is already queued for `id`, so a second call in the
+    /// same tick reads the state the first one asked for.
+    fn toggled(&self, id: &str, action: &menu::MenuAction) -> bool {
+        self.queued
+            .iter()
+            .filter(|(at, queued)| at == id && queued == action)
+            .count()
+            % 2
+            == 1
+    }
+}
+
+impl PresenceHandle for Presence<'_> {
+    fn next_wake(
+        &mut self,
+        instance: &str,
+        set: Option<Duration>,
+    ) -> Result<Duration, &'static str> {
+        let why_none = self
+            .switches
+            .iter()
+            .find(|(id, ..)| id == instance)
+            .map_or(Some("not_running"), |(.., why)| *why);
+        let Some(live) = self.lives.iter_mut().find(|live| live.id == instance) else {
+            return Err("not_running");
+        };
+        if let Some(wait) = set {
+            live.pace.set_wait(live.since_proactive + wait);
+        }
+        match why_none {
+            Some(why) => Err(why),
+            None => Ok(live.pace.wait().saturating_sub(live.since_proactive)),
+        }
+    }
+
+    fn do_not_disturb(&mut self, instance: &str, on: Option<bool>) -> bool {
+        let action = menu::MenuAction::ToggleDnd;
+        let was = self
+            .switches
+            .iter()
+            .any(|(id, dnd, _)| id == instance && *dnd)
+            != self.toggled(instance, &action);
+        match on {
+            Some(on) if on != was => {
+                self.queued.push((instance.to_string(), action));
+                on
+            }
+            _ => was,
+        }
+    }
+
+    fn away(&mut self, on: Option<bool>) -> bool {
+        let action = menu::MenuAction::Hide;
+        let Some(first) = self.lives.first().map(|live| live.id.clone()) else {
+            return self.away;
+        };
+        let was = self.away != self.toggled(&first, &action);
+        match on {
+            Some(on) if on != was => {
+                self.queued.push((first, action));
+                on
+            }
+            _ => was,
+        }
+    }
+}
+
 /// Dispatch one `tools/call` against the live Instances, not stubs, and answer
 /// it, so a `play_behavior` changes what the sprite plays.
-fn answer_tool_call(
+#[allow(clippy::too_many_arguments)]
+fn answer_tool_call<'c>(
     call: mcp_http::Call,
     roster: &mut Roster,
     characters: &std::collections::BTreeMap<String, Arc<fidget_core::character::Character>>,
     source: &dyn WindowSource,
     excluded_applications: Vec<String>,
     displays: &platform::Displays,
-    caffeinate: Option<&mut dyn fidget_core::caffeinate::CaffeinateHandle>,
+    caffeinate: Option<&'c mut dyn fidget_core::caffeinate::CaffeinateHandle>,
+    presence: Option<&'c mut dyn PresenceHandle>,
 ) {
     let watched = crate::names_hint::live().watching(source);
     // The layers the Prompt tab shows, so a session opened mid-run can read
@@ -3513,6 +3646,7 @@ fn answer_tool_call(
             instances: &spots,
         },
         caffeinate,
+        presence,
         animation_source: fidget_core::engine::AnimationSource::AiMcp,
     };
     let _ = call
@@ -3863,6 +3997,7 @@ mod tests {
             Vec::new(),
             &platform::Displays::default(),
             None,
+            None,
         );
         let result = answers
             .recv()
@@ -3943,6 +4078,7 @@ mod tests {
             Vec::new(),
             &platform::Displays::default(),
             None,
+            None,
         );
         let result = answers
             .recv()
@@ -4003,6 +4139,7 @@ mod tests {
             &EmptyDesktop,
             Vec::new(),
             &displays,
+            None,
             None,
         );
         let result = answers
@@ -4307,6 +4444,69 @@ mod tests {
                 .filter_map(|turn| turn.said)
                 .collect()
         }
+    }
+
+    #[test]
+    fn a_next_wake_set_counts_from_now_and_holds_while_no_wake_is_coming() {
+        let director = model::resolve("http://localhost:11434", "gemma4", None);
+        let mut lives = vec![
+            instance_state("a", &director),
+            instance_state("b", &director),
+        ];
+        lives[0].since_proactive = Duration::from_secs(10 * 60);
+        let mut queued = Vec::new();
+        let mut presence = Presence {
+            lives: &mut lives,
+            switches: vec![
+                ("a".to_string(), false, None),
+                ("b".to_string(), true, Some("do_not_disturb")),
+            ],
+            away: false,
+            queued: &mut queued,
+        };
+        let half_hour = Duration::from_secs(30 * 60);
+        assert_eq!(presence.next_wake("a", Some(half_hour)), Ok(half_hour));
+        assert_eq!(presence.next_wake("a", None), Ok(half_hour));
+        assert_eq!(
+            presence.next_wake("b", Some(half_hour)),
+            Err("do_not_disturb")
+        );
+        assert_eq!(lives[0].pace.wait(), Duration::from_secs(40 * 60));
+        assert_eq!(
+            lives[1].pace.wait(),
+            half_hour,
+            "kept for when the wake comes back"
+        );
+    }
+
+    #[test]
+    fn presence_switches_queue_the_context_menus_own_actions_once() {
+        let director = model::resolve("http://localhost:11434", "gemma4", None);
+        let mut lives = vec![instance_state("a", &director)];
+        let mut queued = Vec::new();
+        let mut presence = Presence {
+            lives: &mut lives,
+            switches: vec![("a".to_string(), false, None)],
+            away: false,
+            queued: &mut queued,
+        };
+        assert!(!presence.do_not_disturb("a", Some(false)), "already off");
+        assert!(presence.do_not_disturb("a", Some(true)));
+        assert!(
+            presence.do_not_disturb("a", Some(true)),
+            "the queued switch counts"
+        );
+        assert!(presence.do_not_disturb("a", None));
+        assert!(presence.away(Some(true)));
+        assert!(!presence.away(Some(false)), "comes back before the tick");
+        assert_eq!(
+            queued,
+            [
+                ("a".to_string(), menu::MenuAction::ToggleDnd),
+                ("a".to_string(), menu::MenuAction::Hide),
+                ("a".to_string(), menu::MenuAction::Hide),
+            ]
+        );
     }
 
     fn instance_state(id: &str, director: &model::DirectorSettings) -> InstanceState {

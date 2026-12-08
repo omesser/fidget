@@ -857,6 +857,12 @@ impl Pace {
         self.wait
     }
 
+    /// The wait a Harness asked for through `next_wake`. It may pass `CAP`;
+    /// the next proactive wake brings it back under.
+    pub fn set_wait(&mut self, wait: Duration) {
+        self.wait = wait;
+    }
+
     pub fn after_ambient(&mut self) {
         let factor = self.base.saturating_pow(self.power).max(1);
         self.wait = self.wait.saturating_mul(factor).min(Self::CAP);
@@ -1638,6 +1644,30 @@ mod tests {
         let mut steep = Pace::with_growth(Duration::from_secs(60), 2, 2);
         steep.after_ambient();
         assert_eq!(steep.wait(), Duration::from_secs(240), "60 * 2^2");
+    }
+
+    #[test]
+    fn a_set_wait_holds_past_the_cap_then_backs_off_as_usual() {
+        let mut pace = Pace::with_growth(Duration::from_secs(60), 3, 1);
+        pace.set_wait(Duration::from_secs(24 * 60 * 60));
+        assert_eq!(pace.wait(), Duration::from_secs(24 * 60 * 60));
+        pace.after_ambient();
+        assert_eq!(pace.wait(), Pace::CAP);
+
+        pace.set_wait(Duration::from_secs(5 * 60));
+        pace.after_ambient();
+        assert_eq!(
+            pace.wait(),
+            Duration::from_secs(15 * 60),
+            "grows from the set wait"
+        );
+        pace.set_wait(Duration::from_secs(5 * 60));
+        pace.after_reactive();
+        assert_eq!(
+            pace.wait(),
+            Duration::from_secs(60),
+            "the user starts it over"
+        );
     }
 
     #[test]
