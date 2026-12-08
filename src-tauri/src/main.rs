@@ -487,13 +487,13 @@ struct InstanceState {
 
 impl InstanceState {
     /// Time left until the next proactive wake, as the countdown bar shows it.
-    fn wake_in(&self) -> Duration {
+    fn next_wake_in(&self) -> Duration {
         self.pace.wait().saturating_sub(self.since_proactive)
     }
 
-    /// Move the next proactive wake to `wait` from now.
-    fn wake_after(&mut self, wait: Duration) {
-        self.pace.set_wait(self.since_proactive + wait);
+    /// Moves the next proactive wake to `delay` from now.
+    fn set_next_wake_in(&mut self, delay: Duration) {
+        self.pace.set_wait(self.since_proactive + delay);
     }
 }
 

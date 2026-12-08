@@ -918,7 +918,7 @@ pub fn session_due(
     if addressed {
         return true;
     }
-    no_proactive_wake(
+    proactive_wake_blocker(
         displays_asleep,
         do_not_disturb,
         possessed,
@@ -930,7 +930,7 @@ pub fn session_due(
 
 /// The reason `session_due` will not fire a proactive wake, or `None` when it
 /// fires one as soon as `since_proactive` reaches the pace's wait.
-pub fn no_proactive_wake(
+pub fn proactive_wake_blocker(
     displays_asleep: bool,
     do_not_disturb: bool,
     possessed: bool,

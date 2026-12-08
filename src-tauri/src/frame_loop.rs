@@ -1001,7 +1001,7 @@ pub(crate) fn run_frame_loop(
                     &displays.frames,
                 );
             }
-            let switched = !queued_switches.is_empty();
+            let any_switch_queued = !queued_switches.is_empty();
             let went_away = apply_switches(
                 &mut queued_switches,
                 &mut roster,
@@ -1019,7 +1019,7 @@ pub(crate) fn run_frame_loop(
                     possession::Release::Hide,
                 );
             }
-            let acted = !picked.is_empty() || switched;
+            let acted = !picked.is_empty() || any_switch_queued;
             if acted {
                 // Sprite and tray share this persist so a rename survives restart.
                 remember_instances(&roster, &settings, &settings_path);
@@ -2473,12 +2473,12 @@ pub(crate) fn run_frame_loop(
                     // may skip an Instance silently.
                     continue;
                 };
-                // Pushed on change, like the trace. `why_no_wake` checks every
+                // Pushed on change, like the trace. `wake_blocker` checks every
                 // condition that blocks a proactive wake, so the bar counts down
                 // only to a wake that will fire.
                 let proactive_coming =
-                    why_no_wake(&config, live, instance, last_activity.as_ref()).is_none();
-                let wake_ms = proactive_coming.then(|| live.wake_in().as_millis() as u64);
+                    wake_blocker(&config, live, instance, last_activity.as_ref()).is_none();
+                let wake_ms = proactive_coming.then(|| live.next_wake_in().as_millis() as u64);
                 let status = chat_status(&frame, drawn.animation, live.happened_last, thinking);
                 // Asks whether the deadline moved — a wake landing, the pace
                 // growing under it — not whether it ran down, which it does
@@ -3436,7 +3436,7 @@ fn retarget_for_settings(
 /// Returns the reason an Instance will get no proactive wake, or `None` when one
 /// will fire. It checks the frame loop's conditions, wakes enabled and a model,
 /// then `session_due`'s. The countdown bar and `next_wake` both call it.
-fn why_no_wake(
+fn wake_blocker(
     config: &model::DirectorConfig,
     live: &InstanceState,
     instance: &fidget_core::roster::Instance,
@@ -3451,7 +3451,7 @@ fn why_no_wake(
     let Some(activity) = activity else {
         return Some("not_sensed_yet");
     };
-    director::no_proactive_wake(
+    director::proactive_wake_blocker(
         activity.displays_asleep,
         instance.do_not_disturb(),
         instance.possessed(),
@@ -3496,11 +3496,17 @@ fn apply_switches(
 /// applies it with the setters the context menu uses.
 struct Availability<'a> {
     lives: &'a mut [InstanceState],
-    /// Each Instance's id, its Do Not Disturb, and the reason it will get no
-    /// proactive wake.
-    dnd_and_why_none: Vec<(InstanceId, bool, Option<&'static str>)>,
+    instances: Vec<InstanceAvailability>,
     away: bool,
     queued: &'a mut Vec<(Switch, bool)>,
+}
+
+/// One Instance's Do Not Disturb, and the reason it will get no proactive
+/// wake, as read before an availability tool call.
+struct InstanceAvailability {
+    id: InstanceId,
+    do_not_disturb: bool,
+    wake_blocker: Option<&'static str>,
 }
 
 impl<'a> Availability<'a> {
@@ -3514,32 +3520,35 @@ impl<'a> Availability<'a> {
         activity: Option<&Activity>,
         queued: &'a mut Vec<(Switch, bool)>,
     ) -> Self {
-        let dnd_and_why_none = lives
+        let instances = lives
             .iter()
             .filter_map(|live| {
                 let instance = roster.get(&live.id)?;
-                let why_none = why_no_wake(config, live, instance, activity);
-                Some((live.id.clone(), instance.do_not_disturb(), why_none))
+                Some(InstanceAvailability {
+                    id: live.id.clone(),
+                    do_not_disturb: instance.do_not_disturb(),
+                    wake_blocker: wake_blocker(config, live, instance, activity),
+                })
             })
             .collect();
         Self {
             away: rules.lock().is_ok_and(|rules| rules.is_away()),
             lives,
-            dnd_and_why_none,
+            instances,
             queued,
         }
     }
 
     /// Reads or sets one switch. A state already queued this tick counts as the
     /// current one, and a new request replaces it.
-    fn switch(&mut self, switch: Switch, current: bool, on: Option<bool>) -> bool {
-        let was = self
+    fn read_or_queue(&mut self, switch: Switch, current: bool, on: Option<bool>) -> bool {
+        let effective = self
             .queued
             .iter()
             .find(|(queued, _)| *queued == switch)
             .map_or(current, |(_, on)| *on);
-        let Some(on) = on.filter(|on| *on != was) else {
-            return was;
+        let Some(on) = on.filter(|on| *on != effective) else {
+            return effective;
         };
         self.queued.retain(|(queued, _)| *queued != switch);
         self.queued.push((switch, on));
@@ -3551,35 +3560,35 @@ impl AvailabilityHandle for Availability<'_> {
     fn next_wake(
         &mut self,
         instance: &str,
-        set: Option<Duration>,
+        delay: Option<Duration>,
     ) -> Result<Duration, &'static str> {
-        let Some(((.., why_none), live)) = self
-            .dnd_and_why_none
+        let Some((read, live)) = self
+            .instances
             .iter()
-            .find(|(id, ..)| id == instance)
+            .find(|read| read.id == instance)
             .zip(self.lives.iter_mut().find(|live| live.id == instance))
         else {
             return Err("not_running");
         };
-        if let Some(wait) = set {
-            live.wake_after(wait);
+        if let Some(delay) = delay {
+            live.set_next_wake_in(delay);
         }
-        match *why_none {
+        match read.wake_blocker {
             Some(why) => Err(why),
-            None => Ok(live.wake_in()),
+            None => Ok(live.next_wake_in()),
         }
     }
 
     fn do_not_disturb(&mut self, instance: &str, on: Option<bool>) -> bool {
         let current = self
-            .dnd_and_why_none
+            .instances
             .iter()
-            .any(|(id, dnd, _)| id == instance && *dnd);
-        self.switch(Switch::DoNotDisturb(instance.to_string()), current, on)
+            .any(|read| read.id == instance && read.do_not_disturb);
+        self.read_or_queue(Switch::DoNotDisturb(instance.to_string()), current, on)
     }
 
     fn away(&mut self, on: Option<bool>) -> bool {
-        self.switch(Switch::Away, self.away, on)
+        self.read_or_queue(Switch::Away, self.away, on)
     }
 }
 
@@ -4468,9 +4477,17 @@ mod tests {
         let mut queued = Vec::new();
         let mut availability = Availability {
             lives: &mut lives,
-            dnd_and_why_none: vec![
-                ("a".to_string(), false, None),
-                ("b".to_string(), true, Some("do_not_disturb")),
+            instances: vec![
+                InstanceAvailability {
+                    id: "a".to_string(),
+                    do_not_disturb: false,
+                    wake_blocker: None,
+                },
+                InstanceAvailability {
+                    id: "b".to_string(),
+                    do_not_disturb: true,
+                    wake_blocker: Some("do_not_disturb"),
+                },
             ],
             away: false,
             queued: &mut queued,
@@ -4497,7 +4514,11 @@ mod tests {
         let mut queued = Vec::new();
         let mut availability = Availability {
             lives: &mut lives,
-            dnd_and_why_none: vec![("a".to_string(), false, None)],
+            instances: vec![InstanceAvailability {
+                id: "a".to_string(),
+                do_not_disturb: false,
+                wake_blocker: None,
+            }],
             away: false,
             queued: &mut queued,
         };

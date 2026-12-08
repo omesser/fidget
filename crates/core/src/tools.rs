@@ -207,7 +207,8 @@ pub fn whereabouts(
 pub(crate) use helpers::{resolve_target_instance, TargetResolution};
 
 /// The refusal when several Instances run and a call names none.
-pub(crate) const NAME_ONE: &str = "Several Character Instances are running; name one with \
+pub(crate) const AMBIGUOUS_INSTANCE: &str =
+    "Several Character Instances are running; name one with \
      instance_id. Call list_instances to find each one's instance_id.";
 
 mod helpers {
@@ -251,7 +252,7 @@ mod helpers {
                 );
             }
             TargetResolution::AmbiguousTarget => {
-                return Err(super::NAME_ONE.to_string());
+                return Err(super::AMBIGUOUS_INSTANCE.to_string());
             }
         };
 

@@ -78,11 +78,11 @@ pub trait AvailabilityHandle {
         jiff::ZonedDateTime::now()
     }
     /// Returns the time left until the Instance's next proactive wake, or the
-    /// reason none will fire. `Some(wait)` first moves that wake to `wait` from now.
+    /// reason none will fire. `Some(delay)` first moves that wake to `delay` from now.
     fn next_wake(
         &mut self,
         instance: &str,
-        set: Option<Duration>,
+        delay: Option<Duration>,
     ) -> Result<Duration, &'static str>;
     /// Returns whether the Instance has Do Not Disturb on. `Some(on)` first sets it.
     fn do_not_disturb(&mut self, instance: &str, on: Option<bool>) -> bool;
@@ -348,14 +348,16 @@ pub fn dispatch(
                 at: Option<String>,
             }
             let args: Args = parse_args(arguments, tool_name)?;
-            let instance = target_instance(args.instance_id, context.roster)?;
-            let availability = availability_of(context)?;
+            let instance = target_instance_id(args.instance_id, context.roster)?;
+            let availability = availability_handle(context)?;
             let now = availability.now();
-            let set = args.at.map(|at| wake_wait(&at, &now)).transpose()?;
-            let mut answer = serde_json::json!({ "now": local_time(&now) });
-            match availability.next_wake(&instance, set) {
-                Ok(left) => {
-                    answer["next_wake"] = local_time(&now.checked_add(left).map_err(failed)?).into()
+            let delay = args.at.map(|at| delay_until(&at, &now)).transpose()?;
+            let mut answer = serde_json::json!({ "now": format_local_time(&now) });
+            match availability.next_wake(&instance, delay) {
+                Ok(time_left) => {
+                    answer["next_wake"] =
+                        format_local_time(&now.checked_add(time_left).map_err(execution_failed)?)
+                            .into()
                 }
                 Err(why) => {
                     answer["next_wake"] = Value::Null;
@@ -372,8 +374,8 @@ pub fn dispatch(
                 on: Option<bool>,
             }
             let args: Args = parse_args(arguments, tool_name)?;
-            let instance = target_instance(args.instance_id, context.roster)?;
-            let on = availability_of(context)?.do_not_disturb(&instance, args.on);
+            let instance = target_instance_id(args.instance_id, context.roster)?;
+            let on = availability_handle(context)?.do_not_disturb(&instance, args.on);
             Ok(serde_json::json!({ "on": on }))
         }
         "away" => {
@@ -382,7 +384,7 @@ pub fn dispatch(
                 on: Option<bool>,
             }
             let args: Args = parse_args(arguments, tool_name)?;
-            let away = availability_of(context)?.away(args.on);
+            let away = availability_handle(context)?.away(args.on);
             Ok(serde_json::json!({ "away": away }))
         }
         _ => Err(DispatchError {
@@ -395,60 +397,67 @@ pub fn dispatch(
 /// The shortest and longest delay `next_wake` accepts. The minimum stops a model
 /// from waking itself every few seconds, and the maximum stops it from turning
 /// off its own proactive wakes for days.
-const WAKE_RANGE: std::ops::RangeInclusive<Duration> =
+const WAKE_DELAY_RANGE: std::ops::RangeInclusive<Duration> =
     Duration::from_secs(60)..=Duration::from_secs(24 * 60 * 60);
 
-/// `WAKE_RANGE` in words, for the schema and the refusal.
-fn wake_range_words() -> String {
+/// `WAKE_DELAY_RANGE` in words, for the schema and the refusal.
+fn wake_delay_range_text() -> String {
     format!(
         "between {} minute and {} hours from now",
-        WAKE_RANGE.start().as_secs() / 60,
-        WAKE_RANGE.end().as_secs() / (60 * 60)
+        WAKE_DELAY_RANGE.start().as_secs() / 60,
+        WAKE_DELAY_RANGE.end().as_secs() / (60 * 60)
     )
 }
 
-fn failed(error: impl std::fmt::Display) -> DispatchError {
+fn execution_failed(error: impl std::fmt::Display) -> DispatchError {
     DispatchError {
         code: ErrorCode::ExecutionFailed,
         message: error.to_string(),
     }
 }
 
-fn invalid(message: String) -> DispatchError {
+fn invalid_arguments(message: String) -> DispatchError {
     DispatchError {
         code: ErrorCode::InvalidArguments,
         message,
     }
 }
 
-fn availability_of<'h>(
+fn availability_handle<'h>(
     context: &'h mut DispatchContext,
 ) -> Result<&'h mut dyn AvailabilityHandle, DispatchError> {
     match context.availability.as_mut() {
         Some(handle) => Ok(&mut **handle),
-        None => Err(failed("No live connection to the running app.")),
+        None => Err(execution_failed("No live connection to the running app.")),
     }
 }
 
 /// The Instance an availability tool acts on.
-fn target_instance(id: Option<String>, roster: &[InstanceInfo]) -> Result<String, DispatchError> {
+fn target_instance_id(
+    id: Option<String>,
+    roster: &[InstanceInfo],
+) -> Result<String, DispatchError> {
     match tools::resolve_target_instance(id.as_deref(), roster) {
         tools::TargetResolution::Resolved(id) => Ok(id),
-        tools::TargetResolution::NoInstances => Err(failed("No Character Instance is running.")),
-        tools::TargetResolution::AmbiguousTarget => Err(invalid(tools::NAME_ONE.to_string())),
+        tools::TargetResolution::NoInstances => {
+            Err(execution_failed("No Character Instance is running."))
+        }
+        tools::TargetResolution::AmbiguousTarget => {
+            Err(invalid_arguments(tools::AMBIGUOUS_INSTANCE.to_string()))
+        }
     }
 }
 
 /// Formats `at` as local time with its UTC offset, such as
 /// `2026-12-08T15:30:00+02:00`.
-fn local_time(at: &jiff::ZonedDateTime) -> String {
+fn format_local_time(at: &jiff::ZonedDateTime) -> String {
     at.strftime("%Y-%m-%dT%H:%M:%S%:z").to_string()
 }
 
 /// Returns how long from `now` until `at`. `at` may carry a UTC offset or `Z`,
 /// a bracketed zone name, or neither, which means local time. Returns an error
-/// when the delay is outside `WAKE_RANGE`.
-fn wake_wait(at: &str, now: &jiff::ZonedDateTime) -> Result<Duration, DispatchError> {
+/// when the delay is outside `WAKE_DELAY_RANGE`.
+fn delay_until(at: &str, now: &jiff::ZonedDateTime) -> Result<Duration, DispatchError> {
     let zone = now.time_zone().clone();
     let when = at
         .parse::<jiff::Timestamp>()
@@ -462,20 +471,20 @@ fn wake_wait(at: &str, now: &jiff::ZonedDateTime) -> Result<Duration, DispatchEr
         // jiff parses a bare date as midnight, so the input must contain a time.
         .filter(|_| at.contains(':'))
         .ok_or_else(|| {
-            invalid(format!(
+            invalid_arguments(format!(
                 "at must be an ISO 8601 date and time, such as {}. Got {at}.",
-                local_time(now)
+                format_local_time(now)
             ))
         })?;
     Duration::try_from(when.duration_since(now))
         .ok()
-        .filter(|wait| WAKE_RANGE.contains(wait))
+        .filter(|wait| WAKE_DELAY_RANGE.contains(wait))
         .ok_or_else(|| {
-            invalid(format!(
+            invalid_arguments(format!(
                 "at must be {}. It is now {}, and at is {}.",
-                wake_range_words(),
-                local_time(now),
-                local_time(&when)
+                wake_delay_range_text(),
+                format_local_time(now),
+                format_local_time(&when)
             ))
         })
 }
@@ -632,7 +641,7 @@ pub fn list_tools() -> Vec<ToolInfo> {
                 "properties": {
                     "at": {
                         "type": "string",
-                        "description": format!("A full ISO 8601 date and time, such as 2026-12-08T15:30:00+02:00. With a UTC offset or Z it is that instant, a zone name in brackets such as [Europe/Paris] is honoured, and with neither it is the user's local time. It must be {}. Omit it to read.", wake_range_words())
+                        "description": format!("A full ISO 8601 date and time, such as 2026-12-08T15:30:00+02:00. With a UTC offset or Z it is that instant, a zone name in brackets such as [Europe/Paris] is honoured, and with neither it is the user's local time. It must be {}. Omit it to read.", wake_delay_range_text())
                     }
                 }
             }),
@@ -896,16 +905,16 @@ mod tests {
     }
 
     struct ScriptedAvailability {
-        left: Result<Duration, &'static str>,
+        next_wake_in: Result<Duration, &'static str>,
         sets: Vec<(String, Duration)>,
         dnd: bool,
         away: bool,
     }
 
     impl ScriptedAvailability {
-        fn waking_in(left: Duration) -> Self {
+        fn with_next_wake_in(time_left: Duration) -> Self {
             Self {
-                left: Ok(left),
+                next_wake_in: Ok(time_left),
                 sets: Vec::new(),
                 dnd: false,
                 away: false,
@@ -922,13 +931,13 @@ mod tests {
         fn next_wake(
             &mut self,
             instance: &str,
-            set: Option<Duration>,
+            delay: Option<Duration>,
         ) -> Result<Duration, &'static str> {
-            if let Some(wait) = set {
-                self.sets.push((instance.to_string(), wait));
-                self.left = self.left.map(|_| wait);
+            if let Some(delay) = delay {
+                self.sets.push((instance.to_string(), delay));
+                self.next_wake_in = self.next_wake_in.map(|_| delay);
             }
-            self.left
+            self.next_wake_in
         }
         fn do_not_disturb(&mut self, _instance: &str, on: Option<bool>) -> bool {
             self.dnd = on.unwrap_or(self.dnd);
@@ -962,7 +971,8 @@ mod tests {
 
     #[test]
     fn next_wake_reads_local_time_with_its_offset() {
-        let mut availability = ScriptedAvailability::waking_in(Duration::from_secs(30 * 60));
+        let mut availability =
+            ScriptedAvailability::with_next_wake_in(Duration::from_secs(30 * 60));
         let read = availability_call(&mut availability, &one_instance(), "next_wake", json!({}))
             .expect("dispatch");
         assert_eq!(
@@ -974,8 +984,8 @@ mod tests {
 
     #[test]
     fn next_wake_is_null_with_the_reason_when_none_is_coming() {
-        let mut availability = ScriptedAvailability::waking_in(Duration::ZERO);
-        availability.left = Err("do_not_disturb");
+        let mut availability = ScriptedAvailability::with_next_wake_in(Duration::ZERO);
+        availability.next_wake_in = Err("do_not_disturb");
         let read = availability_call(&mut availability, &one_instance(), "next_wake", json!({}))
             .expect("dispatch");
         assert_eq!(
@@ -986,15 +996,15 @@ mod tests {
 
     #[test]
     fn next_wake_sets_an_instant_given_with_an_offset() {
-        let mut availability = ScriptedAvailability::waking_in(Duration::from_secs(120));
-        let set = availability_call(
+        let mut availability = ScriptedAvailability::with_next_wake_in(Duration::from_secs(120));
+        let answer = availability_call(
             &mut availability,
             &one_instance(),
             "next_wake",
             json!({"at": "2026-12-08T14:00:00Z"}),
         )
         .expect("dispatch");
-        assert_eq!(set["next_wake"], json!("2026-12-08T16:00:00+02:00"));
+        assert_eq!(answer["next_wake"], json!("2026-12-08T16:00:00+02:00"));
         assert_eq!(
             availability.sets,
             [("a".to_string(), Duration::from_secs(60 * 60))]
@@ -1003,15 +1013,15 @@ mod tests {
 
     #[test]
     fn next_wake_reads_a_time_without_an_offset_as_local() {
-        let mut availability = ScriptedAvailability::waking_in(Duration::from_secs(120));
-        let set = availability_call(
+        let mut availability = ScriptedAvailability::with_next_wake_in(Duration::from_secs(120));
+        let answer = availability_call(
             &mut availability,
             &one_instance(),
             "next_wake",
             json!({"at": "2026-12-08T15:45:00"}),
         )
         .expect("dispatch");
-        assert_eq!(set["next_wake"], json!("2026-12-08T15:45:00+02:00"));
+        assert_eq!(answer["next_wake"], json!("2026-12-08T15:45:00+02:00"));
         assert_eq!(
             availability.sets,
             [("a".to_string(), Duration::from_secs(45 * 60))]
@@ -1020,8 +1030,8 @@ mod tests {
 
     #[test]
     fn next_wake_honours_a_named_time_zone() {
-        let mut availability = ScriptedAvailability::waking_in(Duration::from_secs(120));
-        let set = availability_call(
+        let mut availability = ScriptedAvailability::with_next_wake_in(Duration::from_secs(120));
+        let answer = availability_call(
             &mut availability,
             &one_instance(),
             "next_wake",
@@ -1029,7 +1039,7 @@ mod tests {
         )
         .expect("dispatch");
         assert_eq!(
-            set["next_wake"],
+            answer["next_wake"],
             json!("2026-12-08T16:30:00+02:00"),
             "Paris is UTC+1 in December"
         );
@@ -1044,7 +1054,8 @@ mod tests {
             "2026-12-08T15:00:30+02:00",
             "2026-12-09T15:00:01+02:00",
         ] {
-            let mut availability = ScriptedAvailability::waking_in(Duration::from_secs(120));
+            let mut availability =
+                ScriptedAvailability::with_next_wake_in(Duration::from_secs(120));
             let err = availability_call(
                 &mut availability,
                 &one_instance(),
@@ -1068,7 +1079,8 @@ mod tests {
             ("2026-12-08T15:01:00+02:00", 60),
             ("2026-12-09T15:00:00+02:00", 24 * 60 * 60),
         ] {
-            let mut availability = ScriptedAvailability::waking_in(Duration::from_secs(120));
+            let mut availability =
+                ScriptedAvailability::with_next_wake_in(Duration::from_secs(120));
             availability_call(
                 &mut availability,
                 &one_instance(),
@@ -1092,7 +1104,7 @@ mod tests {
                 ..Default::default()
             },
         ];
-        let mut availability = ScriptedAvailability::waking_in(Duration::from_secs(120));
+        let mut availability = ScriptedAvailability::with_next_wake_in(Duration::from_secs(120));
         for tool in ["next_wake", "do_not_disturb"] {
             let err = availability_call(&mut availability, &two, tool, json!({})).unwrap_err();
             assert!(
@@ -1113,7 +1125,7 @@ mod tests {
 
     #[test]
     fn do_not_disturb_and_away_read_when_on_is_omitted_and_set_when_present() {
-        let mut availability = ScriptedAvailability::waking_in(Duration::from_secs(120));
+        let mut availability = ScriptedAvailability::with_next_wake_in(Duration::from_secs(120));
         let roster = one_instance();
         let mut call = |tool: &str, args| {
             availability_call(&mut availability, &roster, tool, args).expect(tool)
