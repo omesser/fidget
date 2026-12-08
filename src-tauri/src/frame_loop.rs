@@ -1001,14 +1001,15 @@ pub(crate) fn run_frame_loop(
                     &displays.frames,
                 );
             }
-            let switched = apply_switches(
+            let switched = !queued_switches.is_empty();
+            let went_away = apply_switches(
                 &mut queued_switches,
                 &mut roster,
                 &rules,
                 &settings,
                 &settings_path,
             );
-            if switched.contains(&MenuEffect::Hide) {
+            if went_away {
                 // As `take_menu_effect` does for the menu's Go away.
                 end_possession(
                     &app,
@@ -1018,8 +1019,8 @@ pub(crate) fn run_frame_loop(
                     possession::Release::Hide,
                 );
             }
-            let menu_acted = !picked.is_empty() || !switched.is_empty();
-            if menu_acted {
+            let acted = !picked.is_empty() || switched;
+            if acted {
                 // Sprite and tray share this persist so a rename survives restart.
                 remember_instances(&roster, &settings, &settings_path);
             }
@@ -1188,7 +1189,7 @@ pub(crate) fn run_frame_loop(
             // After publish so the Settings roster reads the post-switch
             // InstanceRow, not the one from last tick. Menu-driven switches
             // never set `settings_ops`.
-            if settings_ops || menu_acted {
+            if settings_ops || acted {
                 let handle = app.clone();
                 let _ = app.run_on_main_thread(move || {
                     platform::refresh_settings(&handle);
@@ -3466,26 +3467,28 @@ enum Switch {
     Away,
 }
 
-/// Apply the states availability tools asked for. Runs after the tick's
-/// clicks, and each setter changes only what still differs, so a tool never
-/// undoes the user. The effects are the menu's, for `take_menu_effect`.
+/// Apply the states availability tools asked for, and say whether the
+/// Characters just went away. Runs after the tick's clicks, and each setter
+/// changes only what still differs, so a tool never undoes the user.
 fn apply_switches(
     queued: &mut Vec<(Switch, bool)>,
     roster: &mut Roster,
     rules: &Mutex<HideRules>,
     settings: &Mutex<super::Settings>,
     settings_path: &std::path::Path,
-) -> Vec<MenuEffect> {
-    queued
-        .drain(..)
-        .map(|(switch, on)| match switch {
+) -> bool {
+    let mut went_away = false;
+    for (switch, on) in queued.drain(..) {
+        match switch {
             Switch::DoNotDisturb(id) => {
-                set_do_not_disturb(roster, &id, on, settings, settings_path);
-                MenuEffect::None
+                set_do_not_disturb(roster, &id, on, settings, settings_path)
             }
-            Switch::Away => set_away(rules, on, settings, settings_path),
-        })
-        .collect()
+            Switch::Away => {
+                went_away |= set_away(rules, on, settings, settings_path) == MenuEffect::Hide
+            }
+        }
+    }
+    went_away
 }
 
 /// The availability tools' view of the frame loop, read before the call. A
@@ -4589,7 +4592,7 @@ mod tests {
         }
 
         /// The next tick's step that applies what the calls queued.
-        fn apply(&mut self) -> Vec<MenuEffect> {
+        fn apply(&mut self) -> bool {
             apply_switches(
                 &mut self.queued,
                 &mut self.roster,
@@ -4613,9 +4616,8 @@ mod tests {
         );
         assert_eq!(fx.call("away", json!({"on": true})), json!({"away": true}));
 
-        assert_eq!(
+        assert!(
             fx.apply(),
-            [MenuEffect::None, MenuEffect::Hide],
             "going away ends possession, as the menu's Go away does"
         );
         assert!(fx.roster.get(&fx.id()).expect("pip").do_not_disturb());
@@ -4627,9 +4629,15 @@ mod tests {
         );
 
         fx.call("away", json!({"on": false}));
-        fx.apply();
+        fx.call("do_not_disturb", json!({"on": false}));
+        assert!(!fx.apply(), "coming back hides nothing");
         assert!(!fx.rules.lock().unwrap().is_away());
-        assert!(!fx.saved().hidden, "comes back, and says so on disk");
+        assert!(!fx.roster.get(&fx.id()).expect("pip").do_not_disturb());
+        let saved = fx.saved();
+        assert!(
+            !saved.hidden && !saved.do_not_disturb,
+            "both switch back, and say so on disk"
+        );
     }
 
     #[test]
@@ -4646,13 +4654,12 @@ mod tests {
             MenuEffect::Hide
         );
 
-        let effects = fx.apply();
+        assert!(!fx.apply(), "already away, so nothing new to hide");
         assert!(
             fx.roster.get(&id).expect("pip").do_not_disturb(),
             "still on, not toggled back off"
         );
         assert!(fx.rules.lock().unwrap().is_away(), "still away");
-        assert!(effects.iter().all(|effect| *effect == MenuEffect::None));
     }
 
     fn instance_state(id: &str, director: &model::DirectorSettings) -> InstanceState {
