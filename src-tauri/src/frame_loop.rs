@@ -1418,8 +1418,7 @@ pub(crate) fn run_frame_loop(
                     .iter()
                     .filter_map(|live| {
                         let instance = roster.get(&live.id)?;
-                        let why_none =
-                            no_proactive_wake(&config, live, instance, last_activity.as_ref());
+                        let why_none = why_no_wake(&config, live, instance, last_activity.as_ref());
                         Some((live.id.clone(), instance.do_not_disturb(), why_none))
                     })
                     .collect();
@@ -2478,11 +2477,11 @@ pub(crate) fn run_frame_loop(
                     // may skip an Instance silently.
                     continue;
                 };
-                // Pushed on change, like the trace. `proactive_coming` is
-                // `session_due`'s proactive arm, so the bar counts down only
-                // to a wake that is coming.
+                // Pushed on change, like the trace. `why_no_wake` holds every
+                // gate on a proactive wake, so the bar counts down only to a
+                // wake that is coming.
                 let proactive_coming =
-                    no_proactive_wake(&config, live, instance, last_activity.as_ref()).is_none();
+                    why_no_wake(&config, live, instance, last_activity.as_ref()).is_none();
                 let wake_ms = proactive_coming.then(|| live.wake_in().as_millis() as u64);
                 let status = chat_status(&frame, drawn.animation, live.happened_last, thinking);
                 // Asks whether the deadline moved — a wake landing, the pace
@@ -3441,7 +3440,7 @@ fn retarget_for_settings(
 /// Why an Instance gets no proactive wake, or `None` when one is coming: the
 /// wake site's own gates, then `session_due`'s. The countdown bar and
 /// `next_wake` both read it.
-fn no_proactive_wake(
+fn why_no_wake(
     config: &model::DirectorConfig,
     live: &InstanceState,
     instance: &fidget_core::roster::Instance,
