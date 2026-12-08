@@ -3284,12 +3284,16 @@ fn probe_turn(session: &Session) -> i32 {
 /// Apply `then` as Settings would, then run a second turn. The `session` line says
 /// whether the conversation kept its id.
 fn probe_live_set(session: &Session, first: &str, then: &ProbeThen) -> i32 {
+    let path = crate::settings::settings_path(session.data.as_path());
+    // From disk, not from defaults: on defaults this save would put "Use
+    // harness memory" back to on, so a respawn would run with memory on while
+    // the header says off.
     let settings = crate::settings::Settings {
         director_model: then.model.clone(),
         director_reasoning_effort: then.effort.clone(),
-        ..crate::settings::Settings::default()
+        ..crate::settings::Settings::load(&path)
     };
-    if let Err(why) = settings.save(&crate::settings::settings_path(session.data.as_path())) {
+    if let Err(why) = settings.save(&path) {
         println!("  apply        {why}");
         return 1;
     }
@@ -11743,6 +11747,26 @@ mod tests {
         // The file written above still says off, so the turn runs that path.
         assert_eq!(probe(&session, None), 0);
         session.shutdown();
+    }
+
+    /// The Apply step writes the settings file again, and the memory the probe
+    /// wrote has to survive that write. A respawn after it would otherwise run
+    /// with memory on while the header says off.
+    #[test]
+    fn the_probes_apply_step_keeps_harness_memory_off() {
+        crate::model::tests::with_env(None, None, None, || {
+            crate::dev_flags::seed(&crate::settings::Settings::default());
+            let (_fx, session) = Fixture::new("completer-effort");
+            probe_settings(session.data.as_path(), Some(false));
+            let then = ProbeThen::parse("effort=high").unwrap();
+            assert_eq!(probe(&session, Some(&then)), 0);
+            assert_eq!(
+                session.memory_line(),
+                "setting off, Fidget passes no switch. Fidget has none for this setting on this Harness"
+            );
+            session.shutdown();
+            crate::dev_flags::seed(&crate::settings::Settings::default());
+        });
     }
 
     /// The probe's Apply step sets what `FIDGET_PROBE_THEN_CONFIGURE` names on
