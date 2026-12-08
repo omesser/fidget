@@ -399,7 +399,7 @@ pub(crate) fn run_frame_loop(
         let mut last_activity: Option<Activity> = None;
         // Do Not Disturb and Go away states a presence tool asked for, applied
         // next tick as the context menu applies them.
-        let mut agent_menu: Vec<(InstanceId, menu::MenuAction, bool)> = Vec::new();
+        let mut queued_switches: Vec<(InstanceId, menu::MenuAction, bool)> = Vec::new();
 
         // One click-through flag per overlay, `None` until that overlay's first
         // decision so the first tick always applies.
@@ -953,9 +953,25 @@ pub(crate) fn run_frame_loop(
                     })
                 })
                 .collect();
-            let tray_applies = picked.is_empty();
+            // Tray clicks have no menu_hold: the same ids land here, and the
+            // first Instance is the one they apply to when nobody's menu is open.
+            if picked.is_empty() {
+                let target = lives
+                    .first()
+                    .map(|live| live.id.clone())
+                    .unwrap_or_default();
+                for id in &chosen {
+                    match tray_actions.get(id) {
+                        Some(action) => picked.push((target.clone(), action.clone(), None)),
+                        // Tray Quit ids carry a draw generation, so every
+                        // Quit lands here. Other ids outlive a rebuild: one
+                        // here is a row the current draw no longer has.
+                        None => eprintln!("menu: {id} is on no open menu"),
+                    }
+                }
+            }
             picked.extend(
-                agent_menu
+                queued_switches
                     .drain(..)
                     .map(|(id, action, on)| (id, action, Some(on))),
             );
@@ -967,7 +983,8 @@ pub(crate) fn run_frame_loop(
                     menu::MenuAction::ToggleDnd => roster
                         .get(id)
                         .is_none_or(|instance| instance.do_not_disturb() == on),
-                    _ => rules.lock().is_ok_and(|rules| rules.is_away() == on),
+                    menu::MenuAction::Hide => rules.lock().is_ok_and(|rules| rules.is_away() == on),
+                    _ => false,
                 };
                 if wanted.is_some_and(already) {
                     continue;
@@ -1000,53 +1017,7 @@ pub(crate) fn run_frame_loop(
                     &displays.frames,
                 );
             }
-            let mut menu_acted = !picked.is_empty();
-
-            // Tray clicks have no menu_hold: the same ids land here, and the
-            // first Instance is the one they apply to when nobody's menu is open.
-            if tray_applies {
-                for id in &chosen {
-                    if let Some(action) = tray_actions.get(id).cloned() {
-                        let target = lives
-                            .first()
-                            .map(|live| live.id.clone())
-                            .unwrap_or_default();
-                        let effect = apply_menu_action(
-                            action,
-                            &mut roster,
-                            &mut lives,
-                            &mut slots,
-                            &target,
-                            &rules,
-                            &settings,
-                            &settings_path,
-                            &characters,
-                            &mut config,
-                            &director,
-                            &inspect,
-                            &app,
-                            cursor_points,
-                            &displays.frames,
-                            &displays.usable_frames,
-                        );
-                        take_menu_effect(
-                            effect,
-                            &app,
-                            &mut session,
-                            &mut roster,
-                            &mut lives,
-                            &target,
-                            &displays.frames,
-                        );
-                        menu_acted = true;
-                    } else {
-                        // Tray Quit ids carry a draw generation, so every
-                        // Quit lands here. Other ids outlive a rebuild: one
-                        // here is a row the current draw no longer has.
-                        eprintln!("menu: {id} is on no open menu");
-                    }
-                }
-            }
+            let menu_acted = !picked.is_empty();
             if menu_acted {
                 // Sprite and tray share this persist so a rename survives restart.
                 remember_instances(&roster, &settings, &settings_path);
@@ -1443,28 +1414,20 @@ pub(crate) fn run_frame_loop(
                     .lock()
                     .map(|settings| settings.excluded_applications.clone())
                     .unwrap_or_default();
-                let displays_asleep = last_activity
-                    .as_ref()
-                    .is_some_and(|activity| activity.displays_asleep);
-                let switches = lives
+                let dnd_and_why_none = lives
                     .iter()
                     .filter_map(|live| {
                         let instance = roster.get(&live.id)?;
-                        let why_none = no_proactive_wake(
-                            config.enabled && config.proactive_allowed,
-                            live.model.is_some(),
-                            instance.do_not_disturb(),
-                            instance.possessed(),
-                            displays_asleep,
-                        );
+                        let why_none =
+                            no_proactive_wake(&config, live, instance, last_activity.as_ref());
                         Some((live.id.clone(), instance.do_not_disturb(), why_none))
                     })
                     .collect();
                 let mut presence = Presence {
                     away: rules.lock().is_ok_and(|rules| rules.is_away()),
                     lives: &mut lives,
-                    switches,
-                    queued: &mut agent_menu,
+                    dnd_and_why_none,
+                    queued: &mut queued_switches,
                 };
                 answer_tool_call(
                     call,
@@ -2518,16 +2481,8 @@ pub(crate) fn run_frame_loop(
                 // Pushed on change, like the trace. `proactive_coming` is
                 // `session_due`'s proactive arm, so the bar counts down only
                 // to a wake that is coming.
-                let proactive_coming = no_proactive_wake(
-                    config.enabled && config.proactive_allowed,
-                    live.model.is_some(),
-                    instance.do_not_disturb(),
-                    instance.possessed(),
-                    last_activity
-                        .as_ref()
-                        .is_some_and(|activity| activity.displays_asleep),
-                )
-                .is_none();
+                let proactive_coming =
+                    no_proactive_wake(&config, live, instance, last_activity.as_ref()).is_none();
                 let wake_ms = proactive_coming.then(|| live.wake_in().as_millis() as u64);
                 let status = chat_status(&frame, drawn.animation, live.happened_last, thinking);
                 // Asks whether the deadline moved — a wake landing, the pace
@@ -3486,18 +3441,20 @@ fn retarget_for_settings(
 /// Why `session_due` makes no proactive wake for an Instance, or `None` when
 /// one is coming. The countdown bar and `next_wake` both read it.
 fn no_proactive_wake(
-    wakes_on: bool,
-    has_model: bool,
-    do_not_disturb: bool,
-    possessed: bool,
-    displays_asleep: bool,
+    config: &model::DirectorConfig,
+    live: &InstanceState,
+    instance: &fidget_core::roster::Instance,
+    activity: Option<&Activity>,
 ) -> Option<&'static str> {
     [
-        (!wakes_on, "wakes_off"),
-        (!has_model, "no_model"),
-        (do_not_disturb, "do_not_disturb"),
-        (possessed, "possessed"),
-        (displays_asleep, "displays_asleep"),
+        (!(config.enabled && config.proactive_allowed), "wakes_off"),
+        (live.model.is_none(), "no_model"),
+        (instance.do_not_disturb(), "do_not_disturb"),
+        (instance.possessed(), "possessed"),
+        (
+            activity.is_some_and(|activity| activity.displays_asleep),
+            "displays_asleep",
+        ),
     ]
     .into_iter()
     .find_map(|(holds, why)| holds.then_some(why))
@@ -3509,7 +3466,7 @@ fn no_proactive_wake(
 struct Presence<'a> {
     lives: &'a mut [InstanceState],
     /// Each Instance's Do Not Disturb, and why it makes no proactive wake.
-    switches: Vec<(InstanceId, bool, Option<&'static str>)>,
+    dnd_and_why_none: Vec<(InstanceId, bool, Option<&'static str>)>,
     away: bool,
     queued: &'a mut Vec<(InstanceId, menu::MenuAction, bool)>,
 }
@@ -3547,7 +3504,7 @@ impl PresenceHandle for Presence<'_> {
         set: Option<Duration>,
     ) -> Result<Duration, &'static str> {
         let why_none = self
-            .switches
+            .dnd_and_why_none
             .iter()
             .find(|(id, ..)| id == instance)
             .map_or(Some("not_running"), |(.., why)| *why);
@@ -3555,7 +3512,7 @@ impl PresenceHandle for Presence<'_> {
             return Err("not_running");
         };
         if let Some(wait) = set {
-            live.pace.set_wait(live.since_proactive + wait);
+            live.wake_after(wait);
         }
         match why_none {
             Some(why) => Err(why),
@@ -3565,7 +3522,7 @@ impl PresenceHandle for Presence<'_> {
 
     fn do_not_disturb(&mut self, instance: &str, on: Option<bool>) -> bool {
         let now = self
-            .switches
+            .dnd_and_why_none
             .iter()
             .any(|(id, dnd, _)| id == instance && *dnd);
         self.switch(instance.to_string(), menu::MenuAction::ToggleDnd, now, on)
@@ -4465,7 +4422,7 @@ mod tests {
         let mut queued = Vec::new();
         let mut presence = Presence {
             lives: &mut lives,
-            switches: vec![
+            dnd_and_why_none: vec![
                 ("a".to_string(), false, None),
                 ("b".to_string(), true, Some("do_not_disturb")),
             ],
@@ -4494,7 +4451,7 @@ mod tests {
         let mut queued = Vec::new();
         let mut presence = Presence {
             lives: &mut lives,
-            switches: vec![("a".to_string(), false, None)],
+            dnd_and_why_none: vec![("a".to_string(), false, None)],
             away: false,
             queued: &mut queued,
         };

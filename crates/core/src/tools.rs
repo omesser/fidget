@@ -303,7 +303,7 @@ mod helpers {
         }
     }
 
-    /// Target resolution result for Expression tools.
+    /// Which Instance a call that may omit `instance_id` acts on.
     pub(crate) enum TargetResolution {
         Resolved(String),
         NoInstances,

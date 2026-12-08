@@ -432,18 +432,22 @@ fn local_time(at: &jiff::ZonedDateTime) -> String {
     at.strftime("%Y-%m-%dT%H:%M:%S%:z").to_string()
 }
 
-/// How long from `now` until `at`, a timestamp with an offset or `Z`, or a
-/// local one without. Refused outside `WAKE_RANGE`.
+/// How long from `now` until `at`: a timestamp with an offset or `Z`, one
+/// with a zone name, or a local one with neither. Refused outside `WAKE_RANGE`.
 fn wake_wait(at: &str, now: &jiff::ZonedDateTime) -> Result<Duration, DispatchError> {
     let zone = now.time_zone().clone();
     let when = at
         .parse::<jiff::Timestamp>()
         .map(|instant| instant.to_zoned_datetime(zone.clone()))
+        .or_else(|_| at.parse::<jiff::ZonedDateTime>())
         .or_else(|_| {
             at.parse::<jiff::civil::DateTime>()
                 .and_then(|local| local.to_zoned_datetime(zone))
         })
-        .map_err(|_| {
+        .ok()
+        // A bare date parses as midnight, and a wake needs its time of day.
+        .filter(|_| at.contains(':'))
+        .ok_or_else(|| {
             invalid(format!(
                 "at must be an ISO 8601 date and time, such as {}. Got {at}.",
                 local_time(now)
@@ -606,13 +610,15 @@ pub fn list_tools() -> Vec<ToolInfo> {
                  next_wake is null while no such wake is coming, and why_none says why, such as do_not_disturb. \
                  A time set then is kept for when such wakes resume. \
                  Set it to stay quiet until a time, or to look in sooner. \
-                 After that wake the wait grows again on its own, and the user addressing the Character starts it over.".to_string(),
+                 After that wake the wait grows again on its own. \
+                 The user addressing the Character, or changing its wake settings, starts the wait over, \
+                 and the wait pauses while the displays sleep.".to_string(),
             input_schema: serde_json::json!({
                 "type": "object",
                 "properties": {
                     "at": {
                         "type": "string",
-                        "description": "A full ISO 8601 date and time, such as 2026-12-08T15:30:00+02:00. With a UTC offset or Z it is that instant; without one it is the user's local time. Between 1 minute and 24 hours from now. Omit it to read."
+                        "description": "A full ISO 8601 date and time, such as 2026-12-08T15:30:00+02:00. With a UTC offset or Z it is that instant, a zone name in brackets such as [Europe/Paris] is honoured, and with neither it is the user's local time. Between 1 minute and 24 hours from now. Omit it to read."
                     }
                 }
             }),
@@ -999,9 +1005,27 @@ mod tests {
     }
 
     #[test]
+    fn next_wake_honours_a_named_time_zone() {
+        let mut presence = ScriptedPresence::waking_in(Duration::from_secs(120));
+        let set = presence_call(
+            &mut presence,
+            &one_instance(),
+            "next_wake",
+            json!({"at": "2026-12-08T15:30:00[Europe/Paris]"}),
+        )
+        .expect("dispatch");
+        assert_eq!(
+            set["next_wake"],
+            json!("2026-12-08T16:30:00+02:00"),
+            "Paris is UTC+1 in December"
+        );
+    }
+
+    #[test]
     fn next_wake_refuses_a_time_it_cannot_read_or_out_of_range() {
         for at in [
             "in half an hour",
+            "2026-12-09",
             "2026-12-08T14:59:00+02:00",
             "2026-12-08T15:00:30+02:00",
             "2026-12-09T15:00:01+02:00",

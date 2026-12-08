@@ -490,6 +490,11 @@ impl InstanceState {
     fn wake_in(&self) -> Duration {
         self.pace.wait().saturating_sub(self.since_proactive)
     }
+
+    /// Move the next proactive wake to `wait` from now.
+    fn wake_after(&mut self, wait: Duration) {
+        self.pace.set_wait(self.since_proactive + wait);
+    }
 }
 
 /// One open menu, from the frame loop's side.
