@@ -5,7 +5,8 @@ Decisions and their rejected alternatives are recorded in [DESIGN.md](../DESIGN.
 and in [docs/adr/](./adr/). This document does not re-argue them.
 
 Scope is v1 as cut in DESIGN.md: Spatial Layer, Character Packages, Director on
-desktop sensing without screen recording, MCP server, Harness attach, chat.
+desktop sensing without screen recording, MCP server, Harness attach, chat, Memory
+through the Harness.
 Voice is deferred.
 Ambient Capture, On-Demand Capture, and Local Gate are
 dropped (not deferred) per [ADR-0031](./adr/0031-drop-capture-tiers.md).
@@ -50,8 +51,9 @@ fidget-side tools and attaches a **Harness** the user supplies. The Harness reas
 acts; Fidget never posts synthetic mouse or keyboard events itself. Summoning the character
 opens a chat surface that reaches the attached Harness.
 
-Fidget keeps no memory of its own. Remembering the user belongs to the attached Harness,
-through whatever memory system it has.
+**Memory** is what the characters know about the user. The attached Harness provides it
+through its own memory system; Fidget keeps no memory store of its own
+([ADR-0042](./adr/0042-the-harness-remembers-fidget-keeps-no-memory.md)).
 
 Characters are packages, and several ship with the app. The format is first-class from day one so
 that adding a character is drawing, not programming.
@@ -170,6 +172,31 @@ that adding a character is drawing, not programming.
     crashing or hanging Fidget, so that installing one is safe.
 49. As a user, I want a character's personality to be unable to grant it new abilities, so
     that no character can talk its way into doing more than the others.
+
+### Memory
+
+The attached Harness meets these through its own memory system. Where a Harness cannot,
+that is the Harness's limit; the README's Harness Support table says which Harness meets
+which ([ADR-0042](./adr/0042-the-harness-remembers-fidget-keeps-no-memory.md)).
+
+50. As a user, I want the character to remember things about me between restarts, so that I do
+    not re-explain myself daily.
+51. As a user, I want a second character to already know my name, so that spawning one does
+    not feel like starting over.
+52. As a user, I want to open the memory in a normal text editor and read exactly what it
+    knows, so that nothing about me is hidden in an opaque store.
+53. As a user, I want to edit the memory by hand and have the character pick up my changes, so
+    that I can correct or remove something without asking the character nicely.
+54. As a user, I want a malformed hand-edit to degrade rather than break the app, so that
+    a typo does not cost me the character.
+55. As a user, I want to wipe the memory completely in one action, so that I can start
+    clean.
+56. As a user, I want a backup kept before a wipe, so that an accidental wipe is
+    recoverable.
+57. As a user, I want to see when the character writes something to memory, so that I am not
+    surprised by what accumulates.
+72. As a user, I want one setting that turns the Harness's memory on or off for Fidget, so
+    that I decide whether the character remembers me without editing my Harness's config.
 
 ### Functional Layer
 
@@ -436,6 +463,17 @@ Behavior identifiers are supplied back as context to suppress repetition.
 The Director is never awaited on the render path. A pending proposal is applied on the
 next tick after it arrives, or discarded.
 
+### Memory
+
+Memory comes from the attached Harness's own memory system. Fidget sets that
+system's documented switch at launch from one setting, **Use harness memory**, on by
+default; the switches per Harness are in [harness.md](./harness.md#memory). A Harness
+switch, a cwd change, or a Harness with no memory changes what the character knows,
+and the README's Harness Support table says which Harness remembers.
+
+Memory is treated as untrusted input. The Harness feeds it back into its own prompts,
+and the user can type anything into it.
+
 ### MCP server and Harness
 
 Fidget exposes an MCP server. Tool surface, by responsibility:
@@ -538,6 +576,13 @@ header; a URL naming anything but this machine is refused; no app, a refused tok
 oversized answer and an answer with no body are each reported as a failure rather than a
 success; a notification is answered with nothing.
 
+### Memory switch
+
+Tested at the launch seam, not against a live Harness. Coverage: for each Harness, the
+flag, environment variable, or config value fidget passes with **Use harness memory**
+on and with it off; a Harness with no switch launches the same either way; an inherited
+config fidget cannot read is reported and passed on unchanged.
+
 ### Fakes, not mocks
 
 `WindowSource`, `Director`, and `Clock` get hand-written fakes with straightforward
@@ -587,7 +632,7 @@ Decided against, not merely deferred:
 - A second confirmation layer over the Harness's own action prompts.
 - An undo system for desktop actions.
 - A provider abstraction layer over harnesses.
-- Memory of the user. It belongs to the Harness.
+- A Fidget-owned memory store. Memory comes from the Harness's own memory system.
 - Ambient Capture, On-Demand Capture, and the Local Gate. Fidget never takes screenshots,
   never analyzes screen pixels, and never embeds OCR or vision models. Agents that need
   pixel access or desktop control use harness-native computer use or attach an MCP server
@@ -603,8 +648,8 @@ Director that proposes dull or repetitive Behaviors makes the product feel worse
 static weights, which is a thesis failure rather than a bug. Measure it early against the
 static fallback, with the same Characters.
 
-**Prompt injection reaches a model with Harness access through two paths**: Character
-Packages and window titles under consent.
+**Prompt injection reaches a model with Harness access through three paths**: Character
+Packages, the Harness's memory, and window titles under consent.
 
 **Attribution.** WindowPet (MIT) is the reference for click-through and the tray/updater
 shape. Attribution lives in the README's prior-art section.
