@@ -3452,8 +3452,11 @@ fn why_no_wake(
     if live.model.is_none() {
         return Some("no_model");
     }
+    let Some(activity) = activity else {
+        return Some("not_sensed_yet");
+    };
     director::no_proactive_wake(
-        activity.is_some_and(|activity| activity.displays_asleep),
+        activity.displays_asleep,
         instance.do_not_disturb(),
         instance.possessed(),
         config.proactive_allowed,
@@ -3503,18 +3506,18 @@ impl AvailabilityHandle for Availability<'_> {
         instance: &str,
         set: Option<Duration>,
     ) -> Result<Duration, &'static str> {
-        let why_none = self
+        let Some(((.., why_none), live)) = self
             .dnd_and_why_none
             .iter()
             .find(|(id, ..)| id == instance)
-            .map_or(Some("not_running"), |(.., why)| *why);
-        let Some(live) = self.lives.iter_mut().find(|live| live.id == instance) else {
+            .zip(self.lives.iter_mut().find(|live| live.id == instance))
+        else {
             return Err("not_running");
         };
         if let Some(wait) = set {
             live.wake_after(wait);
         }
-        match why_none {
+        match *why_none {
             Some(why) => Err(why),
             None => Ok(live.wake_in()),
         }

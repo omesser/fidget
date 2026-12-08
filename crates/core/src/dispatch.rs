@@ -391,8 +391,17 @@ pub fn dispatch(
 
 /// The shortest and longest wait `next_wake` sets, so a model can neither
 /// wake itself every few seconds nor go quiet for days.
-const WAKE_RANGE: (Duration, Duration) =
-    (Duration::from_secs(60), Duration::from_secs(24 * 60 * 60));
+const WAKE_RANGE: std::ops::RangeInclusive<Duration> =
+    Duration::from_secs(60)..=Duration::from_secs(24 * 60 * 60);
+
+/// `WAKE_RANGE` in words, for the schema and the refusal.
+fn wake_range_words() -> String {
+    format!(
+        "between {} minute and {} hours from now",
+        WAKE_RANGE.start().as_secs() / 60,
+        WAKE_RANGE.end().as_secs() / (60 * 60)
+    )
+}
 
 fn failed(error: impl std::fmt::Display) -> DispatchError {
     DispatchError {
@@ -452,13 +461,13 @@ fn wake_wait(at: &str, now: &jiff::ZonedDateTime) -> Result<Duration, DispatchEr
                 local_time(now)
             ))
         })?;
-    let (shortest, longest) = WAKE_RANGE;
     Duration::try_from(when.duration_since(now))
         .ok()
-        .filter(|wait| (shortest..=longest).contains(wait))
+        .filter(|wait| WAKE_RANGE.contains(wait))
         .ok_or_else(|| {
             invalid(format!(
-                "at must be between 1 minute and 24 hours from now, {}. Got {}.",
+                "at must be {}, {}. Got {}.",
+                wake_range_words(),
                 local_time(now),
                 local_time(&when)
             ))
@@ -617,7 +626,7 @@ pub fn list_tools() -> Vec<ToolInfo> {
                 "properties": {
                     "at": {
                         "type": "string",
-                        "description": "A full ISO 8601 date and time, such as 2026-12-08T15:30:00+02:00. With a UTC offset or Z it is that instant, a zone name in brackets such as [Europe/Paris] is honoured, and with neither it is the user's local time. Between 1 minute and 24 hours from now. Omit it to read."
+                        "description": format!("A full ISO 8601 date and time, such as 2026-12-08T15:30:00+02:00. With a UTC offset or Z it is that instant, a zone name in brackets such as [Europe/Paris] is honoured, and with neither it is the user's local time. It must be {}. Omit it to read.", wake_range_words())
                     }
                 }
             }),
