@@ -35,6 +35,10 @@ pub(crate) const MCP_BIN: &str = "FIDGET_MCP_BIN";
 /// Spawn `current_dir` and ACP session cwd. Empty is the data folder, not
 /// `$HOME`: bare home mixes app files with harness project configs.
 pub(crate) const CWD: &str = "FIDGET_HARNESS_CWD";
+/// Set to `0` to turn harness memory off for a `--probe-harness` run. The
+/// probe starts from default settings, so this stands in for "Use harness
+/// memory".
+const PROBE_MEMORY: &str = "FIDGET_PROBE_MEMORY";
 /// How long an unauthenticated Harness is left alone, in seconds. Named here
 /// so the Development row it owns can print it.
 pub(crate) const AUTH_RETRY_SECS: &str = "FIDGET_HARNESS_AUTH_RETRY_SECS";
@@ -241,28 +245,6 @@ impl Launch {
                 _ => {}
             }
         }
-        match self.name.as_str() {
-            // `0` forces it on over an inherited `1` or `autoMemoryEnabled: false`.
-            "claude" => {
-                command.env(
-                    "CLAUDE_CODE_DISABLE_AUTO_MEMORY",
-                    if memory { "0" } else { "1" },
-                );
-            }
-            // cursor-agent on the grok channel is the Grok Build CLI; the legacy
-            // cursor channel has no memory and ignores the variable.
-            "grok" | "cursor-agent" => {
-                command.env("GROK_MEMORY", if memory { "1" } else { "0" });
-            }
-            // Denies only new writes; memories already stored can still be read.
-            "copilot" if !memory => args.push("--deny-tool=memory".into()),
-            // A non-empty list replaces goose's default `developer`, so name it.
-            "goose" if memory && !args.iter().any(|arg| arg.starts_with("--with-builtin")) => {
-                args.extend(["--with-builtin".into(), "developer,memory".into()]);
-            }
-            _ => {}
-        }
-        command.args(args).current_dir(cwd.as_path());
         if self.name == "pi" {
             if let Some(endpoint) = &endpoint {
                 let (url, token) = endpoint.registration();
@@ -277,21 +259,64 @@ impl Launch {
                 command.env("OPENCODE_CONFIG_CONTENT", config);
             }
         }
-        let mut codex_config = std::env::var("CODEX_CONFIG").ok();
-        if let Some((config, token)) = self.codex_mcp_config() {
-            codex_config = Some(config);
+        if let Some((_, token)) = self.codex_mcp_config() {
             command.env(fidget_mcp_server::TOKEN_VAR, token.expose_to_code());
         }
-        if self.name == "codex" {
-            match codex_memory_config(codex_config.as_deref(), memory) {
-                Ok(config) => {
-                    command.env("CODEX_CONFIG", config);
-                }
-                Err(why) => eprintln!("harness: {why}"),
-            }
-        }
+        self.memory_switch(memory, self.codex_config().as_deref())
+            .apply(&mut command, &mut args);
+        command.args(args).current_dir(cwd.as_path());
         apply_isolation(&mut command, interrupt.is_some());
         command
+    }
+
+    /// Sources for each Harness are in docs/harness.md#memory.
+    fn memory_switch(&self, memory: bool, codex_config: Option<&str>) -> MemorySwitch {
+        match self.name.as_str() {
+            // `0` forces it on over an inherited `1` or `autoMemoryEnabled: false`.
+            "claude" => MemorySwitch::Env(
+                "CLAUDE_CODE_DISABLE_AUTO_MEMORY",
+                if memory { "0" } else { "1" },
+            ),
+            // cursor-agent on the grok channel is the Grok Build CLI; the legacy
+            // cursor channel has no memory and ignores the variable.
+            "grok" | "cursor-agent" => {
+                MemorySwitch::Env("GROK_MEMORY", if memory { "1" } else { "0" })
+            }
+            // Denies only new writes; memories already stored can still be read.
+            "copilot" if !memory => MemorySwitch::Args(&["--deny-tool=memory"]),
+            // A non-empty list replaces goose's default `developer`, so Fidget
+            // names it too. If the launch line already passes the flag, Fidget
+            // leaves it alone.
+            "goose" if memory => {
+                if self
+                    .argv
+                    .iter()
+                    .any(|arg| arg.starts_with("--with-builtin"))
+                {
+                    MemorySwitch::Nothing("The launch line already sets --with-builtin")
+                } else {
+                    MemorySwitch::Args(&["--with-builtin", "developer,memory"])
+                }
+            }
+            "codex" => match codex_memory_config(codex_config, memory) {
+                Ok(merged) => MemorySwitch::CodexConfig {
+                    merged,
+                    memories: memory,
+                },
+                Err(why) => MemorySwitch::Failed(why),
+            },
+            // copilot with the setting on, goose with it off, Harnesses with no
+            // memory. The line names no Harness state, which Fidget cannot see.
+            _ => MemorySwitch::Nothing("Fidget has none for this setting on this Harness"),
+        }
+    }
+
+    /// The `CODEX_CONFIG` Codex's memory key is merged into: Fidget's MCP
+    /// wiring when it has some, else the inherited variable.
+    fn codex_config(&self) -> Option<String> {
+        self.codex_mcp_config()
+            .map(|(config, _)| config)
+            .or_else(|| std::env::var("CODEX_CONFIG").ok())
     }
 
     fn line(&self) -> String {
@@ -347,6 +372,56 @@ fn codex_memory_config(existing: Option<&str>, memory: bool) -> Result<String, S
         .ok_or_else(unreadable)?
         .insert("memories".into(), json!(memory));
     Ok(config.to_string())
+}
+
+/// What Fidget passes a Harness to put memory in the state Settings asks for.
+/// One arm sets both what the child gets and what the probe header says, so
+/// the header cannot name a switch the child never got.
+enum MemorySwitch {
+    /// A variable Fidget sets, and its whole value.
+    Env(&'static str, &'static str),
+    /// Arguments Fidget appends to the launch line.
+    Args(&'static [&'static str]),
+    /// `CODEX_CONFIG` with `features.memories` merged in. The header prints
+    /// that one key, because the rest of the value is the MCP wiring.
+    CodexConfig { merged: String, memories: bool },
+    /// Fidget passes no switch, and the reason the header gives.
+    Nothing(&'static str),
+    /// Fidget could not build the switch, and the reason to report.
+    Failed(String),
+}
+
+impl MemorySwitch {
+    /// Puts the switch on the command Fidget is about to spawn. Only
+    /// `Launch::command` calls this, so `Failed` reaches the log once no
+    /// matter how often the header asks what the switch is.
+    fn apply(&self, command: &mut Command, args: &mut Vec<String>) {
+        match self {
+            Self::Env(key, value) => {
+                command.env(key, value);
+            }
+            Self::Args(extra) => args.extend(extra.iter().map(|arg| (*arg).to_string())),
+            Self::CodexConfig { merged, .. } => {
+                command.env("CODEX_CONFIG", merged);
+            }
+            Self::Nothing(_) => {}
+            Self::Failed(why) => eprintln!("harness: {why}"),
+        }
+    }
+
+    /// What the probe header says after the state. It never prints a token or
+    /// a config body, because `CODEX_CONFIG` also carries the loopback wiring.
+    fn line(&self) -> String {
+        match self {
+            Self::Env(key, value) => format!("Fidget passes {key}={value}"),
+            Self::Args(extra) => format!("Fidget passes {}", extra.join(" ")),
+            Self::CodexConfig { memories, .. } => {
+                format!("Fidget passes CODEX_CONFIG features.memories={memories}")
+            }
+            Self::Nothing(why) => format!("Fidget passes no switch. {why}"),
+            Self::Failed(why) => format!("Fidget passes no switch. {why}"),
+        }
+    }
 }
 
 /// `<data_dir>/.codex/config.toml` — Codex project layer when attach cwd is the data dir.
@@ -2487,6 +2562,17 @@ impl Session {
             .harness_memory
     }
 
+    /// The probe header's `memory` line. It gives the "Use harness memory"
+    /// value the next attach runs with, then what Fidget passes for it.
+    fn memory_line(&self) -> String {
+        let memory = self.harness_memory();
+        let state = if memory { "on" } else { "off" };
+        let switch = self
+            .launch
+            .memory_switch(memory, self.launch.codex_config().as_deref());
+        format!("setting {state}, {}", switch.line())
+    }
+
     /// `session/load` when the Harness can and the file names this Harness,
     /// else `session/new`. Either way the file ends up naming what is open.
     fn open_session(
@@ -2931,11 +3017,9 @@ static FAIL_SWITCH_SPAWN: AtomicBool = AtomicBool::new(false);
 /// Exit 2 means never asked, 1 means asked and unanswered, 0 is `end_turn`.
 /// A Harness that is not signed in names the command for the user's terminal.
 pub fn run_probe() -> i32 {
-    // No settings file on this path. `dev_flags::seed` is where the exported
-    // timeout is read.
+    // The probe reads no settings file, so exported variables pick the
+    // Harness and the timeout.
     crate::dev_flags::seed(&crate::settings::Settings::default());
-    // The probe loads no settings file, so the exported variable is the only
-    // source it has.
     let Some(target) = Target::from_settings(None, "") else {
         eprintln!("probe-harness: {VAR} is unset, so there is no Harness to attach");
         return 2;
@@ -2969,8 +3053,13 @@ pub fn run_probe() -> i32 {
         interrupted.shutdown();
         std::process::exit(130);
     });
-    // An Apply step leaves its settings here. The next probe starts without them.
-    let _ = std::fs::remove_file(crate::settings::settings_path(session.data.as_path()));
+    for warning in crate::model::env_switch_warnings(&[PROBE_MEMORY]) {
+        println!("{warning}");
+    }
+    reset_probe_settings(
+        session.data.as_path(),
+        crate::model::env_switch(PROBE_MEMORY).unwrap_or(true),
+    );
     let code = match ProbeThen::from_env() {
         Ok(then) => probe(&session, then.as_ref()),
         Err(why) => {
@@ -2981,6 +3070,23 @@ pub fn run_probe() -> i32 {
     };
     session.shutdown();
     code
+}
+
+/// Deletes the settings an Apply step left here, so the probe starts from the
+/// shipped defaults. Then writes one back if `memory` is off, because with no
+/// file at all "Use harness memory" reads as on.
+fn reset_probe_settings(data: &Path, memory: bool) {
+    let path = crate::settings::settings_path(data);
+    let _ = std::fs::remove_file(&path);
+    if !memory {
+        let off = crate::settings::Settings {
+            harness_memory: false,
+            ..Default::default()
+        };
+        if let Err(error) = off.save(&path) {
+            println!("{PROBE_MEMORY}: {error}, so memory stays on");
+        }
+    }
 }
 
 /// A second turn after an Apply, to prove a live set on a real Harness.
@@ -3051,6 +3157,7 @@ fn probe(session: &Session, then: Option<&ProbeThen>) -> i32 {
     println!("  command      {}", session.launch.line());
     println!("  cwd          {}", attach_cwd_display(&session.cwd));
     println!("  data         {}", session.data.as_path().display());
+    println!("  memory       {}", session.memory_line());
     println!(
         "  timeout      turn {}s, attach {}s",
         session.timeout.as_secs(),
@@ -3172,12 +3279,16 @@ fn probe_turn(session: &Session) -> i32 {
 /// Apply `then` as Settings would, then run a second turn. The `session` line says
 /// whether the conversation kept its id.
 fn probe_live_set(session: &Session, first: &str, then: &ProbeThen) -> i32 {
+    let path = crate::settings::settings_path(session.data.as_path());
+    // From disk, not from defaults: on defaults this save would put "Use
+    // harness memory" back to on, so a respawn would run with memory on while
+    // the header says off.
     let settings = crate::settings::Settings {
         director_model: then.model.clone(),
         director_reasoning_effort: then.effort.clone(),
-        ..crate::settings::Settings::default()
+        ..crate::settings::Settings::load(&path)
     };
-    if let Err(why) = settings.save(&crate::settings::settings_path(session.data.as_path())) {
+    if let Err(why) = settings.save(&path) {
         println!("  apply        {why}");
         return 1;
     }
@@ -6002,6 +6113,78 @@ mod tests {
         for name in ["hermes", "opencode", "pi", "antigravity"] {
             assert_eq!(launched(name, true), launched(name, false), "{name}");
         }
+    }
+
+    /// Each shape's source is in docs/harness.md#memory.
+    #[test]
+    fn the_probe_header_names_the_switch_that_was_passed() {
+        let switch = |name, memory| {
+            launch(Some(name))
+                .unwrap()
+                .memory_switch(memory, None)
+                .line()
+        };
+        let none = "Fidget passes no switch. Fidget has none for this setting on this Harness";
+        assert_eq!(
+            switch("claude", false),
+            "Fidget passes CLAUDE_CODE_DISABLE_AUTO_MEMORY=1"
+        );
+        assert_eq!(switch("grok", true), "Fidget passes GROK_MEMORY=1");
+        assert_eq!(
+            switch("codex", false),
+            "Fidget passes CODEX_CONFIG features.memories=false"
+        );
+        assert_eq!(switch("copilot", false), "Fidget passes --deny-tool=memory");
+        assert_eq!(switch("copilot", true), none);
+        assert_eq!(
+            switch("goose", true),
+            "Fidget passes --with-builtin developer,memory"
+        );
+        assert_eq!(switch("pi", false), none);
+    }
+
+    /// A custom goose line can pass `--with-builtin` itself. Fidget adds
+    /// nothing then, so the header must not report the user's own argument as
+    /// a switch Fidget passed.
+    #[test]
+    fn the_header_does_not_claim_a_switch_the_launch_line_owns() {
+        let custom = Launch {
+            name: "goose".into(),
+            argv: vec![
+                "goose".into(),
+                "acp".into(),
+                "--with-builtin".into(),
+                "developer,memory,computercontroller".into(),
+            ],
+        };
+        assert_eq!(
+            custom.memory_switch(true, None).line(),
+            "Fidget passes no switch. The launch line already sets --with-builtin"
+        );
+        let command = custom.command(&tmp_attach(), false, None, true);
+        assert_eq!(
+            command
+                .get_args()
+                .filter(|arg| *arg == "--with-builtin")
+                .count(),
+            1,
+            "nothing was added, so nothing to report"
+        );
+    }
+
+    /// When Fidget cannot read an inherited `CODEX_CONFIG`, the switch never
+    /// reaches Codex. The header has to say that, not that there is no switch.
+    #[test]
+    fn the_header_says_so_when_the_codex_switch_could_not_be_applied() {
+        let line = launch(Some("codex"))
+            .unwrap()
+            .memory_switch(false, Some("not json at all"))
+            .line();
+        assert!(
+            line.starts_with("Fidget passes no switch. CODEX_CONFIG is not"),
+            "{line}"
+        );
+        assert!(!line.contains("not json at all"), "{line}");
     }
 
     /// An inherited `CODEX_CONFIG` Fidget cannot read is left for codex-acp to
@@ -11536,6 +11719,49 @@ mod tests {
             2
         );
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// `Some(false)` is what `FIDGET_PROBE_MEMORY=0` resolves to. `None` is an
+    /// unset variable, or a value no switch could read. Both run with memory
+    /// on, and `run_probe` prints a warning for the second.
+    #[test]
+    fn the_probe_attaches_with_harness_memory_off() {
+        let (_fx, session) = Fixture::new("happy");
+
+        reset_probe_settings(session.data.as_path(), true);
+        assert_eq!(
+            session.memory_line(),
+            "setting on, Fidget passes no switch. Fidget has none for this setting on this Harness"
+        );
+
+        reset_probe_settings(session.data.as_path(), false);
+        assert_eq!(
+            session.memory_line(),
+            "setting off, Fidget passes no switch. Fidget has none for this setting on this Harness"
+        );
+        // The file written above still says off, so the turn runs that path.
+        assert_eq!(probe(&session, None), 0);
+        session.shutdown();
+    }
+
+    /// The Apply step writes the settings file again, and the memory the probe
+    /// wrote has to survive that write. A respawn after it would otherwise run
+    /// with memory on while the header says off.
+    #[test]
+    fn the_probes_apply_step_keeps_harness_memory_off() {
+        crate::model::tests::with_env(None, None, None, || {
+            crate::dev_flags::seed(&crate::settings::Settings::default());
+            let (_fx, session) = Fixture::new("completer-effort");
+            reset_probe_settings(session.data.as_path(), false);
+            let then = ProbeThen::parse("effort=high").unwrap();
+            assert_eq!(probe(&session, Some(&then)), 0);
+            assert_eq!(
+                session.memory_line(),
+                "setting off, Fidget passes no switch. Fidget has none for this setting on this Harness"
+            );
+            session.shutdown();
+            crate::dev_flags::seed(&crate::settings::Settings::default());
+        });
     }
 
     /// The probe's Apply step sets what `FIDGET_PROBE_THEN_CONFIGURE` names on
