@@ -27,8 +27,7 @@ Prompt` entry is added beside it.
 what they know". This layer is what that clause was always describing, not a
 second thing beside it. Until now the clause was a promise with no mechanism:
 two Instances of one Character were identical in voice, differing only in name
-and position. Its second half is untouched — Memory stays shared, so Instances
-still never differ in what they know.
+and position.
 
 ## Editing it reopens the session
 
@@ -44,9 +43,8 @@ old host stops generating, `in_flight` clears, and the next wake opens fresh.
 
 So saving is a real act with a visible cost, and the surface must say so rather
 than imply a live edit: **saving starts a new conversation.** The model-side
-transcript of the chat is gone, including anything in it never written to
-Memory. That is the price of the edit taking effect at all, and Memory — not the
-session — is where anything worth keeping lives.
+transcript of the chat is gone. That is the price of the edit taking effect at
+all.
 
 - The trigger is an explicit save, never a keystroke. Per-keystroke
   invalidation would wipe the conversation mid-sentence.
@@ -103,7 +101,7 @@ inside it. Not a jailbreak surface for the model behind the Completer: text
 aiming at that model's own limits is unsupported, not a feature. Not a place to
 paste a Harness's own instructions, which belong in the Harness's own session
 (ADR-0003, ADR-0008) — pasting them here confuses demeanour with a tool
-contract. Not a place for facts about the user; that is Memory.
+contract.
 
 ## Consequences
 

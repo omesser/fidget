@@ -165,7 +165,6 @@ mod tests {
     use crate::model;
     use crate::settings::form;
     use crate::settings::Settings;
-    use std::path::Path;
 
     const BASE_URL: &str = "https://api.openai.com";
     const MODEL: &str = "gpt-4o-mini";
@@ -178,7 +177,6 @@ mod tests {
                 director_model: MODEL.into(),
                 ..Settings::default()
             },
-            Path::new("/tmp/fidget/memory.md"),
             None,
             Vec::new(),
             Vec::new(),

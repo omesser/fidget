@@ -199,7 +199,7 @@ turn
   The probe exits 1 on the last three, because none proved a set. An exported `FIDGET_DIRECTOR_MODEL` or `FIDGET_DIRECTOR_REASONING_EFFORT` wins over the Apply, so leave unset the one you change.
 - `mcp listed` is whether the Harness asked for `tools/list`. A tool it calls is answered through the app's `dispatch` against an empty desktop and no Instances, so `play_behavior` fails and `list_windows` is empty. Each call prints as `mcp call`.
 - Exit code: 2 means never asked (nothing configured, no binary, not signed in), 1 means asked and not answered, 0 means `end_turn`, a completed turn.
-- The `probe` folder keeps the session file and the Action Log away from a real install. Memory is not isolated: a `remember` during a probe writes the real `memory.md`.
+- The `probe` folder keeps the session file and the Action Log away from a real install.
 
 Dated transcripts belong on the issue that ran the probe. Update the README's [Harness Support](../README.md#harness-support) table when a row's command or user-visible session behavior changes, not when a probe is re-run.
 
@@ -238,10 +238,10 @@ What each named Harness keeps under an ACP attach, measured in the [tool-class p
 |---|---|
 | `claude` | Keeps shell, web search and fetch, filesystem, and user-scope MCP plus claude.ai connectors, loads local and project MCP only when `cwd` matches, and does not list `AskUserQuestion`. |
 | `codex` | Keeps shell, web search and fetch, filesystem, the user's own MCP servers, and `request_user_input`. |
-| `copilot` | Keeps shell (`bash`, with `read_bash`, `stop_bash` and `list_bash`), filesystem (`view`, `create`, `edit`, `grep`, `glob`), `web_fetch` and no web-search tool, its subagent set (`task`, `parallel`, `search_code_subagent`, `read_agent`, `list_agents`, `write_agent`), `skill`, `sql` and `session_store_sql`, and five tools from its bundled `github-mcp-server`, and lists no ask-user tool. It takes Fidget's own MCP over HTTP, and lists Fidget's nine tools alongside its own, under an `fidget-` prefix. |
+| `copilot` | Keeps shell (`bash`, with `read_bash`, `stop_bash` and `list_bash`), filesystem (`view`, `create`, `edit`, `grep`, `glob`), `web_fetch` and no web-search tool, its subagent set (`task`, `parallel`, `search_code_subagent`, `read_agent`, `list_agents`, `write_agent`), `skill`, `sql` and `session_store_sql`, and five tools from its bundled `github-mcp-server`, and lists no ask-user tool. It takes Fidget's own MCP over HTTP, and lists Fidget's tools alongside its own, under an `fidget-` prefix. |
 | `cursor-agent` | Keeps shell, web search and fetch, filesystem, and the user's own MCP servers, and lists no ask-user tool. |
 | `grok` | Keeps shell, web search and fetch, filesystem, and `ask_user_question`, and the user's own MCP servers were empty on a machine with none configured, and project scope keys off `cwd` per vendor docs. |
-| `goose` | Lists eighteen tools of its own: `shell`, the `developer` filesystem set (`edit`, `write`, `load`, `tree`, `read_image`), `analyze`, `delegate`, `load_skill`, and its `apps__`, `todo__` and `extensionmanager__` built-in extensions. No web tool, neither search nor fetch, and no ask-user tool. It takes Fidget's own MCP over HTTP, and lists Fidget's nine tools alongside its own, under an `fidget__` prefix. |
+| `goose` | Lists eighteen tools of its own: `shell`, the `developer` filesystem set (`edit`, `write`, `load`, `tree`, `read_image`), `analyze`, `delegate`, `load_skill`, and its `apps__`, `todo__` and `extensionmanager__` built-in extensions. No web tool, neither search nor fetch, and no ask-user tool. It takes Fidget's own MCP over HTTP, and lists Fidget's tools alongside its own, under an `fidget__` prefix. |
 | `opencode` | Keeps shell, web fetch, filesystem, and the user's own MCP servers, and lists no web-search tool and no ask-user tool. |
 | `hermes` | Keeps shell, web search and extract, filesystem, and the user's own MCP servers via the vendor mcp subcommand that the probe did not exercise, lists no ask-user tool, and lists browser tools that the start-up CDP check marks unavailable. |
 | `pi` | Keeps its own `read`, `bash`, `edit`, and `write` tools, has no web tool, and on `initialize` has `http` and `sse` both false. Handed Fidget's stdio server on `session/new`, it never asked for the tool list: `pi-acp` stores those servers and does not pass them to `pi` (#1019), which reads the project `.mcp.json` the app writes on Apply and the probe does not. |
@@ -272,6 +272,40 @@ Session handling:
 - † What `initialize` advertised: `claude`, `codex`, `opencode`, `grok`, `goose`, `copilot` and `antigravity` set `agentCapabilities.mcpCapabilities.http` (the running app hands the loopback URL); `hermes` and `pi` omit it and get the stdio binary that relays to the same endpoint (ADR-0023, ADR-0026). `cursor-agent` omits it and ignores `mcpServers`, so Fidget writes the endpoint into `<cwd>/.cursor/mcp.json` instead ([details](#how-cursor-agent-is-reached)). `opencode`, `grok`, `copilot` and `antigravity` also advertise `sse`, which nothing here reads.
 - ‡ `authMethods` is what is *available*, not what is outstanding — an empty list is no proof a login is unnecessary. Only `session/new` answering `-32000` is (ADR-0022).
 
+### Memory
+
+Fidget keeps no memory of its own. Each Harness remembers through its own
+memory system, and Settings → AI → Harness → **Use harness memory** (on
+by default) decides which switch Fidget passes. The switch goes on the child's
+command line or environment, so a change applies on the next attach. Fidget
+never edits a Harness's own config file for it.
+
+Where a Harness documents a switch, the toggle is authoritative both ways: On
+forces memory on and Off forces it off, over an inherited variable and over the
+user's own Harness config. A "not controllable" cell is a direction the Harness
+gives no per-launch switch for, so the user's own Harness setting decides it.
+
+| Harness | Toggle on | Toggle off | Source |
+|---|---|---|---|
+| `claude` | `CLAUDE_CODE_DISABLE_AUTO_MEMORY=0` | `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` | [Claude Code environment variables](https://code.claude.com/docs/en/env-vars): "Set to `1` to disable auto memory. Set to `0` to force auto memory on even when `autoMemoryEnabled: false` would otherwise disable it." The child inherits Fidget's environment, so without the `0` an exported `1` would win. The adapter hands the CLI `...process.env` ([`acp-agent.ts` l.10884-10885 at `af40e38`](https://github.com/agentclientprotocol/claude-agent-acp/blob/af40e384d873fcf0d7fc19371138c6e644b79248/src/v1/acp-agent.ts#L10884-L10885)) |
+| `codex` | `features.memories = true` in `CODEX_CONFIG` | `features.memories = false` | Merged into an inherited `CODEX_CONFIG`. One that is not a JSON object is passed on unchanged for codex-acp to report, and the process log says the toggle did not reach Codex. [Codex memories](https://learn.chatgpt.com/docs/customization/memories?surface=cli#configuration): "off by default", `[features] memories = true`. `key: "memories"`, `default_enabled: false` in [`codex-rs/features/src/lib.rs` at `rust-v0.174.0`](https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/features/src/lib.rs#L1587-L1592), the Codex codex-acp 2.13.0 resolves to |
+| `grok` | `GROK_MEMORY=1` | `GROK_MEMORY=0` | [Grok settings reference](https://docs.grok.com/build/settings/reference): `GROK_MEMORY` "Force cross-session memory on or off for this process (`1`/`0`); overrides `[memory] enabled`", and `[memory] enabled` defaults on. |
+| `copilot` | not controllable: your GitHub account setting decides | `--deny-tool=memory`, which stops new memories only | [Copilot CLI reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference): permission kind `memory` is "Storing facts to agent memory", and deny rules beat allow rules. It stops new memories only; ones already stored can still be read. `--enable-memory` is documented for prompt mode (`-p`) only, so Fidget does not pass it |
+| `goose` | `--with-builtin developer,memory` | not controllable: Fidget does not load it, but a goose config that enables the memory extension still loads it | `goose acp --with-builtin` and the default `developer` selection in [`cli.rs`](https://github.com/aaif-goose/goose/blob/v1.62.0/crates/goose-cli/src/cli.rs#L850-L863) and [`acp/server.rs`](https://github.com/aaif-goose/goose/blob/v1.62.0/crates/goose/src/acp/server.rs#L264-L277) at v1.62.0. A list replaces the default, so it names `developer` too. Built-ins named on the command line load even when the goose config disables them ([`selected_builtin_extensions`](https://github.com/aaif-goose/goose/blob/v1.62.0/crates/goose/src/acp/server.rs#L615-L632)), so with the toggle on, a user who disabled `developer` gets its shell and file tools back. A custom line that already passes `--with-builtin` is left alone |
+| `hermes` | nothing: memory is on by default | not controllable: no per-launch switch | `hermes acp` builds its agent without `skip_memory` ([`acp_adapter/session.py` at `e04a4ab`](https://github.com/NousResearch/hermes-agent/blob/e04a4ab4bfee575d5913795132c4c6c849997efc/acp_adapter/session.py#L617-L629)). Only `memory.memory_enabled` and `memory.user_profile_enabled` in your own `~/.hermes/config.yaml` turn it off |
+| `opencode` | nothing | nothing | No memory, only `AGENTS.md` and `CLAUDE.md` ([opencode rules](https://opencode.ai/docs/rules/)) |
+| `pi` | nothing | nothing | No built-in memory in [pi 1.8.0's docs](https://unpkg.com/@earendil-works/pi-coding-agent@1.8.0/README.md), only sessions and `AGENTS.md` |
+| `cursor-agent` | `GROK_MEMORY=1` | `GROK_MEMORY=0` | On the grok channel `cursor-agent` is the Grok Build CLI ([what's new](https://docs.grok.com/build/whats-new)), and the [Cursor CLI configuration page](https://cursor.com/docs/cli/reference/configuration) redirects to the [Grok settings reference](https://docs.grok.com/build/settings/reference) that documents `GROK_MEMORY`. On the legacy cursor channel, "Memories feature was intentionally removed starting from version 2.1.x" ([Cursor forum](https://forum.cursor.com/t/about-cursors-memory-record-feature/107355)), so the variable is ignored there |
+| `antigravity` | nothing | nothing | No memory in the `agy` CLI (the Harness's limit). Feature requests [#1585](https://github.com/google-antigravity/antigravity-cli/issues/1585) and [#2209](https://github.com/google-antigravity/antigravity-cli/issues/2209) say the CLI has no memory directory and no `/memory` command; Knowledge Items are IDE-only |
+| anything else | nothing | nothing | Unknown |
+
+Where the memory lives depends on the attach cwd. Claude keys auto memory to
+the git repository or folder, so with `FIDGET_HARNESS_CWD` pointing at a
+project (#782), the character's notes land in that project's memory, which
+your own coding sessions there also read and write. Grok and cursor-agent keep
+a global and a per-repository scope, Hermes one store per profile, and Codex one
+under `$CODEX_HOME`, each shared with your other sessions in that Harness.
+
 ### Finding programs on `PATH`
 
 launchd starts a Finder or Dock launch of Fidget.app with `/usr/bin:/bin:/usr/sbin:/sbin`, and a Linux desktop file often skips `~/.bashrc`. Neither has Homebrew, nvm, volta, or `~/.local/bin` (#1436). So at startup, before it starts any Harness, Fidget runs your `$SHELL -l -i` once and merges the `PATH` it prints into its own. Then it stops that shell and anything its rc files left running. Every Harness, `npx`, and version probe inherits the result.
@@ -282,7 +316,7 @@ launchd starts a Finder or Dock launch of Fidget.app with `/usr/bin:/bin:/usr/sb
 - **Only `PATH`:** other variables in your rc files do not reach Fidget. A provider key exported there would switch a signed-in Harness to API billing, and a `FIDGET_DIRECTOR_*` export would take over its Settings row.
 - **Windows:** not affected, because a Windows app reads `PATH` from the registry.
 
-The process log beside Memory has one `path:` line that names which case ran and the `PATH` in force.
+The process log in the data folder has one `path:` line that names which case ran and the `PATH` in force.
 
 `fidget --probe-harness` (`scripts/probe-harness.sh`) returns before this step and keeps the caller's `PATH`, so it does not show what a Finder launch finds.
 
@@ -341,7 +375,7 @@ Each session belongs to the Instance it was opened for, from the moment it opens
 #### Out of scope
 
 - **Live Harness scheduled-fire prove:** Unit and fake-ACP proof shipped (#1370, #1383); proving with a real Harness cron is optional follow-on.
-- **Memory scheduling:** Harness cron is session-scoped, jittery, and not portable across Directors. A systematic parse-and-act path for reminders committed to Memory (due-at / remind facts) is future work and does not block this contract.
+- **Reminder scheduling:** Harness cron is session-scoped, jittery, and not portable across Directors. A systematic parse-and-act path for reminders (due-at / remind facts) is future work and does not block this contract.
 
 ### Setting up `pi`
 
@@ -356,7 +390,7 @@ Unzip the `antigravity-acp` archive from the [ACP registry](https://cdn.agentcli
 Two transports, not to be conflated:
 
 1. **ACP** (Fidget ↔ Harness): always stdio. Fidget spawns the Harness and prompts it over newline-delimited JSON-RPC.
-2. **MCP** (Harness → Fidget): the Harness calls back so Behaviors, sensing, and Memory reach the fidget. It says things only in its reply (ADR-0040).
+2. **MCP** (Harness → Fidget): the Harness calls back so Behaviors and sensing reach the fidget. It says things only in its reply (ADR-0040).
 
 The README lists the [tools and resources](../README.md#harness--mcp). `move` walks a Character Instance left or right by a distance or for a time, or to the x of a spot from `whereabouts`. The spot's y is optional and ignored.
 

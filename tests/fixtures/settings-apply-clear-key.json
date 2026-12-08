@@ -4,6 +4,7 @@
   "draft": {
     "director": true,
     "proactive": true,
+    "harness_memory": true,
     "pi_project_mcp": true,
     "director_wake_secs": "180",
     "byo_harness": "claude",

@@ -6,7 +6,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::memory;
+use crate::paths;
 
 /// Debug IPC command path for test scripts to place commands.
 pub fn debug_cmd_path() -> Option<PathBuf> {
@@ -19,7 +19,7 @@ pub fn debug_result_path() -> Option<PathBuf> {
 }
 
 fn debug_dir() -> Option<PathBuf> {
-    memory::data_dir_override().or_else(memory::home_dir)
+    paths::data_dir_override().or_else(paths::home_dir)
 }
 
 /// The other side polls this path every frame, so it must never see a

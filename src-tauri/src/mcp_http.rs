@@ -3,7 +3,7 @@
 //! `crates/mcp-server` runs in a separate process and relays calls back here
 //! rather than answering, because the tools must be dispatched where the
 //! `Roster` lives, on the frame-loop thread. Readonly resources are answered
-//! here: Memory and the Action Log are files, and window titles are a platform
+//! here: the Action Log is a file, and window titles are a platform
 //! walk that is not `WindowSource`.
 //!
 //! Streamable HTTP without the streaming half: the spec lets a server answer a
@@ -352,7 +352,6 @@ fn read_resource(params: &Value) -> Result<Value, (i64, String)> {
             crate::names_hint::live().titles_were_read();
             mcp_resources::window_titles_text(titles, &mcp_resources::live_denylist())
         }
-        mcp_resources::MEMORY_URI => mcp_resources::memory_text(),
         mcp_resources::ACTION_LOG_URI => mcp_resources::action_log_text(),
         _ => return Err((-32602, format!("unknown resource: {uri}"))),
     };
@@ -446,7 +445,7 @@ mod tests {
         let names: Vec<&str> = tools.iter().map(|t| t["name"].as_str().unwrap()).collect();
         // The count catches a tool that reaches this list without being in the
         // core catalogue.
-        assert_eq!(names.len(), 9, "the core tools: {names:?}");
+        assert_eq!(names.len(), 7, "the core tools: {names:?}");
         assert!(names.contains(&"caffeinate"));
         assert!(names.contains(&"move"));
         assert!(names.contains(&"play_behavior"));
@@ -555,10 +554,7 @@ mod tests {
             .iter()
             .map(|r| r["uri"].as_str().unwrap())
             .collect();
-        assert_eq!(
-            uris,
-            vec!["fidget://windows", "fidget://memory", "fidget://action-log"]
-        );
+        assert_eq!(uris, vec!["fidget://windows", "fidget://action-log"]);
     }
 
     fn read_resource(uri: &str) -> Value {
@@ -576,7 +572,7 @@ mod tests {
 
     #[test]
     fn resources_read_returns_text_for_each_catalog_uri() {
-        for uri in ["fidget://windows", "fidget://memory", "fidget://action-log"] {
+        for uri in ["fidget://windows", "fidget://action-log"] {
             let value = read_resource(uri);
             assert!(value.get("error").is_none(), "read {uri} failed: {value}");
             let content = &value["result"]["contents"][0];

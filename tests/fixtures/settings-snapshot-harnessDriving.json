@@ -174,7 +174,7 @@
               "id": "instances",
               "dismiss_label": "Dismiss",
               "help": "Fidgets on screen now.",
-              "disclosure": "An Instance is one spawned fidget: a Character plus a user-given name and a stable id. Instances share Memory, and differ in personality (Instance Prompt) and behavior, never in what they know."
+              "disclosure": "An Instance is one spawned fidget: a Character plus a user-given name and a stable id. Instances differ in personality (Instance Prompt) and behavior."
             },
             {
               "type": "Composite",
@@ -267,7 +267,7 @@
                 }
               ],
               "help": "Throws the conversation in flight away and opens a fresh one.",
-              "disclosure": "Every other row stays where it is: the same AI source, the same model and key, the same Blank AI, the same Character and Instance Prompt. What goes is the conversation — the turns held here, and the history, tool results, and files the AI brain was holding for this fidget. The next wake is an opening turn rather than a follow-up. Memory is untouched."
+              "disclosure": "Every other row stays where it is: the same AI source, the same model and key, the same Blank AI, the same Character and Instance Prompt. What goes is the conversation — the turns held here, and the history, tool results, and files the AI brain was holding for this fidget. The next wake is an opening turn rather than a follow-up."
             }
           ],
           "comment": "Control whether the fidget improvises, and how often it starts a conversation on its own.",
@@ -330,6 +330,18 @@
               "frozen": false,
               "batched": true,
               "disclosure": null,
+              "status": null
+            },
+            {
+              "type": "Checkbox",
+              "id": "harness_memory",
+              "label": "Use harness memory",
+              "writes": "HarnessMemory",
+              "frozen": false,
+              "batched": true,
+              "help": "Uses the Harness's own memory. Applies on the next attach.",
+              "comment": null,
+              "disclosure": "Where a Harness has a switch, this wins over its own config. On: Fidget turns memory on (claude, codex, grok, cursor-agent, goose); copilot follows your GitHub setting and hermes is on already. Off: Fidget turns it off (claude, codex, grok, cursor-agent; copilot stops saving new memories but still reads old ones). hermes, and goose when its own config loads memory, cannot be turned off from here. opencode, pi and antigravity have no memory. codex, grok, cursor-agent and hermes share that memory with your other sessions, and claude does too when it attaches in a project folder. The Harness stores what it remembers, not Fidget.",
               "status": null
             },
             {
@@ -677,39 +689,6 @@
           "comment": null,
           "disclosure": null,
           "status": null
-        },
-        {
-          "heading": "Memory File",
-          "serves": null,
-          "rows": [
-            {
-              "type": "InspectPath",
-              "id": "memory_path"
-            },
-            {
-              "type": "Composite",
-              "id": "memory_actions",
-              "controls": [
-                {
-                  "type": "Button",
-                  "id": "memory_open",
-                  "label": "Open in editor",
-                  "frozen": false
-                },
-                {
-                  "type": "Button",
-                  "id": "memory_wipe",
-                  "label": "Wipe",
-                  "frozen": false
-                }
-              ],
-              "help": null,
-              "disclosure": null
-            }
-          ],
-          "comment": "What your fidget remembers between runs.",
-          "disclosure": "Memory is one Markdown file, append-structured under stable headings. Shared by every fidget instance. Every recall reads the file, so an edit made outside Fidget is visible to the next recall. A single timestamped backup is written before a wipe.",
-          "status": null
         }
       ]
     },
@@ -1042,8 +1021,6 @@
     "director_apply": "apply",
     "director_cancel": "cancel",
     "action_log_open": "open_action_log",
-    "memory_open": "open_memory",
-    "memory_wipe": "wipe_memory",
     "new_session": "new_session",
     "spawn": "spawn"
   }

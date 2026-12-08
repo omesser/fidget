@@ -72,9 +72,6 @@ export function controls(tab, values) {
         case "InspectBlock":
           push("statictext", row.id, row.label ?? null, values[row.id] ?? "", true);
           break;
-        case "InspectPath":
-          push("statictext", row.id, null, values[row.id] ?? "", true);
-          break;
         case "List":
           for (const item of listItems(values[row.id])) {
             push("statictext", row.id, item.label, item.label, false);
@@ -279,12 +276,6 @@ function drawRow(row, values, emit, stage, tab, shortcut = null) {
         ...notes(row),
       );
     }
-    case "InspectPath":
-      return el(
-        "div",
-        { class: "set-row", "data-row": row.id },
-        el("p", { class: "set-path", text: values[row.id] ?? "" }),
-      );
     case "List": {
       const list = el("ul", { class: "set-list" });
       for (const item of listItems(values[row.id])) {

@@ -377,6 +377,7 @@ test("Apply sends every row the form marks batched, and only those", () => {
     proactive: true,
     director_wake_secs: "180",
     harness: "Model API",
+    harness_memory: true,
     pi_project_mcp: true,
     harness_command: "",
     harness_model: "gpt-4o-mini",

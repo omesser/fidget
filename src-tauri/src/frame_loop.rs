@@ -1280,7 +1280,7 @@ pub(crate) fn run_frame_loop(
                         // to find later. `chars` rather than the body, as the
                         // `prompt` event already does.
                         crate::action_log::append(
-                            &fidget_core::memory::data_dir(),
+                            &fidget_core::paths::data_dir(),
                             "instance-prompt",
                             serde_json::json!({
                                 "instance": written.instance,
@@ -3500,7 +3500,6 @@ fn answer_tool_call(
         .collect();
     let mut context = DispatchContext {
         window_source: &watched,
-        memory_path: fidget_core::memory::shared_path(),
         denylist: DenyList {
             excluded_applications,
             filter_password_fields: true,

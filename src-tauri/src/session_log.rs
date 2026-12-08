@@ -490,7 +490,7 @@ fn session_dir() -> std::path::PathBuf {
             return dir;
         }
     }
-    fidget_core::memory::data_dir()
+    fidget_core::paths::data_dir()
 }
 
 /// The Completer session behind `instance` was replaced, for the reason `why`.

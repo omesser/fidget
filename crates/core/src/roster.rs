@@ -1,6 +1,6 @@
 //! The roster of Character Instances: spawn, dismiss, list.
 //!
-//! One Engine per Instance. They differ in name, position, and Behavior. Memory is shared.
+//! One Engine per Instance. They differ in name, position, and Behavior.
 
 use crate::character::Character;
 use crate::display::Whereabouts;
@@ -313,8 +313,6 @@ impl Roster {
     }
 
     /// Dismiss the Instance with the given id.
-    ///
-    /// Memory is untouched.
     pub fn dismiss(&mut self, id: &str) -> Option<Instance> {
         self.instances.remove(id)
     }

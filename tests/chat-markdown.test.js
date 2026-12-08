@@ -238,7 +238,7 @@ test("a fence keeps its text byte for byte and scrolls inside the row", () => {
   const body = draw("```rust\nfn main() {\n    let x = 1;\n}\n```");
 
   const fence = body.childNodes[0];
-  assert.equal(fence.className, "md-wide", "the overflow container ADR-0012 needs");
+  assert.equal(fence.className, "md-wide", "the overflow container a wide fence needs");
   assert.equal(fence.childNodes[0].tagName, "PRE");
   const code = fence.childNodes[0].childNodes[0];
   assert.equal(code.className, "language-rust");

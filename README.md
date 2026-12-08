@@ -36,6 +36,7 @@ Try the gestures in your browser: [Fidget Cues](https://omesser.github.io/fidget
 - **Pick a built-in character, or build your own:** Each character has its own sprites, animation loops, and personality. Edit any character's prompt or behavior using a plain-text personality file and a simple [manifest format](./docs/DEVELOPMENT.md#character-packages). Create your own characters, or [import and convert](./docs/DEVELOPMENT.md#importing-pets) one from the [Pets Codex](https://petscodex.com/) and [Shimeji Shop](https://shimejishop.com/) galleries.
 - **Personalize your Fidget's behavior:** Write your own text for any fidget's behavior through its Instance Prompt. It holds on top of its Character's personality, and changes how that fidget reacts. See [Give It an Instance Prompt](#give-it-an-instance-prompt) for examples.
 - **Pitches in:** Double-click to chat with the agent you already use (Claude Code, Codex, Cursor, or any ACP [harness](#harness-support)); it acts on your machine and answers in words and motion.
+- **Knows who you are:** It remembers you across sessions through your Harness's own memory system. See [Harness Support](#harness-support) for which Harnesses support it.
 - **Knows what you're up to:** It reacts to your open windows for context-aware chatter. **It never takes screenshots or reads screen pixels**, and it reads window titles and app names only with [your consent](#computer-use).
 - **Gets out of your way when you ask it to:** Automatically fades away when in fullscreen, hides at will on hotkey, and comes back when you want it to.
 - **Keeps your computer awake when you ask:** The cup in Chat's header or Caffeinate on the menu stops the computer from sleeping until you turn it off or quit. Linux asks systemd-logind or elogind, and the desktop's screen saver. Without either, the cup is disabled and says why.
@@ -306,6 +307,7 @@ Which Harness you attach changes what Fidget can do with it.
 <th align="left" nowrap width="170">Harness</th>
 <th align="left">Command</th>
 <th align="left">Standing</th>
+<th align="left">Memory</th>
 </tr>
 </thead>
 <tbody>
@@ -313,67 +315,80 @@ Which Harness you attach changes what Fidget can do with it.
 <td nowrap width="170"><img src="https://cdn.simpleicons.org/claude" width="14" alt="" />&nbsp;<code>claude</code></td>
 <td><code>npx -y @agentclientprotocol/claude-agent-acp@latest</code></td>
 <td>Zed's adapter over the Claude Agent SDK; no first-party ACP mode. Fresh and resumed sessions both work.</td>
+<td>Yes. Fidget switches it on and off.</td>
 </tr>
 <tr>
 <td nowrap width="170"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/readme/openai-on-dark.svg" /><img src="./docs/readme/openai-on-light.svg" width="14" alt="" /></picture>&nbsp;<code>codex</code></td>
 <td><code>npx -y @agentclientprotocol/codex-acp@latest</code></td>
 <td>Zed's adapter (<code>codex-acp</code>); no first-party ACP mode. Fresh and resumed sessions both work.</td>
+<td>Yes. Fidget switches it on and off.</td>
 </tr>
 <tr>
 <td nowrap width="170"><img src="https://cdn.simpleicons.org/githubcopilot" width="14" alt="" />&nbsp;<code>copilot</code></td>
 <td><code>copilot --acp</code></td>
 <td>First-party, GitHub. <code>copilot</code> alone is the interactive TUI. Fresh and resumed sessions both work, smoked on copilot 1.0.88 (<a href="https://github.com/omesser/fidget/issues/1016">#1016</a>).</td>
+<td>Yes. Your GitHub account decides on; Fidget's off stops new memories only (the Harness's limit).</td>
 </tr>
 <tr>
 <td nowrap width="170"><img src="https://cdn.simpleicons.org/cursor" width="14" alt="" />&nbsp;<code>cursor-agent</code></td>
 <td><code>cursor-agent acp</code></td>
 <td>First-party. <code>cursor-agent</code> alone is the interactive TUI. Every attach opens a fresh session, because it advertises no <code>loadSession</code>.</td>
+<td>Yes on the grok channel; Fidget switches it on and off. None on the legacy cursor channel (the Harness's limit).</td>
 </tr>
 <tr>
 <td nowrap width="170"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/readme/grok-on-dark.svg" /><img src="./docs/readme/grok-on-light.svg" width="14" alt="" /></picture>&nbsp;<code>grok</code></td>
 <td><code>grok agent stdio</code></td>
 <td>First-party, Grok Build. <code>grok</code> alone is the interactive TUI. Fresh and resumed sessions both work.</td>
+<td>Yes. Fidget switches it on and off.</td>
 </tr>
 <tr>
 <td nowrap width="170"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/readme/goose-on-dark.svg" /><img src="./docs/readme/goose-on-light.svg" width="14" alt="" /></picture>&nbsp;<code>goose</code></td>
 <td><code>goose acp</code></td>
 <td>First-party, Block. <code>goose</code> alone is the interactive CLI. Fresh and resumed sessions both work, smoked on goose 1.51.0.</td>
+<td>Yes. Fidget switches it on; off can't override your goose config (the Harness's limit).</td>
 </tr>
 <tr>
 <td nowrap width="170"><img src="https://cdn.simpleicons.org/opencode" width="14" alt="" />&nbsp;<code>opencode</code></td>
 <td><code>opencode acp</code></td>
 <td>First-party. Fresh and resumed sessions both work.</td>
+<td>No (the Harness's limit).</td>
 </tr>
 <tr>
 <td nowrap width="170"><img src="./docs/readme/nous.svg" width="14" alt="" />&nbsp;<code>hermes</code></td>
 <td><code>hermes acp</code></td>
 <td>First-party. Fresh sessions work; a resume that cannot restore the session reopens (<a href="https://github.com/omesser/fidget/issues/448">#448</a>).</td>
+<td>Yes, always on; only your hermes config turns it off (the Harness's limit).</td>
 </tr>
 <tr>
 <td nowrap width="170"><img src="https://cdn.simpleicons.org/pi" width="14" alt="" />&nbsp;<code>pi</code></td>
 <td><code>npx -y pi-acp@latest</code></td>
 <td>Zed-registry adapter (<code>pi-acp</code>); no first-party ACP. Fresh and resumed sessions both work.</td>
+<td>No (the Harness's limit).</td>
 </tr>
 <tr>
 <td nowrap width="170"><img src="https://cdn.simpleicons.org/google" width="14" alt="" />&nbsp;<code>antigravity</code></td>
 <td><code>agy_acp_server.par</code> (<code>agy_acp_server.exe</code> on Windows)</td>
 <td>First-party, Google's ACP server; <code>agy</code> itself has no ACP mode. Fresh and resumed sessions both work, smoked on agy_acp_server 1.2.1 (<a href="https://github.com/omesser/fidget/issues/604">#604</a>).</td>
+<td>No (the Harness's limit).</td>
 </tr>
 <tr>
 <td nowrap width="170">anything else</td>
 <td>as typed, split on whitespace</td>
 <td>Unnamed, and it works: any command that speaks ACP on stdio attaches.</td>
+<td>Unknown: whatever that command does.</td>
 </tr>
 </tbody>
 </table>
 
 Tools each harness keeps under ACP, session and auth behavior, and per-harness setup notes are in [docs/harness.md](./docs/harness.md#harness-support).
 
+**Memory** is the Harness's own, not Fidget's. Settings → AI → Harness → **Use harness memory** (on by default) sets each Harness's switch on the next attach. Where a Harness has a switch, the toggle wins in both directions over your own Harness config. The flags and their sources are in [docs/harness.md](./docs/harness.md#memory).
+
 ### Harness ↔ MCP
 
 Fidget attaches to a Harness over ACP on stdio. The Harness calls back over MCP, on the route the [MCP transport column](./docs/harness.md#harness-support) describes. [harness.md](./docs/harness.md#mcp-server) has the transport details.
 
-**Nine tools** from `crates/core/src/dispatch.rs`. The opening turn of the Character Prompt tells the model to use the tools it has, without naming them, so this table stays the only catalog (#917). There is no tool for saying something: a Character says things only in its reply (ADR-0040).
+**Seven tools** from `crates/core/src/dispatch.rs`. The opening turn of the Character Prompt tells the model to use the tools it has, without naming them, so this table stays the only catalog (#917). There is no tool for saying something: a Character says things only in its reply (ADR-0040).
 
 | Tool | Category | What it does |
 |---|---|---|
@@ -381,20 +396,17 @@ Fidget attaches to a Harness over ACP on stdio. The Harness calls back over MCP,
 | `move` | Expression | Walk a Character Instance left or right, by a distance or for a time, or to a spot from `whereabouts`. Say at once whether the walk started, or why not |
 | `list_windows` | Sensing | List visible windows with bounds, and their names under consent |
 | `describe_screen` | Sensing | Describe screen (v1: window metadata only) |
-| `recall` | Memory | Read everything Memory holds |
-| `remember` | Memory | Write one fact under a heading |
 | `list_instances` | Identity | List Character Instances: id, name, and the three Character Prompt layers |
 | `whereabouts` | Placement | Which display each Instance is on, the other displays, and its feet in that display. Each display includes its name when the platform has one, its origin, and its size, in logical points |
 | `caffeinate` | Power | Keep the computer awake until turned off or Fidget quits, and say what keeps it awake |
 
 Every tool takes an optional `instance_id`. Each Character Instance has its own Harness session, and that session's opening turn names its id, so `play_behavior` lands on the Instance whose session called it. An id no running Instance has is refused.
 
-**Three readonly resources** (`resources/list`, `resources/read`; no write, no subscribe):
+**Two readonly resources** (`resources/list`, `resources/read`; no write, no subscribe):
 
 | URI | What it is |
 |---|---|
 | `fidget://windows` | Visible windows, frontmost first, with the owning application and the title. Empty without the window-names consent, which covers both (ADR-0032). Same excluded applications as `list_windows`. |
-| `fidget://memory` | The Memory Manifest file every Character Instance shares. |
 | `fidget://action-log` | The current Action Log file only. Rotated siblings are not this resource. A large current file is tailed to complete JSONL lines. |
 
 **Explicitly not served:** mouse/keyboard/Executor tools (ADR-0003). No click, no type, no input events by design.

@@ -1,4 +1,4 @@
-//! Readonly MCP resources: Memory, the Action Log, and window names.
+//! Readonly MCP resources: the Action Log and window names.
 //!
 //! One consent covers every name the fidget reports. The owner and title reach
 //! `WindowRect` when usable, and this resource reads them again over its own
@@ -10,7 +10,6 @@ use std::sync::Mutex;
 use fidget_core::dispatch::DenyList;
 
 pub const WINDOWS_URI: &str = "fidget://windows";
-pub const MEMORY_URI: &str = "fidget://memory";
 pub const ACTION_LOG_URI: &str = "fidget://action-log";
 
 /// MCP request bodies stop at 1 MiB (`mcp_http::BODY_LIMIT`), and the Action
@@ -35,20 +34,14 @@ pub struct Resource {
     pub mime_type: &'static str,
 }
 
-/// The three URIs, in the order `resources/list` must keep.
-pub fn catalog() -> [Resource; 3] {
+/// The two URIs, in the order `resources/list` must keep.
+pub fn catalog() -> [Resource; 2] {
     [
         Resource {
             uri: WINDOWS_URI,
             name: "Window names",
             description: "Visible windows, frontmost first, with the owning application and the title. One consent covers both, so this is empty without it. The same excluded applications as list_windows.",
             mime_type: "text/plain",
-        },
-        Resource {
-            uri: MEMORY_URI,
-            name: "Memory",
-            description: "The Memory Manifest file every Character Instance shares.",
-            mime_type: "text/markdown",
         },
         Resource {
             uri: ACTION_LOG_URI,
@@ -85,20 +78,6 @@ pub fn window_titles_text(
         .filter(|window| denylist.allows(&window.owner))
         .collect();
     format_window_titles(&kept)
-}
-
-/// Memory Manifest bytes. Missing or empty is empty text, not an error.
-pub fn memory_text() -> String {
-    memory_from_path(&fidget_core::memory::shared_path())
-}
-
-/// Memory at `path`. A missing file is empty text, not an error.
-pub fn memory_from_path(path: &std::path::Path) -> String {
-    match fs::read_to_string(path) {
-        Ok(text) => text,
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => String::new(),
-        Err(_) => String::new(),
-    }
 }
 
 /// Current Action Log file, tailed to complete JSONL lines when large.
@@ -196,18 +175,6 @@ mod tests {
         };
         let text = window_titles_text([window("Keychain Access", "login.keychain")], &denylist);
         assert_eq!(text, "");
-    }
-
-    #[test]
-    fn memory_is_the_file_bytes_and_missing_is_empty() {
-        let dir = std::env::temp_dir().join(format!("fidget-mcp-memory-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).expect("a temp dir");
-        let path = dir.join("memory.md");
-        std::fs::write(&path, "# Facts\n\n- likes tea\n").expect("wrote Memory");
-        assert_eq!(memory_from_path(&path), "# Facts\n\n- likes tea\n");
-        std::fs::remove_file(&path).ok();
-        assert_eq!(memory_from_path(&path), "");
-        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

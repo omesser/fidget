@@ -226,6 +226,7 @@ impl Launch {
         cwd: &AttachCwd,
         mcp_available: bool,
         interrupt: Option<InterruptOwned>,
+        memory: bool,
     ) -> Command {
         let mut command = Command::new(resolved_program(&self.argv[0]));
         let endpoint = crate::mcp_http::endpoint();
@@ -239,6 +240,27 @@ impl Launch {
                 }
                 _ => {}
             }
+        }
+        match self.name.as_str() {
+            // `0` forces it on over an inherited `1` or `autoMemoryEnabled: false`.
+            "claude" => {
+                command.env(
+                    "CLAUDE_CODE_DISABLE_AUTO_MEMORY",
+                    if memory { "0" } else { "1" },
+                );
+            }
+            // cursor-agent on the grok channel is the Grok Build CLI; the legacy
+            // cursor channel has no memory and ignores the variable.
+            "grok" | "cursor-agent" => {
+                command.env("GROK_MEMORY", if memory { "1" } else { "0" });
+            }
+            // Denies only new writes; memories already stored can still be read.
+            "copilot" if !memory => args.push("--deny-tool=memory".into()),
+            // A non-empty list replaces goose's default `developer`, so name it.
+            "goose" if memory && !args.iter().any(|arg| arg.starts_with("--with-builtin")) => {
+                args.extend(["--with-builtin".into(), "developer,memory".into()]);
+            }
+            _ => {}
         }
         command.args(args).current_dir(cwd.as_path());
         if self.name == "pi" {
@@ -255,9 +277,18 @@ impl Launch {
                 command.env("OPENCODE_CONFIG_CONTENT", config);
             }
         }
+        let mut codex_config = std::env::var("CODEX_CONFIG").ok();
         if let Some((config, token)) = self.codex_mcp_config() {
-            command.env("CODEX_CONFIG", config);
+            codex_config = Some(config);
             command.env(fidget_mcp_server::TOKEN_VAR, token.expose_to_code());
+        }
+        if self.name == "codex" {
+            match codex_memory_config(codex_config.as_deref(), memory) {
+                Ok(config) => {
+                    command.env("CODEX_CONFIG", config);
+                }
+                Err(why) => eprintln!("harness: {why}"),
+            }
         }
         apply_isolation(&mut command, interrupt.is_some());
         command
@@ -292,6 +323,30 @@ fn codex_fidget_config(
         }),
     );
     Some(config.to_string())
+}
+
+/// Sets `features.memories`, which Codex ships off. An inherited `CODEX_CONFIG`
+/// that is not a JSON object is the user's to fix, so it stays as it is for
+/// codex-acp to report rather than being replaced by one that drops it.
+fn codex_memory_config(existing: Option<&str>, memory: bool) -> Result<String, String> {
+    let unreadable = || {
+        "CODEX_CONFIG is not a JSON object with a `features` table; \
+         passed on as it is, so \"Use harness memory\" does not reach Codex"
+            .to_string()
+    };
+    let mut config: Value = match existing {
+        None => json!({}),
+        Some(text) => serde_json::from_str(text).map_err(|_| unreadable())?,
+    };
+    config
+        .as_object_mut()
+        .ok_or_else(unreadable)?
+        .entry("features")
+        .or_insert_with(|| json!({}))
+        .as_object_mut()
+        .ok_or_else(unreadable)?
+        .insert("memories".into(), json!(memory));
+    Ok(config.to_string())
 }
 
 /// `<data_dir>/.codex/config.toml` — Codex project layer when attach cwd is the data dir.
@@ -461,7 +516,7 @@ pub(crate) fn sync_pi_project_mcp(source: Option<&str>, cwd_row: &str) -> Result
         );
     }
     let cwd = target.cwd.map_err(|error| error.to_string())?;
-    if cwd.as_path() == fidget_core::memory::data_dir() {
+    if cwd.as_path() == fidget_core::paths::data_dir() {
         std::fs::create_dir_all(cwd.as_path())
             .map_err(|error| format!("{}: {error}", cwd.as_path().display()))?;
     }
@@ -476,7 +531,7 @@ impl AttachCwd {
     fn resolve(raw: &str) -> Result<Self, CwdError> {
         let trimmed = raw.trim();
         if trimmed.is_empty() {
-            return Ok(Self(fidget_core::memory::data_dir()));
+            return Ok(Self(fidget_core::paths::data_dir()));
         }
         let path = PathBuf::from(trimmed);
         if !path.is_absolute() {
@@ -501,11 +556,11 @@ impl AttachCwd {
 
 impl SessionDataDir {
     fn app() -> Self {
-        Self(fidget_core::memory::data_dir())
+        Self(fidget_core::paths::data_dir())
     }
 
     fn probe() -> Self {
-        Self(fidget_core::memory::data_dir().join("probe"))
+        Self(fidget_core::paths::data_dir().join("probe"))
     }
 
     #[cfg(test)]
@@ -2342,9 +2397,12 @@ impl Session {
         let owners = Arc::clone(&self.owners);
         let serving = Arc::clone(&self.serving_instance);
         let plays = Arc::clone(&self.plays);
-        let mut command = self
-            .launch
-            .command(cwd, mcp_stdio().is_some(), owned_interrupt());
+        let mut command = self.launch.command(
+            cwd,
+            mcp_stdio().is_some(),
+            owned_interrupt(),
+            self.harness_memory(),
+        );
         if self.launch.name == "codex" {
             let inputs = self.open_inputs();
             apply_codex_project_config(
@@ -2420,6 +2478,13 @@ impl Session {
             model: crate::model::env_or_file(crate::model::MODEL, &settings.director_model),
             effort: Some(effort.trim().to_string()).filter(|effort| !effort.is_empty()),
         }
+    }
+
+    /// Settings' "Use harness memory", from this Session's file as
+    /// `open_inputs` reads it.
+    fn harness_memory(&self) -> bool {
+        crate::settings::Settings::load(&crate::settings::settings_path(self.data.as_path()))
+            .harness_memory
     }
 
     /// `session/load` when the Harness can and the file names this Harness,
@@ -2879,8 +2944,7 @@ pub fn run_probe() -> i32 {
         target.launch,
         target.cwd,
         // The probe's own folder keeps the session file and Action Log out of a
-        // real install. Memory cannot be isolated. The MCP server resolves it
-        // from the data folder, so a probe `remember` writes the real `memory.md`.
+        // real install.
         SessionDataDir::probe(),
         // Named, never answered. Only a click on the Chat surface may answer a
         // permission request, and the probe has no surface. The ask
@@ -3202,12 +3266,10 @@ fn or_unset(value: &str) -> &str {
 /// reached nobody rather than a success nothing shows.
 fn answer_probe_calls(calls: std::sync::mpsc::Receiver<crate::mcp_http::Call>) {
     use fidget_core::dispatch::{dispatch, DenyList, DispatchContext, PlacementQuery};
-    let memory_path = fidget_core::memory::shared_path();
     while let Ok(call) = calls.recv() {
         println!("  mcp call     {}", call.tool);
         let mut context = DispatchContext {
             window_source: &fidget_core::window_source::StubWindowSource,
-            memory_path: memory_path.clone(),
             denylist: DenyList {
                 excluded_applications: Vec::new(),
                 filter_password_fields: true,
@@ -3366,7 +3428,7 @@ pub fn note_parsed(instance: &str, wake: &Wake, reactive: bool, near_miss: Optio
     let dir = session
         .as_ref()
         .map(|session| session.data.as_path().to_path_buf())
-        .unwrap_or_else(fidget_core::memory::data_dir);
+        .unwrap_or_else(fidget_core::paths::data_dir);
     // Asked here rather than carried through `crates/core`. The caller has the
     // wake and not the words, and this already holds the session that knows
     // whose wake took it.
@@ -5594,7 +5656,7 @@ mod tests {
     fn a_codex_acp_launch_carries_the_exact_trust_argument() {
         let data = PathBuf::from("/tmp/ct/data.dir");
         let launch = launch(Some("codex")).unwrap();
-        let mut command = launch.command(&tmp_attach(), false, None);
+        let mut command = launch.command(&tmp_attach(), false, None, true);
         apply_codex_launch_trust(&mut command, &launch.argv, &data);
         let args: Vec<String> = command
             .get_args()
@@ -5617,7 +5679,7 @@ mod tests {
                 "script=hello".into(),
             ],
         };
-        let mut command = launch.command(&tmp_attach(), false, None);
+        let mut command = launch.command(&tmp_attach(), false, None, true);
         apply_codex_launch_trust(&mut command, &launch.argv, &data);
         let args: Vec<_> = command.get_args().collect();
         assert!(!args.iter().any(|arg| *arg == "-c"), "{args:?}");
@@ -5674,7 +5736,7 @@ mod tests {
                 "@agentclientprotocol/codex-acp@latest".into(),
             ],
         };
-        let mut command = launch.command(&AttachCwd(root.clone()), false, None);
+        let mut command = launch.command(&AttachCwd(root.clone()), false, None, true);
         apply_codex_launch_trust(&mut command, &launch.argv, &data);
         command.env("FIDGET_ARGV_OUT", &out);
         without_console_window(&mut command);
@@ -5716,7 +5778,7 @@ mod tests {
                 "@agentclientprotocol/codex-acp@latest".into(),
             ],
         };
-        let mut command = launch.command(&AttachCwd(root.clone()), false, None);
+        let mut command = launch.command(&AttachCwd(root.clone()), false, None, true);
         apply_codex_launch_trust(&mut command, &launch.argv, &data);
         command.env("FIDGET_ARGV_OUT", &out);
         without_console_window(&mut command);
@@ -5853,7 +5915,7 @@ mod tests {
         let args = |name, mcp_available| {
             launch(Some(name))
                 .unwrap()
-                .command(&tmp_attach(), mcp_available, None)
+                .command(&tmp_attach(), mcp_available, None, true)
                 .get_args()
                 .map(|arg| arg.to_string_lossy().into_owned())
                 .collect::<Vec<_>>()
@@ -5863,9 +5925,97 @@ mod tests {
             args("grok", true),
             ["--allow", "MCPTool(fidget__*)", "agent", "stdio"]
         );
-        assert_eq!(args("goose", true), ["acp"]);
+        assert_eq!(
+            args("goose", true),
+            ["acp", "--with-builtin", "developer,memory"]
+        );
         assert_eq!(args("copilot", false), ["--acp"]);
         assert_eq!(args("grok", false), ["agent", "stdio"]);
+    }
+
+    /// Each Harness's documented memory switch, for both states of the
+    /// Settings toggle. Sources are in docs/harness.md#memory.
+    #[test]
+    fn memory_toggle_sets_each_harness_switch() {
+        let launched = |name, memory| {
+            let command = launch(Some(name))
+                .unwrap()
+                .command(&tmp_attach(), false, None, memory);
+            let args: Vec<String> = command
+                .get_args()
+                .map(|arg| arg.to_string_lossy().into_owned())
+                .collect();
+            let env: Vec<(String, String)> = command
+                .get_envs()
+                .filter_map(|(key, value)| {
+                    Some((
+                        key.to_string_lossy().into_owned(),
+                        value?.to_string_lossy().into_owned(),
+                    ))
+                })
+                .filter(|(key, _)| key != fidget_mcp_server::TOKEN_VAR)
+                .collect();
+            (args, env)
+        };
+        let env = |pairs: &[(&str, &str)]| -> Vec<(String, String)> {
+            pairs
+                .iter()
+                .map(|(key, value)| (key.to_string(), value.to_string()))
+                .collect()
+        };
+        let codex_memories = |memory| {
+            let (_, env) = launched("codex", memory);
+            let (_, config) = env.iter().find(|(key, _)| key == "CODEX_CONFIG").unwrap();
+            serde_json::from_str::<Value>(config).unwrap()["features"]["memories"].clone()
+        };
+
+        assert_eq!(
+            launched("claude", true).1,
+            env(&[("CLAUDE_CODE_DISABLE_AUTO_MEMORY", "0")])
+        );
+        assert_eq!(
+            launched("claude", false).1,
+            env(&[("CLAUDE_CODE_DISABLE_AUTO_MEMORY", "1")])
+        );
+        assert_eq!(codex_memories(true), json!(true));
+        assert_eq!(codex_memories(false), json!(false));
+        assert_eq!(launched("grok", true).1, env(&[("GROK_MEMORY", "1")]));
+        assert_eq!(launched("grok", false).1, env(&[("GROK_MEMORY", "0")]));
+        assert_eq!(
+            launched("cursor-agent", true).1,
+            env(&[("GROK_MEMORY", "1")])
+        );
+        assert_eq!(
+            launched("cursor-agent", false).1,
+            env(&[("GROK_MEMORY", "0")])
+        );
+        assert_eq!(launched("copilot", true).0, ["--acp"]);
+        assert_eq!(
+            launched("copilot", false).0,
+            ["--acp", "--deny-tool=memory"]
+        );
+        assert_eq!(
+            launched("goose", true).0,
+            ["acp", "--with-builtin", "developer,memory"]
+        );
+        assert_eq!(launched("goose", false).0, ["acp"]);
+        for name in ["hermes", "opencode", "pi", "antigravity"] {
+            assert_eq!(launched(name, true), launched(name, false), "{name}");
+        }
+    }
+
+    /// An inherited `CODEX_CONFIG` Fidget cannot read is left for codex-acp to
+    /// report, and the reason says the memory switch was not applied.
+    #[test]
+    fn an_unreadable_codex_config_is_reported_not_rewritten() {
+        assert_eq!(
+            codex_memory_config(Some(r#"{"features":{"memories":true}}"#), false).unwrap(),
+            r#"{"features":{"memories":false}}"#
+        );
+        for broken in ["not json", "[]", r#"{"features":1}"#] {
+            let why = codex_memory_config(Some(broken), true).unwrap_err();
+            assert!(why.contains("CODEX_CONFIG"), "{broken}: {why}");
+        }
     }
 
     /// A thought is forwarded to the Chat surface of the Instance whose session
@@ -6242,7 +6392,7 @@ mod tests {
     fn reattach_stands_on_the_same_resolved_cwd_and_opens_on_a_different_one() {
         crate::model::tests::with_env(None, None, None, || {
             let hermes = launched("hermes");
-            let data = fidget_core::memory::data_dir();
+            let data = fidget_core::paths::data_dir();
             let data_row = data.to_string_lossy().into_owned();
             let same_data = Target::from_settings(Some("hermes"), &data_row).unwrap();
             assert_eq!(
@@ -6251,7 +6401,7 @@ mod tests {
                 "empty and an explicit data_dir resolve equal"
             );
 
-            let home = fidget_core::memory::home_dir().expect("the test user has a home");
+            let home = fidget_core::paths::home_dir().expect("the test user has a home");
             let home_row = home.to_string_lossy().into_owned();
             let named_home = Target::from_settings(Some("hermes"), &home_row).unwrap();
             assert!(
@@ -6312,7 +6462,7 @@ mod tests {
     #[test]
     fn attach_cwd_resolve_empty_is_data_dir_absolute_kept_relative_refused() {
         crate::model::tests::with_env(None, None, None, || {
-            let data = fidget_core::memory::data_dir();
+            let data = fidget_core::paths::data_dir();
             assert_eq!(AttachCwd::resolve("").unwrap().as_path(), data.as_path());
             assert_eq!(AttachCwd::resolve("   ").unwrap().as_path(), data.as_path());
             // `/tmp/...` is relative on Windows (`Path::is_absolute` wants a drive).
@@ -6363,7 +6513,7 @@ mod tests {
         crate::model::tests::with_env(None, None, None, || {
             assert_eq!(
                 attach_cwd_placeholder(),
-                fidget_core::memory::data_dir().display().to_string()
+                fidget_core::paths::data_dir().display().to_string()
             );
 
             let from_env = std::env::temp_dir().join("from-env");
@@ -6516,7 +6666,7 @@ mod tests {
                 "got {}",
                 session.data.as_path().display()
             );
-            let data = fidget_core::memory::data_dir();
+            let data = fidget_core::paths::data_dir();
             assert_eq!(
                 session.cwd.as_ref().unwrap().as_path(),
                 data.as_path(),
@@ -6546,12 +6696,19 @@ mod tests {
             let endpoint_was_served = crate::mcp_http::endpoint().is_some();
             let inline_config = std::env::var("OPENCODE_CONFIG_CONTENT").ok();
             let codex_config = launch.codex_mcp_config();
-            let command = launch.command(&tmp_attach(), true, None);
+            let command = launch.command(&tmp_attach(), true, None, true);
             let mut env: Vec<_> = command
                 .get_envs()
                 .map(|(key, _)| key.to_string_lossy().into_owned())
                 .collect();
             env.sort();
+            // The memory switches are pinned in memory_toggle_sets_each_harness_switch.
+            env.retain(|key| {
+                !matches!(
+                    key.as_str(),
+                    "CLAUDE_CODE_DISABLE_AUTO_MEMORY" | "GROK_MEMORY"
+                )
+            });
             if name == "pi" {
                 let expected = vec![
                     fidget_mcp_server::TOKEN_VAR.to_string(),
@@ -6563,18 +6720,22 @@ mod tests {
                     assert!(env.is_empty() || env == expected);
                 }
             } else if name == "codex" {
-                if let Some((config, _)) = codex_config {
+                let sent = command
+                    .get_envs()
+                    .find(|(key, _)| *key == "CODEX_CONFIG")
+                    .and_then(|(_, value)| value)
+                    .and_then(|value| value.to_str())
+                    .map(|value| serde_json::from_str::<Value>(value).unwrap());
+                // Another test may serve the endpoint between the two reads,
+                // so the command's own token says which shape it took.
+                if env.iter().any(|key| key == fidget_mcp_server::TOKEN_VAR) {
                     assert_eq!(env, ["CODEX_CONFIG", fidget_mcp_server::TOKEN_VAR]);
-                    assert_eq!(
-                        command
-                            .get_envs()
-                            .find(|(key, _)| *key == "CODEX_CONFIG")
-                            .and_then(|(_, value)| value)
-                            .and_then(|value| value.to_str()),
-                        Some(config.as_str())
-                    );
+                    let (config, _) = codex_config.or_else(|| launch.codex_mcp_config()).unwrap();
+                    let config: Value = serde_json::from_str(&config).unwrap();
+                    assert_eq!(sent.unwrap()["mcp_servers"], config["mcp_servers"]);
                 } else {
-                    assert!(env.is_empty());
+                    assert_eq!(env, ["CODEX_CONFIG"]);
+                    assert!(sent.unwrap().get("mcp_servers").is_none());
                 }
             } else if name == "opencode" {
                 let expected = endpoint_was_served
@@ -6654,7 +6815,8 @@ mod tests {
             name: "sleep".into(),
             argv: vec!["/bin/sleep".into(), "8".into()],
         };
-        let mut command = launch.command(&tmp_attach(), false, Some(InterruptOwned::for_test()));
+        let mut command =
+            launch.command(&tmp_attach(), false, Some(InterruptOwned::for_test()), true);
         command.stdout(std::process::Stdio::null());
         command.stderr(std::process::Stdio::null());
         let mut child = command.spawn().expect("sleep");
@@ -6677,7 +6839,7 @@ mod tests {
             name: "sleep".into(),
             argv: vec!["/bin/sleep".into(), "8".into()],
         };
-        let mut command = launch.command(&tmp_attach(), false, None);
+        let mut command = launch.command(&tmp_attach(), false, None, true);
         command.stdout(std::process::Stdio::null());
         command.stderr(std::process::Stdio::null());
         let mut child = command.spawn().expect("sleep");
@@ -6711,7 +6873,7 @@ mod tests {
             name: "sleep".into(),
             argv: vec!["/bin/sleep".into(), "8".into()],
         };
-        let mut command = launch.command(&tmp_attach(), false, interrupt);
+        let mut command = launch.command(&tmp_attach(), false, interrupt, true);
         command.stdout(std::process::Stdio::null());
         command.stderr(std::process::Stdio::null());
         let mut child = command.spawn().expect("sleep");
@@ -6789,7 +6951,8 @@ mod tests {
                 r#"trap "" HUP TERM; sleep 30 & wait"#.into(),
             ],
         };
-        let mut command = launch.command(&tmp_attach(), false, Some(InterruptOwned::for_test()));
+        let mut command =
+            launch.command(&tmp_attach(), false, Some(InterruptOwned::for_test()), true);
         command.stdout(std::process::Stdio::null());
         command.stderr(std::process::Stdio::null());
         let mut child = command.spawn().expect("sh");

@@ -4,14 +4,12 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::num::NonZeroU32;
-use std::path::PathBuf;
 
 use crate::caffeinate::{CaffeinateHandle, Fact};
 use crate::display;
 use crate::engine::{
     AnimationSource, Direction, Distance, Extent, MoveRequest, ARRIVAL_THRESHOLD, WALK_SPEED,
 };
-use crate::memory::MemoryManifest;
 use crate::tools;
 use crate::window_source::{Rect, WindowSource};
 
@@ -54,7 +52,6 @@ pub enum ErrorCode {
 
 pub struct DispatchContext<'a, 'c> {
     pub window_source: &'a dyn WindowSource,
-    pub memory_path: PathBuf,
     pub denylist: DenyList,
     pub roster: &'a [InstanceInfo],
     pub expression: Option<&'a mut dyn ExpressionHandle>,
@@ -274,35 +271,6 @@ pub fn dispatch(
                 message: format!("Failed to serialize result: {}", e),
             })
         }
-        "recall" => {
-            let memory = MemoryManifest::new(&context.memory_path);
-            let result = tools::recall(&memory).map_err(|e| DispatchError {
-                code: ErrorCode::ExecutionFailed,
-                message: format!("Failed to recall: {}", e),
-            })?;
-            serde_json::to_value(&result).map_err(|e| DispatchError {
-                code: ErrorCode::ExecutionFailed,
-                message: format!("Failed to serialize result: {}", e),
-            })
-        }
-        "remember" => {
-            #[derive(Deserialize)]
-            struct Args {
-                heading: String,
-                fact: String,
-            }
-            let args: Args = parse_args(arguments, tool_name)?;
-            let memory = MemoryManifest::new(&context.memory_path);
-            let result =
-                tools::remember(&memory, &args.heading, &args.fact).map_err(|e| DispatchError {
-                    code: ErrorCode::ExecutionFailed,
-                    message: format!("Failed to remember: {}", e),
-                })?;
-            serde_json::to_value(&result).map_err(|e| DispatchError {
-                code: ErrorCode::ExecutionFailed,
-                message: format!("Failed to serialize result: {}", e),
-            })
-        }
         "list_instances" => {
             let result = tools::list_instances(context.roster);
             serde_json::to_value(&result).map_err(|e| DispatchError {
@@ -461,32 +429,6 @@ pub fn list_tools() -> Vec<ToolInfo> {
             }),
         },
         ToolInfo {
-            name: "recall".to_string(),
-            description: "Recall everything Memory holds".to_string(),
-            input_schema: serde_json::json!({
-                "type": "object",
-                "properties": {}
-            }),
-        },
-        ToolInfo {
-            name: "remember".to_string(),
-            description: "Remember one fact under a heading".to_string(),
-            input_schema: serde_json::json!({
-                "type": "object",
-                "properties": {
-                    "heading": {
-                        "type": "string",
-                        "description": "The heading under which to record the fact"
-                    },
-                    "fact": {
-                        "type": "string",
-                        "description": "The fact to remember"
-                    }
-                },
-                "required": ["heading", "fact"]
-            }),
-        },
-        ToolInfo {
             name: "list_instances".to_string(),
             description: "List Character Instances: each one's instance_id, name, and the three layers of its Character Prompt (app_instructions, personality_prompt, instance_prompt). Read it when your session did not open with your instance_id or prompt.".to_string(),
             input_schema: serde_json::json!({
@@ -547,13 +489,11 @@ mod tests {
     }
 
     fn test_context<'a>(
-        temp: &tempfile::TempDir,
         source: &'a FakeWindowSource,
         roster: &'a [InstanceInfo],
     ) -> DispatchContext<'a, 'a> {
         DispatchContext {
             window_source: source,
-            memory_path: temp.path().join("memory.md"),
             denylist: DenyList::default(),
             roster,
             expression: None,
@@ -584,9 +524,8 @@ mod tests {
 
     #[test]
     fn dispatch_list_windows_returns_list_windows_result() {
-        let temp = tempfile::tempdir().expect("temp dir is creatable");
         let source = fake_source(vec![window("Terminal", 10.0, 20.0, 800.0, 600.0)]);
-        let mut context = test_context(&temp, &source, &[]);
+        let mut context = test_context(&source, &[]);
 
         let args = json!({});
         let result = dispatch("list_windows", args, &mut context).expect("dispatch succeeds");
@@ -598,9 +537,8 @@ mod tests {
 
     #[test]
     fn dispatch_describe_screen_returns_describe_screen_result() {
-        let temp = tempfile::tempdir().expect("temp dir is creatable");
         let source = fake_source(vec![window("Safari", 30.0, 40.0, 1200.0, 800.0)]);
-        let mut context = test_context(&temp, &source, &[]);
+        let mut context = test_context(&source, &[]);
 
         let args = json!({});
         let result = dispatch("describe_screen", args, &mut context).expect("dispatch succeeds");
@@ -613,38 +551,7 @@ mod tests {
     }
 
     #[test]
-    fn dispatch_recall_returns_recall_result() {
-        let temp = tempfile::tempdir().expect("temp dir is creatable");
-        let memory = MemoryManifest::new(temp.path().join("memory.md"));
-        memory
-            .remember("Facts", "The user likes coffee")
-            .expect("remembering writes");
-
-        let source = fake_source(vec![]);
-        let mut context = test_context(&temp, &source, &[]);
-
-        let args = json!({});
-        let result = dispatch("recall", args, &mut context).expect("dispatch succeeds");
-
-        let content = result["content"].as_str().expect("content is string");
-        assert!(content.contains("The user likes coffee"));
-    }
-
-    #[test]
-    fn dispatch_remember_returns_remember_result() {
-        let temp = tempfile::tempdir().expect("temp dir is creatable");
-        let source = fake_source(vec![]);
-        let mut context = test_context(&temp, &source, &[]);
-
-        let args = json!({"heading": "Facts", "fact": "The user's name is Oded"});
-        let result = dispatch("remember", args, &mut context).expect("dispatch succeeds");
-
-        assert_eq!(result["recorded"], "- The user's name is Oded");
-    }
-
-    #[test]
     fn dispatch_list_instances_returns_list_instances_result() {
-        let temp = tempfile::tempdir().expect("temp dir is creatable");
         let roster = [
             InstanceInfo {
                 id: "inst-1".to_string(),
@@ -660,7 +567,7 @@ mod tests {
             },
         ];
         let source = fake_source(vec![]);
-        let mut context = test_context(&temp, &source, &roster);
+        let mut context = test_context(&source, &roster);
 
         let args = json!({});
         let result = dispatch("list_instances", args, &mut context).expect("dispatch succeeds");
@@ -680,9 +587,8 @@ mod tests {
 
     #[test]
     fn dispatch_unknown_tool_returns_error() {
-        let temp = tempfile::tempdir().expect("temp dir is creatable");
         let source = fake_source(vec![]);
-        let mut context = test_context(&temp, &source, &[]);
+        let mut context = test_context(&source, &[]);
 
         let args = json!({});
         let result = dispatch("click_mouse", args, &mut context);
@@ -695,9 +601,8 @@ mod tests {
 
     #[test]
     fn dispatch_with_invalid_arguments_returns_error() {
-        let temp = tempfile::tempdir().expect("temp dir is creatable");
         let source = fake_source(vec![]);
-        let mut context = test_context(&temp, &source, &[]);
+        let mut context = test_context(&source, &[]);
 
         let args = json!({"wrong_field": 42});
         let result = dispatch("play_behavior", args, &mut context);
@@ -712,7 +617,7 @@ mod tests {
         let tools = list_tools();
         let names: Vec<_> = tools.iter().map(|t| t.name.as_str()).collect();
 
-        assert_eq!(names.len(), 9);
+        assert_eq!(names.len(), 7);
         assert!(
             !names.contains(&"speak"),
             "a Character says things only in its reply"
@@ -721,8 +626,6 @@ mod tests {
         assert!(names.contains(&"move"));
         assert!(names.contains(&"list_windows"));
         assert!(names.contains(&"describe_screen"));
-        assert!(names.contains(&"recall"));
-        assert!(names.contains(&"remember"));
         assert!(names.contains(&"list_instances"));
         assert!(names.contains(&"whereabouts"));
         assert!(names.contains(&"caffeinate"));
@@ -759,9 +662,8 @@ mod tests {
             sets: Vec::new(),
         };
         let call = |caffeinate: &mut ScriptedCaffeinate, args: serde_json::Value| {
-            let temp = tempfile::tempdir().expect("temp dir is creatable");
             let source = fake_source(vec![]);
-            let mut context = test_context(&temp, &source, &[]);
+            let mut context = test_context(&source, &[]);
             context.caffeinate = Some(caffeinate);
             dispatch("caffeinate", args, &mut context).expect("dispatch")
         };
@@ -782,9 +684,8 @@ mod tests {
 
     #[test]
     fn caffeinate_without_a_handle_errors() {
-        let temp = tempfile::tempdir().expect("temp dir is creatable");
         let source = fake_source(vec![]);
-        let mut context = test_context(&temp, &source, &[]);
+        let mut context = test_context(&source, &[]);
         let err = dispatch("caffeinate", json!({ "on": true }), &mut context).unwrap_err();
         assert_eq!(err.code, ErrorCode::ExecutionFailed);
         assert!(err.message.contains("not available"));
@@ -803,7 +704,6 @@ mod tests {
 
     #[test]
     fn dispatch_list_windows_applies_denylist() {
-        let temp = tempfile::tempdir().expect("temp dir is creatable");
         let denylist = DenyList {
             excluded_applications: vec!["1Password".to_string()],
             filter_password_fields: true,
@@ -812,7 +712,7 @@ mod tests {
             window("Terminal", 10.0, 20.0, 800.0, 600.0),
             window("1Password", 30.0, 40.0, 400.0, 300.0),
         ]);
-        let mut context = test_context(&temp, &source, &[]);
+        let mut context = test_context(&source, &[]);
         context.denylist = denylist;
 
         let args = json!({});
@@ -825,7 +725,6 @@ mod tests {
 
     #[test]
     fn dispatch_describe_screen_applies_denylist() {
-        let temp = tempfile::tempdir().expect("temp dir is creatable");
         let denylist = DenyList {
             excluded_applications: vec!["1Password".to_string()],
             filter_password_fields: true,
@@ -834,7 +733,7 @@ mod tests {
             window("Terminal", 10.0, 20.0, 800.0, 600.0),
             window("1Password", 30.0, 40.0, 400.0, 300.0),
         ]);
-        let mut context = test_context(&temp, &source, &[]);
+        let mut context = test_context(&source, &[]);
         context.denylist = denylist;
 
         let args = json!({});
@@ -849,9 +748,8 @@ mod tests {
 
     #[test]
     fn dispatch_list_instances_with_empty_roster_returns_empty_list() {
-        let temp = tempfile::tempdir().expect("temp dir is creatable");
         let source = fake_source(vec![]);
-        let mut context = test_context(&temp, &source, &[]);
+        let mut context = test_context(&source, &[]);
 
         let args = json!({});
         let result = dispatch("list_instances", args, &mut context).expect("dispatch succeeds");
@@ -862,7 +760,6 @@ mod tests {
 
     #[test]
     fn list_windows_and_describe_screen_apply_denylist_consistently() {
-        let temp = tempfile::tempdir().expect("temp dir is creatable");
         let denylist = DenyList {
             excluded_applications: vec!["Keychain Access".to_string(), "1Password".to_string()],
             filter_password_fields: true,
@@ -873,7 +770,7 @@ mod tests {
             window("Safari", 50.0, 60.0, 1200.0, 800.0),
             window("1Password", 70.0, 80.0, 300.0, 200.0),
         ]);
-        let mut context = test_context(&temp, &source, &[]);
+        let mut context = test_context(&source, &[]);
         context.denylist = denylist;
 
         let list_args = json!({});
@@ -1056,7 +953,6 @@ mod tests {
             }
         }
 
-        let temp = tempfile::tempdir().expect("temp dir is creatable");
         let source = fake_source(vec![]);
         let (roster, _) = test_roster_with_grounded_instance("TestBuddy");
 
@@ -1075,7 +971,6 @@ mod tests {
         let mut expression = SharedRoster(Rc::clone(&shared));
         let mut context = DispatchContext {
             window_source: &source,
-            memory_path: temp.path().join("memory.md"),
             denylist: DenyList::default(),
             roster: &roster_info,
             expression: Some(&mut expression),
@@ -1115,7 +1010,6 @@ mod tests {
             }
         }
 
-        let temp = tempfile::tempdir().expect("temp dir is creatable");
         let source = fake_source(vec![]);
         let roster = [InstanceInfo {
             id: "inst-1".to_string(),
@@ -1125,7 +1019,6 @@ mod tests {
         let mut captured = Captured(None);
         let mut context = DispatchContext {
             window_source: &source,
-            memory_path: temp.path().join("memory.md"),
             denylist: DenyList::default(),
             roster: &roster,
             expression: Some(&mut captured),
@@ -1178,7 +1071,6 @@ mod tests {
             }
         }
 
-        let temp = tempfile::tempdir().expect("temp dir is creatable");
         let windows = fake_source(vec![]);
         let roster = [InstanceInfo {
             id: "inst-1".to_string(),
@@ -1188,7 +1080,6 @@ mod tests {
         let mut captured = Captured::default();
         let mut context = DispatchContext {
             window_source: &windows,
-            memory_path: temp.path().join("memory.md"),
             denylist: DenyList::default(),
             roster: &roster,
             expression: Some(&mut captured),
@@ -1220,9 +1111,8 @@ mod tests {
 
     #[test]
     fn play_behavior_refuses_a_direction_it_does_not_know() {
-        let temp = tempfile::tempdir().expect("temp dir is creatable");
         let source = fake_source(vec![]);
-        let mut context = test_context(&temp, &source, &[]);
+        let mut context = test_context(&source, &[]);
 
         let result = dispatch(
             "play_behavior",
@@ -1313,7 +1203,6 @@ mod tests {
         use crate::character::{Behavior, Primitive};
         use crate::engine::Point;
 
-        let temp = tempfile::tempdir().expect("temp dir is creatable");
         let source = fake_source(vec![]);
         let mut roster = crate::roster::Roster::new();
         let mut character = test_character("Walker");
@@ -1355,7 +1244,6 @@ mod tests {
             .collect::<Vec<_>>();
         let mut context = DispatchContext {
             window_source: &source,
-            memory_path: temp.path().join("memory.md"),
             denylist: DenyList::default(),
             roster: &roster_info,
             expression: Some(&mut roster),
@@ -1422,7 +1310,6 @@ mod tests {
         frames: &[Rect],
         usable: &[Rect],
     ) -> Result<Value, DispatchError> {
-        let temp = tempfile::tempdir().expect("temp dir is creatable");
         let source = fake_source(vec![]);
         let roster_info = roster
             .list()
@@ -1435,7 +1322,6 @@ mod tests {
             .collect::<Vec<_>>();
         let mut context = DispatchContext {
             window_source: &source,
-            memory_path: temp.path().join("memory.md"),
             denylist: DenyList::default(),
             roster: &roster_info,
             expression: Some(roster),
@@ -2389,7 +2275,6 @@ mod tests {
 
     #[test]
     fn move_says_why_nobody_was_reached_in_the_words_play_behavior_uses() {
-        let temp = tempfile::tempdir().expect("temp dir is creatable");
         let source = fake_source(vec![]);
         let one = [InstanceInfo {
             id: "inst-1".to_string(),
@@ -2407,12 +2292,12 @@ mod tests {
         let mut retired = crate::roster::Roster::new();
 
         let mut contexts = [
-            test_context(&temp, &source, &[]),
-            test_context(&temp, &source, &two),
-            test_context(&temp, &source, &one),
+            test_context(&source, &[]),
+            test_context(&source, &two),
+            test_context(&source, &one),
             DispatchContext {
                 expression: Some(&mut retired),
-                ..test_context(&temp, &source, &one)
+                ..test_context(&source, &one)
             },
         ];
         for context in &mut contexts {
@@ -2432,7 +2317,6 @@ mod tests {
 
     #[test]
     fn play_behavior_with_one_instance_delivers_the_proposal_to_the_engine() {
-        let temp = tempfile::tempdir().expect("temp dir is creatable");
         let source = fake_source(vec![]);
         let (mut roster, instance_id) = test_roster_with_grounded_instance("TestBuddy");
 
@@ -2448,7 +2332,6 @@ mod tests {
 
         let mut context = DispatchContext {
             window_source: &source,
-            memory_path: temp.path().join("memory.md"),
             denylist: DenyList::default(),
             roster: &roster_info,
             expression: Some(&mut roster),
@@ -2480,7 +2363,6 @@ mod tests {
         use crate::character::{Behavior, Primitive};
         use crate::engine::Point;
 
-        let temp = tempfile::tempdir().expect("temp dir is creatable");
         let source = fake_source(vec![]);
         let mut roster = crate::roster::Roster::new();
         let mut character = test_character("Jumper");
@@ -2521,7 +2403,6 @@ mod tests {
 
         let mut context = DispatchContext {
             window_source: &source,
-            memory_path: temp.path().join("memory.md"),
             denylist: DenyList::default(),
             roster: &roster_info,
             expression: Some(&mut roster),
@@ -2553,7 +2434,6 @@ mod tests {
 
     #[test]
     fn omitted_instance_id_with_several_instances_is_failure() {
-        let temp = tempfile::tempdir().expect("temp dir is creatable");
         let source = fake_source(vec![]);
         let infos = [
             InstanceInfo {
@@ -2567,7 +2447,7 @@ mod tests {
                 ..Default::default()
             },
         ];
-        let mut context = test_context(&temp, &source, &infos);
+        let mut context = test_context(&source, &infos);
 
         let args = json!({"behavior": "wave"});
         let result = dispatch("play_behavior", args, &mut context).expect("dispatch succeeds");
@@ -2585,7 +2465,6 @@ mod tests {
     /// carries, and the refusal names the ids that would work.
     #[test]
     fn every_tool_refuses_an_unknown_instance_id_and_names_the_running_ones() {
-        let temp = tempfile::tempdir().expect("temp dir is creatable");
         let source = fake_source(vec![]);
         let infos = [
             InstanceInfo {
@@ -2599,7 +2478,7 @@ mod tests {
                 ..Default::default()
             },
         ];
-        let mut context = test_context(&temp, &source, &infos);
+        let mut context = test_context(&source, &infos);
 
         for tool in list_tools() {
             let refused = dispatch(
@@ -2621,12 +2500,15 @@ mod tests {
 
     #[test]
     fn an_instance_id_with_nothing_running_says_so() {
-        let temp = tempfile::tempdir().expect("temp dir is creatable");
         let source = fake_source(vec![]);
-        let mut context = test_context(&temp, &source, &[]);
+        let mut context = test_context(&source, &[]);
 
-        let refused = dispatch("recall", json!({"instance_id": "nope"}), &mut context)
-            .expect_err("an id is refused when no Instance runs");
+        let refused = dispatch(
+            "describe_screen",
+            json!({"instance_id": "nope"}),
+            &mut context,
+        )
+        .expect_err("an id is refused when no Instance runs");
 
         assert_eq!(
             refused.message,
@@ -2637,14 +2519,13 @@ mod tests {
     /// A known id is accepted by a tool that does not target anything.
     #[test]
     fn a_known_instance_id_passes_through_a_sensing_tool() {
-        let temp = tempfile::tempdir().expect("temp dir is creatable");
         let source = fake_source(vec![window("Terminal", 0.0, 0.0, 10.0, 10.0)]);
         let infos = [InstanceInfo {
             id: "pip".to_string(),
             name: "Pip".to_string(),
             ..Default::default()
         }];
-        let mut context = test_context(&temp, &source, &infos);
+        let mut context = test_context(&source, &infos);
 
         let result = dispatch("list_windows", json!({"instance_id": "pip"}), &mut context)
             .expect("a known id is accepted");
@@ -2680,9 +2561,8 @@ mod tests {
     /// against nothing at all.
     #[test]
     fn an_empty_roster_fails_and_says_no_instance_is_running() {
-        let temp = tempfile::tempdir().expect("temp dir is creatable");
         let source = fake_source(vec![]);
-        let mut context = test_context(&temp, &source, &[]);
+        let mut context = test_context(&source, &[]);
 
         let args = json!({"behavior": "wave"});
         let played = dispatch("play_behavior", args, &mut context).expect("dispatch succeeds");
@@ -2699,9 +2579,8 @@ mod tests {
     /// DispatchError.
     #[test]
     fn an_empty_behavior_keeps_the_existing_failure_shape() {
-        let temp = tempfile::tempdir().expect("temp dir is creatable");
         let source = fake_source(vec![]);
-        let mut context = test_context(&temp, &source, &[]);
+        let mut context = test_context(&source, &[]);
 
         let behavior_args = json!({"behavior": ""});
         let behavior_result =
@@ -2715,7 +2594,6 @@ mod tests {
     /// populated roster must not be enough to claim the Expression landed.
     #[test]
     fn a_roster_without_a_handle_fails_and_says_there_is_no_connection() {
-        let temp = tempfile::tempdir().expect("temp dir is creatable");
         let source = fake_source(vec![]);
         let infos = [InstanceInfo {
             id: "instance-1".to_string(),
@@ -2724,7 +2602,7 @@ mod tests {
         }];
         // `test_context` carries `expression: None`, which is the shipped
         // stdio shape.
-        let mut context = test_context(&temp, &source, &infos);
+        let mut context = test_context(&source, &infos);
 
         let played = dispatch("play_behavior", json!({"behavior": "wave"}), &mut context)
             .expect("dispatch succeeds");
@@ -2739,7 +2617,6 @@ mod tests {
     /// snapshot, so the Instance it names can retire before the enqueue.
     #[test]
     fn a_retired_instance_fails_and_says_it_is_no_longer_running() {
-        let temp = tempfile::tempdir().expect("temp dir is creatable");
         let source = fake_source(vec![]);
 
         // The snapshot still names an Instance the live Roster no longer holds.
@@ -2752,7 +2629,6 @@ mod tests {
 
         let mut context = DispatchContext {
             window_source: &source,
-            memory_path: temp.path().join("memory.md"),
             denylist: DenyList::default(),
             roster: &roster_info,
             expression: Some(&mut live),
@@ -2773,7 +2649,6 @@ mod tests {
 
     #[test]
     fn an_undeclared_behavior_is_still_enqueued_and_the_engine_refuses() {
-        let temp = tempfile::tempdir().expect("temp dir is creatable");
         let source = fake_source(vec![]);
         let (mut roster, instance_id) = test_roster_with_grounded_instance("TestBuddy");
 
@@ -2789,7 +2664,6 @@ mod tests {
 
         let mut context = DispatchContext {
             window_source: &source,
-            memory_path: temp.path().join("memory.md"),
             denylist: DenyList::default(),
             roster: &roster_info,
             expression: Some(&mut roster),
@@ -2819,7 +2693,6 @@ mod tests {
     fn whereabouts_returns_the_display_and_the_feet_with_nothing_left_to_convert() {
         use crate::engine::Point;
 
-        let temp = tempfile::tempdir().expect("temp dir is creatable");
         let source = fake_source(vec![]);
         let frames = [
             Rect {
@@ -2846,7 +2719,6 @@ mod tests {
         }];
         let mut context = DispatchContext {
             window_source: &source,
-            memory_path: temp.path().join("memory.md"),
             denylist: DenyList::default(),
             roster: &[],
             expression: None,

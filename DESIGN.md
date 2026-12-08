@@ -12,7 +12,7 @@ is defined in [GLOSSARY.md](./GLOSSARY.md) and used precisely here.
 
 Early. Work is tracked as [GitHub issues](https://github.com/omesser/fidget/issues).
 
-The overlay is up and the frame loop runs the Engine, so the sprite falls, lands on the top edge of whatever window is under it, rides that edge when the window is dragged slowly, and drops when the window is yanked or closed, and it stands on the Dock rather than behind it. It can be clicked, picked up, dragged and thrown. It knows when to get out of the way: it moves off a display a fullscreen application has taken and fades out when every display is taken, goes away at once on Control-Option-Command-B and comes back the same way, and appears in screen captures and shares by default, with an opt-out in Presence settings for users who need meeting privacy. Startup stops if no Character Package loads. A Director proposes Behaviors: Static weights with nothing configured, an HTTP Completer if you set a key, or a Harness if you attach one (see [Get It](./README.md#get-it)). Both HTTP and Harness fill the Director role and answer chat ([ADR-0008](./docs/adr/0008-one-harness-session.md)). Double-clicking is a Summon that opens the chat surface; the sprite reacts and the Director answers. Right-clicking the sprite and the tray icon open one menu: Chat, Character, Instances, Caffeinate, Do Not Disturb, Possess, Go away, Settings, and Quit. The tray also offers Bring to this display. Hide in fullscreen apps, the hide hotkey, and AI are in Settings. Memory opens from Settings. The Action Log opens from Settings, Development.
+The overlay is up and the frame loop runs the Engine, so the sprite falls, lands on the top edge of whatever window is under it, rides that edge when the window is dragged slowly, and drops when the window is yanked or closed, and it stands on the Dock rather than behind it. It can be clicked, picked up, dragged and thrown. It knows when to get out of the way: it moves off a display a fullscreen application has taken and fades out when every display is taken, goes away at once on Control-Option-Command-B and comes back the same way, and appears in screen captures and shares by default, with an opt-out in Presence settings for users who need meeting privacy. Startup stops if no Character Package loads. A Director proposes Behaviors: Static weights with nothing configured, an HTTP Completer if you set a key, or a Harness if you attach one (see [Get It](./README.md#get-it)). Both HTTP and Harness fill the Director role and answer chat ([ADR-0008](./docs/adr/0008-one-harness-session.md)). Double-clicking is a Summon that opens the chat surface; the sprite reacts and the Director answers. Right-clicking the sprite and the tray icon open one menu: Chat, Character, Instances, Caffeinate, Do Not Disturb, Possess, Go away, Settings, and Quit. The tray also offers Bring to this display. Hide in fullscreen apps, the hide hotkey, and AI are in Settings. The Action Log opens from Settings, Development.
 
 The Engine drives all nine required Animations. `idle`, `fall`, `sit`, `sleep` and `walk` each answer a State, `fall` covering being dragged as well; `land` plays when a fall ends, `hold` when a Perch is ridden, and `react` answers a Poke. Eight of the nine are also Primitives a Character can compose into a Behavior — all but `fall`, which is what losing your footing looks like rather than something a Behavior can ask for. A Behavior plays its Primitives in order and the Behaviors it chains into, and is refused or abandoned when the State the sprite is in does not permit it. `talk` plays when a proposal names a Behavior that includes it.
 
@@ -58,7 +58,6 @@ runs in the frame loop and never drives animation directly. See
 │  │ play_behavior         │                                  │
 │  │ list_windows          │                                  │
 │  │ describe_screen       │                                  │
-│  │ recall / remember     │                                  │
 │  └──────────┬────────────┘                                  │
 └─────────────┼───────────────────────────────────────────────┘
               │ MCP
@@ -406,7 +405,7 @@ or attach an MCP server like cua-driver.
 
 Fidget does not post synthetic mouse or keyboard events. It ships an **MCP
 server** exposing fidget-side tools — play a Behavior, list windows,
-describe the screen, read and write Memory — and attaches a user-configured
+describe the screen — and attaches a user-configured
 Harness. Clicking is the Harness's job. The character is Fidget's.
 
 The verification behind this:
@@ -454,27 +453,14 @@ explicitly excluded applications never enter a sensing result.
 No undo system. A real undo journal for arbitrary desktop actions is a research
 project, and a fake one is worse than none.
 
-### 12. Memory is one shared file the user owns
+### 12. Memory belongs to the Harness
 
-A single record of what the characters know about the user, shared by every
-Character Instance. Instances differ in personality and behavior, never in
-knowledge. A second character knows your name on day one.
-
-**One Markdown file**, append-structured under stable headings. Malformed
-content is still valid Markdown, so a bad hand-edit degrades rather than breaks.
-Headings are advisory and never parsed for correctness. It is the format the
-model writes best, which matters because the `remember` tool does the writing.
-
-The user can read it, edit it in any external editor, and wipe it. A single
-timestamped backup is kept before each wipe. The loader tolerates malformed
-content rather than crashing, and treats the file as untrusted input — the user
-can type anything into it and it reaches Harness prompts.
-
-Memory reaches the Harness as **MCP tools** (`recall`, `remember`), not as
-injected prompt text. Tools mean Fidget does not own relevance ranking, and
-every read and write appears in a log the user can inspect.
-
-Splitting per-Instance memory back out stays possible later. It is not built now.
+Fidget keeps no record of what the characters know about the user. Remembering
+belongs to the attached Harness, through whatever memory system it has. A
+second store in Fidget would overlap the Harness's own, which Fidget can
+neither see nor clear. The cost: a Harness with no memory has a character that
+forgets, and switching Harness starts over
+([ADR-0042](./docs/adr/0042-the-harness-remembers-fidget-keeps-no-memory.md)).
 
 ### 13. Voice: nothing listens by default
 
@@ -524,7 +510,6 @@ space.
 - Static-weights fallback when no Harness is attached
 - MCP server and Harness attach
 - Chat surface
-- Memory
 
 **Deferred:**
 
@@ -538,7 +523,7 @@ space.
   [ADR-0031](./docs/adr/0031-drop-capture-tiers.md).
 
 **Explicitly not planned:** a Fidget Executor, an undo system, a provider abstraction
-layer, per-Instance memory.
+layer, a memory of the user kept by Fidget.
 
 With nothing configured, Fidget is a complete product: spatial layer, physics,
 Static Director, ambient reactions, and a nudge to connect a Harness. No API
@@ -585,7 +570,8 @@ poses; window-edge physics, which neither project has.
   Layer at all.
 - **Wayland** degrades the spatial layer to nearly nothing.
 - **Prompt injection** reaches a model with Harness access through three paths:
-  Character Packages, the Memory file, and window titles.
+  Character Packages, the Harness's memory, which the Harness feeds back into its
+  own prompts, and window titles.
 - **Asset generation is the top risk to the character library:** Pixel art is
   the cheapest format to store and the hardest to generate: image models produce
   pixel-art-*styled* images at high resolution, with anti-aliased edges and
@@ -623,8 +609,8 @@ The index maps a numbered decision to its ADR.
 | 17 / 22 | Computer use | MCP server + MCP host; no first-party Executor — [ADR-0003](./docs/adr/0003-no-executor-harness-owns-desktop-control.md) |
 | 18 | Capture processing | Dropped; Fidget never takes screenshots — [ADR-0031](./docs/adr/0031-drop-capture-tiers.md) |
 | 19 | Permissions we own | Sensing only. Never duplicate the Harness's action prompts |
-| 20 | Memory | One shared plaintext Markdown file the user owns; chat history session-scoped |
+| 20 | Memory | The Harness's own; Fidget keeps none. Chat history session-scoped — [ADR-0042](./docs/adr/0042-the-harness-remembers-fidget-keeps-no-memory.md) |
 | 21 | No Harness attached | Fully charming — full Spatial Layer, chat shows a connect nudge |
 | 23 | Art | True pixel art, integer nearest-neighbour — [ADR-0006](./docs/adr/0006-pixel-art-integer-scaling.md) |
 | 24 | Displays | One overlay per display, each covering it; physics spans them all |
-| 25 | Release staging | v1 is charm, chat, Memory, and Harness attach; voice deferred, Capture dropped |
+| 25 | Release staging | v1 is charm, chat, and Harness attach; voice deferred, Capture dropped |

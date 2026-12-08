@@ -1008,7 +1008,7 @@ impl Completer for Endpoint {
             Err(why) => Err(why.as_str()),
         };
         note_http_call(
-            &fidget_core::memory::data_dir(),
+            &fidget_core::paths::data_dir(),
             request,
             noted,
             &self.out_of_budget(&self.url, &Truncation::Parseable(String::new())),

@@ -55,7 +55,7 @@ pub fn adopt() {
         return;
     }
     let shell = login_shell();
-    let home = fidget_core::memory::home_dir().unwrap_or_else(|| PathBuf::from("/"));
+    let home = fidget_core::paths::home_dir().unwrap_or_else(|| PathBuf::from("/"));
     let current = std::env::var_os("PATH").unwrap_or_default();
     let started = Instant::now();
     let (path, how) = match login_shell_path(&shell, &home, &current, TIMEOUT) {
