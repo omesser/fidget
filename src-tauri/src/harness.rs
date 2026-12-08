@@ -35,8 +35,8 @@ pub(crate) const MCP_BIN: &str = "FIDGET_MCP_BIN";
 /// Spawn `current_dir` and ACP session cwd. Empty is the data folder, not
 /// `$HOME`: bare home mixes app files with harness project configs.
 pub(crate) const CWD: &str = "FIDGET_HARNESS_CWD";
-/// Read only by `--probe-harness`. Set to `0` to run the probe with "Use
-/// harness memory" off.
+/// Set to `0` to turn harness memory off for a `--probe-harness` run. The
+/// probe ignores saved settings, so this stands in for "Use harness memory".
 const PROBE_MEMORY: &str = "FIDGET_PROBE_MEMORY";
 /// How long an unauthenticated Harness is left alone, in seconds. Named here
 /// so the Development row it owns can print it.
