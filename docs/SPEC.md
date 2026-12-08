@@ -488,7 +488,7 @@ Fidget exposes an MCP server. Tool surface, by responsibility:
   [ADR-0031](./adr/0031-drop-capture-tiers.md)).
 - **Identity** — list Character Instances and their names.
 - **Placement** — report connected displays and where each Instance sits on them.
-- **Presence** — read and set when the character next wakes on its own, its Do Not
+- **Availability** — read and set when the character next wakes on its own, its Do Not
   Disturb, and Go away, through the same actions as the context menu.
 
 There is no tool that posts mouse or keyboard events. Fidget ships no Executor. See

@@ -918,10 +918,32 @@ pub fn session_due(
     if addressed {
         return true;
     }
-    if do_not_disturb || possessed {
-        return false;
-    }
-    proactive_allowed && since_proactive >= pace.wait()
+    no_proactive_wake(
+        displays_asleep,
+        do_not_disturb,
+        possessed,
+        proactive_allowed,
+    )
+    .is_none()
+        && since_proactive >= pace.wait()
+}
+
+/// Why `session_due` makes no proactive wake, or `None` when one comes once
+/// the pace runs out.
+pub fn no_proactive_wake(
+    displays_asleep: bool,
+    do_not_disturb: bool,
+    possessed: bool,
+    proactive_allowed: bool,
+) -> Option<&'static str> {
+    [
+        (!proactive_allowed, "wakes_off"),
+        (do_not_disturb, "do_not_disturb"),
+        (possessed, "possessed"),
+        (displays_asleep, "displays_asleep"),
+    ]
+    .into_iter()
+    .find_map(|(holds, why)| holds.then_some(why))
 }
 
 /// The reply was not a Behavior name. Fall back instead of guessing.

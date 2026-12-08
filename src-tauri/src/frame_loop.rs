@@ -8,7 +8,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use fidget_core::character::IdleBeat;
 use fidget_core::director::{self, Context, Happened, Lately, Wake};
 use fidget_core::dispatch::{
-    dispatch, DenyList, DispatchContext, FeetAt, InstanceInfo, PlacementQuery, PresenceHandle,
+    dispatch, AvailabilityHandle, DenyList, DispatchContext, FeetAt, InstanceInfo, PlacementQuery,
 };
 use fidget_core::engine::{BehaviorProposal, DigitAnimation, State, Verb};
 use fidget_core::input::press_target;
@@ -397,7 +397,7 @@ pub(crate) fn run_frame_loop(
         let activity_source = platform::activity_source();
         let mut since_sense = Duration::ZERO;
         let mut last_activity: Option<Activity> = None;
-        // Do Not Disturb and Go away states a presence tool asked for, applied
+        // Do Not Disturb and Go away states an availability tool asked for, applied
         // next tick as the context menu applies them.
         let mut queued_switches: Vec<(InstanceId, menu::MenuAction, bool)> = Vec::new();
 
@@ -1423,7 +1423,7 @@ pub(crate) fn run_frame_loop(
                         Some((live.id.clone(), instance.do_not_disturb(), why_none))
                     })
                     .collect();
-                let mut presence = Presence {
+                let mut availability = Availability {
                     away: rules.lock().is_ok_and(|rules| rules.is_away()),
                     lives: &mut lives,
                     dnd_and_why_none,
@@ -1437,7 +1437,7 @@ pub(crate) fn run_frame_loop(
                     excluded,
                     &displays,
                     Some(&mut caffeinate_switch),
-                    Some(&mut presence),
+                    Some(&mut availability),
                 );
             }
             let (caffeinate_fact, caffeinate_drawn) = {
@@ -3438,32 +3438,33 @@ fn retarget_for_settings(
     );
 }
 
-/// Why `session_due` makes no proactive wake for an Instance, or `None` when
-/// one is coming. The countdown bar and `next_wake` both read it.
+/// Why an Instance gets no proactive wake, or `None` when one is coming: the
+/// wake site's own gates, then `session_due`'s. The countdown bar and
+/// `next_wake` both read it.
 fn no_proactive_wake(
     config: &model::DirectorConfig,
     live: &InstanceState,
     instance: &fidget_core::roster::Instance,
     activity: Option<&Activity>,
 ) -> Option<&'static str> {
-    [
-        (!(config.enabled && config.proactive_allowed), "wakes_off"),
-        (live.model.is_none(), "no_model"),
-        (instance.do_not_disturb(), "do_not_disturb"),
-        (instance.possessed(), "possessed"),
-        (
-            activity.is_some_and(|activity| activity.displays_asleep),
-            "displays_asleep",
-        ),
-    ]
-    .into_iter()
-    .find_map(|(holds, why)| holds.then_some(why))
+    if !config.enabled {
+        return Some("wakes_off");
+    }
+    if live.model.is_none() {
+        return Some("no_model");
+    }
+    director::no_proactive_wake(
+        activity.is_some_and(|activity| activity.displays_asleep),
+        instance.do_not_disturb(),
+        instance.possessed(),
+        config.proactive_allowed,
+    )
 }
 
-/// The presence tools' view of the frame loop, read before the call. A switch
+/// The availability tools' view of the frame loop, read before the call. A switch
 /// is queued as the context menu's own action, so it persists and ends
 /// possession exactly as a click does.
-struct Presence<'a> {
+struct Availability<'a> {
     lives: &'a mut [InstanceState],
     /// Each Instance's Do Not Disturb, and why it makes no proactive wake.
     dnd_and_why_none: Vec<(InstanceId, bool, Option<&'static str>)>,
@@ -3471,14 +3472,14 @@ struct Presence<'a> {
     queued: &'a mut Vec<(InstanceId, menu::MenuAction, bool)>,
 }
 
-impl Presence<'_> {
+impl Availability<'_> {
     /// Read or set one switch. A state already queued this tick is the one
     /// read, and a new one replaces it.
     fn switch(
         &mut self,
         id: InstanceId,
         action: menu::MenuAction,
-        now: bool,
+        current: bool,
         on: Option<bool>,
     ) -> bool {
         let same =
@@ -3487,7 +3488,7 @@ impl Presence<'_> {
             .queued
             .iter()
             .find(|entry| same(entry))
-            .map_or(now, |(.., on)| *on);
+            .map_or(current, |(.., on)| *on);
         let Some(on) = on.filter(|on| *on != was) else {
             return was;
         };
@@ -3497,7 +3498,7 @@ impl Presence<'_> {
     }
 }
 
-impl PresenceHandle for Presence<'_> {
+impl AvailabilityHandle for Availability<'_> {
     fn next_wake(
         &mut self,
         instance: &str,
@@ -3521,11 +3522,16 @@ impl PresenceHandle for Presence<'_> {
     }
 
     fn do_not_disturb(&mut self, instance: &str, on: Option<bool>) -> bool {
-        let now = self
+        let current = self
             .dnd_and_why_none
             .iter()
             .any(|(id, dnd, _)| id == instance && *dnd);
-        self.switch(instance.to_string(), menu::MenuAction::ToggleDnd, now, on)
+        self.switch(
+            instance.to_string(),
+            menu::MenuAction::ToggleDnd,
+            current,
+            on,
+        )
     }
 
     fn away(&mut self, on: Option<bool>) -> bool {
@@ -3548,7 +3554,7 @@ fn answer_tool_call<'c>(
     excluded_applications: Vec<String>,
     displays: &platform::Displays,
     caffeinate: Option<&'c mut dyn fidget_core::caffeinate::CaffeinateHandle>,
-    presence: Option<&'c mut dyn PresenceHandle>,
+    availability: Option<&'c mut dyn AvailabilityHandle>,
 ) {
     let watched = crate::names_hint::live().watching(source);
     // The layers the Prompt tab shows, so a session opened mid-run can read
@@ -3611,7 +3617,7 @@ fn answer_tool_call<'c>(
             instances: &spots,
         },
         caffeinate,
-        presence,
+        availability,
         animation_source: fidget_core::engine::AnimationSource::AiMcp,
     };
     let _ = call
@@ -4420,7 +4426,7 @@ mod tests {
         ];
         lives[0].since_proactive = Duration::from_secs(10 * 60);
         let mut queued = Vec::new();
-        let mut presence = Presence {
+        let mut availability = Availability {
             lives: &mut lives,
             dnd_and_why_none: vec![
                 ("a".to_string(), false, None),
@@ -4430,10 +4436,10 @@ mod tests {
             queued: &mut queued,
         };
         let half_hour = Duration::from_secs(30 * 60);
-        assert_eq!(presence.next_wake("a", Some(half_hour)), Ok(half_hour));
-        assert_eq!(presence.next_wake("a", None), Ok(half_hour));
+        assert_eq!(availability.next_wake("a", Some(half_hour)), Ok(half_hour));
+        assert_eq!(availability.next_wake("a", None), Ok(half_hour));
         assert_eq!(
-            presence.next_wake("b", Some(half_hour)),
+            availability.next_wake("b", Some(half_hour)),
             Err("do_not_disturb")
         );
         assert_eq!(lives[0].pace.wait(), Duration::from_secs(40 * 60));
@@ -4445,25 +4451,31 @@ mod tests {
     }
 
     #[test]
-    fn presence_switches_queue_the_context_menus_own_actions_once() {
+    fn availability_switches_queue_the_context_menus_own_actions_once() {
         let director = model::resolve("http://localhost:11434", "gemma4", None);
         let mut lives = vec![instance_state("a", &director)];
         let mut queued = Vec::new();
-        let mut presence = Presence {
+        let mut availability = Availability {
             lives: &mut lives,
             dnd_and_why_none: vec![("a".to_string(), false, None)],
             away: false,
             queued: &mut queued,
         };
-        assert!(!presence.do_not_disturb("a", Some(false)), "already off");
-        assert!(presence.do_not_disturb("a", Some(true)));
         assert!(
-            presence.do_not_disturb("a", Some(true)),
+            !availability.do_not_disturb("a", Some(false)),
+            "already off"
+        );
+        assert!(availability.do_not_disturb("a", Some(true)));
+        assert!(
+            availability.do_not_disturb("a", Some(true)),
             "the queued switch counts"
         );
-        assert!(presence.do_not_disturb("a", None));
-        assert!(presence.away(Some(true)));
-        assert!(!presence.away(Some(false)), "comes back before the tick");
+        assert!(availability.do_not_disturb("a", None));
+        assert!(availability.away(Some(true)));
+        assert!(
+            !availability.away(Some(false)),
+            "comes back before the tick"
+        );
         assert_eq!(
             queued,
             [

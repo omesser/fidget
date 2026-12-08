@@ -60,8 +60,8 @@ pub struct DispatchContext<'a, 'c> {
     /// Its own lifetime, because Caffeinate outlives this call's window lists.
     /// `None` where this build has no Caffeinate, and the tool errors.
     pub caffeinate: Option<&'c mut dyn CaffeinateHandle>,
-    /// `None` where no app runs, and the presence tools error.
-    pub presence: Option<&'c mut dyn PresenceHandle>,
+    /// `None` where no app runs, and the availability tools error.
+    pub availability: Option<&'c mut dyn AvailabilityHandle>,
     /// Who an Expression from this call is attributed to. The code that
     /// builds the context says so, never the tool's arguments, and the label
     /// grants nothing: it is the request's route, not an authenticated author.
@@ -70,7 +70,7 @@ pub struct DispatchContext<'a, 'c> {
 
 /// When an Instance next wakes on its own, its Do Not Disturb, and Go away, as
 /// `dispatch` sees them. Each `None` reads; each answer is the state after.
-pub trait PresenceHandle {
+pub trait AvailabilityHandle {
     /// Now, in the user's time zone.
     fn now(&self) -> jiff::ZonedDateTime {
         jiff::ZonedDateTime::now()
@@ -346,11 +346,11 @@ pub fn dispatch(
             }
             let args: Args = parse_args(arguments, tool_name)?;
             let instance = target_instance(args.instance_id, context.roster)?;
-            let presence = presence_of(context)?;
-            let now = presence.now();
+            let availability = availability_of(context)?;
+            let now = availability.now();
             let set = args.at.map(|at| wake_wait(&at, &now)).transpose()?;
             let mut answer = serde_json::json!({ "now": local_time(&now) });
-            match presence.next_wake(&instance, set) {
+            match availability.next_wake(&instance, set) {
                 Ok(left) => {
                     answer["next_wake"] = local_time(&now.checked_add(left).map_err(failed)?).into()
                 }
@@ -370,7 +370,7 @@ pub fn dispatch(
             }
             let args: Args = parse_args(arguments, tool_name)?;
             let instance = target_instance(args.instance_id, context.roster)?;
-            let on = presence_of(context)?.do_not_disturb(&instance, args.on);
+            let on = availability_of(context)?.do_not_disturb(&instance, args.on);
             Ok(serde_json::json!({ "on": on }))
         }
         "away" => {
@@ -379,7 +379,7 @@ pub fn dispatch(
                 on: Option<bool>,
             }
             let args: Args = parse_args(arguments, tool_name)?;
-            let away = presence_of(context)?.away(args.on);
+            let away = availability_of(context)?.away(args.on);
             Ok(serde_json::json!({ "away": away }))
         }
         _ => Err(DispatchError {
@@ -408,17 +408,16 @@ fn invalid(message: String) -> DispatchError {
     }
 }
 
-fn presence_of<'h>(
+fn availability_of<'h>(
     context: &'h mut DispatchContext,
-) -> Result<&'h mut dyn PresenceHandle, DispatchError> {
-    match context.presence.as_mut() {
+) -> Result<&'h mut dyn AvailabilityHandle, DispatchError> {
+    match context.availability.as_mut() {
         Some(handle) => Ok(&mut **handle),
         None => Err(failed("No live connection to the running app.")),
     }
 }
 
-/// The Instance a presence tool acts on. `dispatch` already refused an id the
-/// roster does not carry.
+/// The Instance an availability tool acts on.
 fn target_instance(id: Option<String>, roster: &[InstanceInfo]) -> Result<String, DispatchError> {
     match tools::resolve_target_instance(id.as_deref(), roster) {
         tools::TargetResolution::Resolved(id) => Ok(id),
@@ -609,7 +608,7 @@ pub fn list_tools() -> Vec<ToolInfo> {
                  Omit at to read. The answer gives now and next_wake as the user's local time with its UTC offset. \
                  next_wake is null while no such wake is coming, and why_none says why, such as do_not_disturb. \
                  A time set then is kept for when such wakes resume. \
-                 Set it to stay quiet until a time, or to look in sooner. \
+                 Set it to wait until a time, or to look in sooner. \
                  After that wake the wait grows again on its own. \
                  The user addressing the Character, or changing its wake settings, starts the wait over, \
                  and the wait pauses while the displays sleep.".to_string(),
@@ -694,7 +693,7 @@ mod tests {
             expression: None,
             placement: PlacementQuery::empty(),
             caffeinate: None,
-            presence: None,
+            availability: None,
             animation_source: AnimationSource::AiMcp,
         }
     }
@@ -881,14 +880,14 @@ mod tests {
         assert_eq!(caffeinate.sets, [true, true, false]);
     }
 
-    struct ScriptedPresence {
+    struct ScriptedAvailability {
         left: Result<Duration, &'static str>,
         sets: Vec<(String, Duration)>,
         dnd: bool,
         away: bool,
     }
 
-    impl ScriptedPresence {
+    impl ScriptedAvailability {
         fn waking_in(left: Duration) -> Self {
             Self {
                 left: Ok(left),
@@ -899,7 +898,7 @@ mod tests {
         }
     }
 
-    impl PresenceHandle for ScriptedPresence {
+    impl AvailabilityHandle for ScriptedAvailability {
         /// 15:00 at UTC+2, so local and UTC differ in every assertion.
         fn now(&self) -> jiff::ZonedDateTime {
             let at: jiff::Timestamp = "2026-12-08T13:00:00Z".parse().unwrap();
@@ -926,15 +925,15 @@ mod tests {
         }
     }
 
-    fn presence_call(
-        presence: &mut ScriptedPresence,
+    fn availability_call(
+        availability: &mut ScriptedAvailability,
         roster: &[InstanceInfo],
         tool: &str,
         args: serde_json::Value,
     ) -> Result<serde_json::Value, DispatchError> {
         let source = fake_source(vec![]);
         let mut context = test_context(&source, roster);
-        context.presence = Some(presence);
+        context.availability = Some(availability);
         dispatch(tool, args, &mut context)
     }
 
@@ -948,21 +947,21 @@ mod tests {
 
     #[test]
     fn next_wake_reads_local_time_with_its_offset() {
-        let mut presence = ScriptedPresence::waking_in(Duration::from_secs(30 * 60));
-        let read = presence_call(&mut presence, &one_instance(), "next_wake", json!({}))
+        let mut availability = ScriptedAvailability::waking_in(Duration::from_secs(30 * 60));
+        let read = availability_call(&mut availability, &one_instance(), "next_wake", json!({}))
             .expect("dispatch");
         assert_eq!(
             read,
             json!({"now": "2026-12-08T15:00:00+02:00", "next_wake": "2026-12-08T15:30:00+02:00"})
         );
-        assert!(presence.sets.is_empty());
+        assert!(availability.sets.is_empty());
     }
 
     #[test]
     fn next_wake_is_null_with_the_reason_when_none_is_coming() {
-        let mut presence = ScriptedPresence::waking_in(Duration::ZERO);
-        presence.left = Err("do_not_disturb");
-        let read = presence_call(&mut presence, &one_instance(), "next_wake", json!({}))
+        let mut availability = ScriptedAvailability::waking_in(Duration::ZERO);
+        availability.left = Err("do_not_disturb");
+        let read = availability_call(&mut availability, &one_instance(), "next_wake", json!({}))
             .expect("dispatch");
         assert_eq!(
             read,
@@ -972,9 +971,9 @@ mod tests {
 
     #[test]
     fn next_wake_sets_an_instant_given_with_an_offset() {
-        let mut presence = ScriptedPresence::waking_in(Duration::from_secs(120));
-        let set = presence_call(
-            &mut presence,
+        let mut availability = ScriptedAvailability::waking_in(Duration::from_secs(120));
+        let set = availability_call(
+            &mut availability,
             &one_instance(),
             "next_wake",
             json!({"at": "2026-12-08T14:00:00Z"}),
@@ -982,16 +981,16 @@ mod tests {
         .expect("dispatch");
         assert_eq!(set["next_wake"], json!("2026-12-08T16:00:00+02:00"));
         assert_eq!(
-            presence.sets,
+            availability.sets,
             [("a".to_string(), Duration::from_secs(60 * 60))]
         );
     }
 
     #[test]
     fn next_wake_reads_a_time_without_an_offset_as_local() {
-        let mut presence = ScriptedPresence::waking_in(Duration::from_secs(120));
-        let set = presence_call(
-            &mut presence,
+        let mut availability = ScriptedAvailability::waking_in(Duration::from_secs(120));
+        let set = availability_call(
+            &mut availability,
             &one_instance(),
             "next_wake",
             json!({"at": "2026-12-08T15:45:00"}),
@@ -999,16 +998,16 @@ mod tests {
         .expect("dispatch");
         assert_eq!(set["next_wake"], json!("2026-12-08T15:45:00+02:00"));
         assert_eq!(
-            presence.sets,
+            availability.sets,
             [("a".to_string(), Duration::from_secs(45 * 60))]
         );
     }
 
     #[test]
     fn next_wake_honours_a_named_time_zone() {
-        let mut presence = ScriptedPresence::waking_in(Duration::from_secs(120));
-        let set = presence_call(
-            &mut presence,
+        let mut availability = ScriptedAvailability::waking_in(Duration::from_secs(120));
+        let set = availability_call(
+            &mut availability,
             &one_instance(),
             "next_wake",
             json!({"at": "2026-12-08T15:30:00[Europe/Paris]"}),
@@ -1030,9 +1029,9 @@ mod tests {
             "2026-12-08T15:00:30+02:00",
             "2026-12-09T15:00:01+02:00",
         ] {
-            let mut presence = ScriptedPresence::waking_in(Duration::from_secs(120));
-            let err = presence_call(
-                &mut presence,
+            let mut availability = ScriptedAvailability::waking_in(Duration::from_secs(120));
+            let err = availability_call(
+                &mut availability,
                 &one_instance(),
                 "next_wake",
                 json!({"at": at}),
@@ -1044,7 +1043,7 @@ mod tests {
                 "the refusal says what now is: {}",
                 err.message
             );
-            assert!(presence.sets.is_empty(), "{at} set nothing");
+            assert!(availability.sets.is_empty(), "{at} set nothing");
         }
     }
 
@@ -1054,20 +1053,20 @@ mod tests {
             ("2026-12-08T15:01:00+02:00", 60),
             ("2026-12-09T15:00:00+02:00", 24 * 60 * 60),
         ] {
-            let mut presence = ScriptedPresence::waking_in(Duration::from_secs(120));
-            presence_call(
-                &mut presence,
+            let mut availability = ScriptedAvailability::waking_in(Duration::from_secs(120));
+            availability_call(
+                &mut availability,
                 &one_instance(),
                 "next_wake",
                 json!({"at": at}),
             )
             .expect(at);
-            assert_eq!(presence.sets[0].1, Duration::from_secs(wait), "{at}");
+            assert_eq!(availability.sets[0].1, Duration::from_secs(wait), "{at}");
         }
     }
 
     #[test]
-    fn presence_tools_need_an_instance_named_when_several_run() {
+    fn availability_tools_need_an_instance_named_when_several_run() {
         let two = [
             InstanceInfo {
                 id: "a".to_string(),
@@ -1078,31 +1077,32 @@ mod tests {
                 ..Default::default()
             },
         ];
-        let mut presence = ScriptedPresence::waking_in(Duration::from_secs(120));
+        let mut availability = ScriptedAvailability::waking_in(Duration::from_secs(120));
         for tool in ["next_wake", "do_not_disturb"] {
-            let err = presence_call(&mut presence, &two, tool, json!({})).unwrap_err();
+            let err = availability_call(&mut availability, &two, tool, json!({})).unwrap_err();
             assert!(
                 err.message.contains("instance_id"),
                 "{tool}: {}",
                 err.message
             );
         }
-        presence_call(
-            &mut presence,
+        availability_call(
+            &mut availability,
             &two,
             "next_wake",
             json!({"instance_id": "b", "at": "2026-12-08T15:10:00+02:00"}),
         )
         .expect("named");
-        assert_eq!(presence.sets[0].0, "b");
+        assert_eq!(availability.sets[0].0, "b");
     }
 
     #[test]
     fn do_not_disturb_and_away_read_when_on_is_omitted_and_set_when_present() {
-        let mut presence = ScriptedPresence::waking_in(Duration::from_secs(120));
+        let mut availability = ScriptedAvailability::waking_in(Duration::from_secs(120));
         let roster = one_instance();
-        let mut call =
-            |tool: &str, args| presence_call(&mut presence, &roster, tool, args).expect(tool);
+        let mut call = |tool: &str, args| {
+            availability_call(&mut availability, &roster, tool, args).expect(tool)
+        };
         assert_eq!(call("do_not_disturb", json!({})), json!({"on": false}));
         assert_eq!(
             call("do_not_disturb", json!({"on": true})),
@@ -1115,7 +1115,7 @@ mod tests {
     }
 
     #[test]
-    fn presence_tools_without_a_handle_error() {
+    fn availability_tools_without_a_handle_error() {
         let source = fake_source(vec![]);
         let roster = one_instance();
         for tool in ["next_wake", "do_not_disturb", "away"] {
@@ -1419,7 +1419,7 @@ mod tests {
             expression: Some(&mut expression),
             placement: PlacementQuery::empty(),
             caffeinate: None,
-            presence: None,
+            availability: None,
             animation_source: AnimationSource::AiMcp,
         };
 
@@ -1468,7 +1468,7 @@ mod tests {
             expression: Some(&mut captured),
             placement: PlacementQuery::empty(),
             caffeinate: None,
-            presence: None,
+            availability: None,
             animation_source: AnimationSource::AiMcp,
         };
 
@@ -1530,7 +1530,7 @@ mod tests {
             expression: Some(&mut captured),
             placement: PlacementQuery::empty(),
             caffeinate: None,
-            presence: None,
+            availability: None,
             animation_source: AnimationSource::AiMcp,
         };
 
@@ -1695,7 +1695,7 @@ mod tests {
             expression: Some(&mut roster),
             placement: PlacementQuery::empty(),
             caffeinate: None,
-            presence: None,
+            availability: None,
             animation_source: AnimationSource::AiMcp,
         };
 
@@ -1779,7 +1779,7 @@ mod tests {
                 instances: &[],
             },
             caffeinate: None,
-            presence: None,
+            availability: None,
             animation_source: AnimationSource::AiMcp,
         };
         dispatch("move", arguments, &mut context)
@@ -2785,7 +2785,7 @@ mod tests {
             expression: Some(&mut roster),
             placement: PlacementQuery::empty(),
             caffeinate: None,
-            presence: None,
+            availability: None,
             animation_source: AnimationSource::AiMcp,
         };
 
@@ -2857,7 +2857,7 @@ mod tests {
             expression: Some(&mut roster),
             placement: PlacementQuery::empty(),
             caffeinate: None,
-            presence: None,
+            availability: None,
             animation_source: AnimationSource::AiMcp,
         };
 
@@ -3084,7 +3084,7 @@ mod tests {
             expression: Some(&mut live),
             placement: PlacementQuery::empty(),
             caffeinate: None,
-            presence: None,
+            availability: None,
             animation_source: AnimationSource::AiMcp,
         };
 
@@ -3120,7 +3120,7 @@ mod tests {
             expression: Some(&mut roster),
             placement: PlacementQuery::empty(),
             caffeinate: None,
-            presence: None,
+            availability: None,
             animation_source: AnimationSource::AiMcp,
         };
 
@@ -3181,7 +3181,7 @@ mod tests {
                 instances: &spots,
             },
             caffeinate: None,
-            presence: None,
+            availability: None,
             animation_source: AnimationSource::AiMcp,
         };
 

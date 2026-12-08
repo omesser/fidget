@@ -399,9 +399,9 @@ Fidget attaches to a Harness over ACP on stdio. The Harness calls back over MCP,
 | `list_instances` | Identity | List Character Instances: id, name, and the three Character Prompt layers |
 | `whereabouts` | Placement | Which display each Instance is on, the other displays, and its feet in that display. Each display includes its name when the platform has one, its origin, and its size, in logical points |
 | `caffeinate` | Power | Keep the computer awake until turned off or Fidget quits, and say what keeps it awake |
-| `next_wake` | Presence | Read or set when the Instance next wakes on its own, as an ISO 8601 date and time, 1 minute to 24 hours ahead. Answers in local time with its UTC offset. Addressing the Character starts the wait over |
-| `do_not_disturb` | Presence | Read or set the Instance's Do Not Disturb, as its context menu does |
-| `away` | Presence | Read or set Go away and Come back for every Instance, as the context menu does |
+| `next_wake` | Availability | Read or set when the Instance next wakes on its own, as an ISO 8601 date and time, 1 minute to 24 hours ahead. Answers in local time with its UTC offset. Addressing the Character starts the wait over |
+| `do_not_disturb` | Availability | Read or set the Instance's Do Not Disturb, as its context menu does |
+| `away` | Availability | Read or set Go away and Come back for every Instance, as the context menu does |
 
 Every tool takes an optional `instance_id`. Each Character Instance has its own Harness session, and that session's opening turn names its id, so `play_behavior` lands on the Instance whose session called it. An id no running Instance has is refused.
 
