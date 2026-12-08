@@ -267,8 +267,8 @@ impl Launch {
         command
     }
 
-    /// Decides, and hands back the token `codex_inputs` read beside the config
-    /// the decision needs. Only `command` has any use for that token.
+    /// Picks the memory switch, and hands back the token `codex_inputs` read
+    /// beside the config it needs. Only `command` has any use for that token.
     fn decide_memory(&self, memory: bool) -> (MemorySwitch, Option<crate::mcp_http::SecretString>) {
         let (codex_config, token) = self.codex_inputs();
         (self.memory_switch(memory, codex_config.as_deref()), token)
@@ -3023,7 +3023,7 @@ static FAIL_SWITCH_SPAWN: AtomicBool = AtomicBool::new(false);
 pub fn run_probe() -> i32 {
     // Both calls take the shipped defaults, so the exported variables decide
     // the timeout and the Harness. `probe_settings` writes a file later, and
-    // only "Use harness memory" is read back out of it.
+    // only its "Use harness memory" differs from the defaults.
     crate::dev_flags::seed(&crate::settings::Settings::default());
     let Some(target) = Target::from_settings(None, "") else {
         eprintln!("probe-harness: {VAR} is unset, so there is no Harness to attach");

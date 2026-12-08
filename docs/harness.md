@@ -200,6 +200,7 @@ turn
 
   The probe exits 1 on the last three, because none proved a set. An exported `FIDGET_DIRECTOR_MODEL` or `FIDGET_DIRECTOR_REASONING_EFFORT` wins over the Apply, so leave unset the one you change.
 - `FIDGET_PROBE_MEMORY` picks the Settings → AI → Harness → **Use harness memory** value the probe runs with. `0`, `off`, `false` or `no` runs it as if that setting were off. Unset or empty, or `1`, `on`, `true` or `yes`, runs it on. Any other value prints an `env: warning:` line and runs it on. The probe has no Settings window, so this variable is the only way to check a Harness's off switch. The `memory` header line gives the value the run used and what Fidget passed for it, and [Memory](#memory) lists the switch each Harness gets.
+- `FIDGET_MCP_BIN` and `FIDGET_HARNESS_CWD` reach the probe as they reach the app. They name the stdio MCP server binary to spawn and the Harness's project directory. [Director Environment](#director-environment) documents both.
 - `mcp listed` is whether the Harness asked for `tools/list`. A tool it calls is answered through the app's `dispatch` against an empty desktop and no Instances, so `play_behavior` fails and `list_windows` is empty. Each call prints as `mcp call`.
 - Exit code: 2 means never asked (nothing configured, no binary, not signed in), 1 means asked and not answered, 0 means `end_turn`, a completed turn.
 - The `probe` folder keeps the session file and the Action Log away from a real install.
@@ -313,9 +314,9 @@ memory       setting on, Fidget passes no switch. Fidget has none for this setti
 memory       setting off, Fidget passes no switch. CODEX_CONFIG is not a JSON object …
 ```
 
-Every `nothing` and `not controllable` cell above prints the third line, in
-either direction. It says what Fidget has for the setting, never what the
-Harness does with memory, which Fidget cannot see.
+Every `nothing` and `not controllable` cell above prints the third line. It
+says what Fidget has for the setting, never what the Harness does with memory,
+which Fidget cannot see.
 A goose launch line that already passes `--with-builtin` prints
 `Fidget passes no switch. The launch line already sets --with-builtin` where it
 would otherwise print `Fidget passes --with-builtin developer,memory`, because
