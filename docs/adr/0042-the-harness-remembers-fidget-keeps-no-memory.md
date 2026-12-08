@@ -46,8 +46,8 @@ gap.
 - **Feed fidget's facts into the Harness's memory:** Rejected: fidget would
   write into a store the user manages elsewhere, with no way to see or undo it.
 - **Leave native memory as each Harness ships it, with no toggle:** Rejected:
-  Codex and Grok ship it off, so the character would forget the user on those
-  Harnesses for no reason the user could see or change.
+  Codex ships it off, so the character would forget the user on that
+  Harness for no reason the user could see or change.
 
 ## Consequences
 

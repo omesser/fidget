@@ -333,7 +333,7 @@ Which Harness you attach changes what Fidget can do with it.
 <td nowrap width="170"><img src="https://cdn.simpleicons.org/cursor" width="14" alt="" />&nbsp;<code>cursor-agent</code></td>
 <td><code>cursor-agent acp</code></td>
 <td>First-party. <code>cursor-agent</code> alone is the interactive TUI. Every attach opens a fresh session, because it advertises no <code>loadSession</code>.</td>
-<td>Unknown: no documented memory or switch.</td>
+<td>Same as grok on the grok channel: On <code>GROK_MEMORY=1</code>, Off <code>GROK_MEMORY=0</code>. No memory on the legacy cursor channel (the Harness's limit).</td>
 </tr>
 <tr>
 <td nowrap width="170"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/readme/grok-on-dark.svg" /><img src="./docs/readme/grok-on-light.svg" width="14" alt="" /></picture>&nbsp;<code>grok</code></td>
@@ -369,7 +369,7 @@ Which Harness you attach changes what Fidget can do with it.
 <td nowrap width="170"><img src="https://cdn.simpleicons.org/google" width="14" alt="" />&nbsp;<code>antigravity</code></td>
 <td><code>agy_acp_server.par</code> (<code>agy_acp_server.exe</code> on Windows)</td>
 <td>First-party, Google's ACP server; <code>agy</code> itself has no ACP mode. Fresh and resumed sessions both work, smoked on agy_acp_server 1.2.1 (<a href="https://github.com/omesser/fidget/issues/604">#604</a>).</td>
-<td>Unknown: no documented memory switch.</td>
+<td>Not available: the <code>agy</code> CLI has no memory (the Harness's limit).</td>
 </tr>
 <tr>
 <td nowrap width="170">anything else</td>

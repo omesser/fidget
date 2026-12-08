@@ -1047,7 +1047,7 @@ fn harness_section(pi_mcp_dir: &str) -> FormSection {
                 frozen: false,
                 help: Some("Uses the Harness's own memory. Applies on the next attach.".to_string()),
                 comment: None,
-                disclosure: Some("Where a Harness has a switch, this wins over its own config. On: Fidget turns memory on (claude, codex, grok, goose); copilot follows your GitHub setting and hermes is on already. Off: Fidget turns it off (claude, codex, grok; copilot stops saving new memories but still reads old ones). hermes, and goose when its own config loads memory, cannot be turned off from here. opencode and pi have no memory. The Harness stores what it remembers, not Fidget.".to_string()),
+                disclosure: Some("Where a Harness has a switch, this wins over its own config. On: Fidget turns memory on (claude, codex, grok, cursor-agent, goose); copilot follows your GitHub setting and hermes is on already. Off: Fidget turns it off (claude, codex, grok, cursor-agent; copilot stops saving new memories but still reads old ones). hermes, and goose when its own config loads memory, cannot be turned off from here. opencode, pi and antigravity have no memory. codex, grok, cursor-agent and hermes share that memory with your other sessions, and claude does too when it attaches in a project folder. The Harness stores what it remembers, not Fidget.".to_string()),
                 status: None,
             },
             FormRow::Checkbox {

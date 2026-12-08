@@ -251,7 +251,9 @@ impl Launch {
                     if memory { "0" } else { "1" },
                 );
             }
-            ("grok", _) => {
+            // cursor-agent on the grok channel is the Grok Build CLI; the legacy
+            // cursor channel has no memory and ignores the variable.
+            ("grok" | "cursor-agent", _) => {
                 command.env("GROK_MEMORY", if memory { "1" } else { "0" });
             }
             // Denies only new writes; memories already stored can still be read.
@@ -5981,6 +5983,14 @@ mod tests {
         assert_eq!(codex_memories(false), json!(false));
         assert_eq!(launched("grok", true).1, env(&[("GROK_MEMORY", "1")]));
         assert_eq!(launched("grok", false).1, env(&[("GROK_MEMORY", "0")]));
+        assert_eq!(
+            launched("cursor-agent", true).1,
+            env(&[("GROK_MEMORY", "1")])
+        );
+        assert_eq!(
+            launched("cursor-agent", false).1,
+            env(&[("GROK_MEMORY", "0")])
+        );
         assert_eq!(launched("copilot", true).0, ["--acp"]);
         assert_eq!(
             launched("copilot", false).0,
@@ -5991,7 +6001,7 @@ mod tests {
             ["acp", "--with-builtin", "developer,memory"]
         );
         assert_eq!(launched("goose", false).0, ["acp"]);
-        for name in ["hermes", "opencode", "cursor-agent", "pi", "antigravity"] {
+        for name in ["hermes", "opencode", "pi", "antigravity"] {
             assert_eq!(launched(name, true), launched(name, false), "{name}");
         }
     }
@@ -6724,7 +6734,7 @@ mod tests {
                 }
             } else if name == "claude" {
                 assert_eq!(env, ["CLAUDE_CODE_DISABLE_AUTO_MEMORY"]);
-            } else if name == "grok" {
+            } else if name == "grok" || name == "cursor-agent" {
                 assert_eq!(env, ["GROK_MEMORY"]);
             } else if name == "opencode" {
                 let expected = endpoint_was_served
