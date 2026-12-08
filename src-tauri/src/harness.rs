@@ -36,7 +36,8 @@ pub(crate) const MCP_BIN: &str = "FIDGET_MCP_BIN";
 /// `$HOME`: bare home mixes app files with harness project configs.
 pub(crate) const CWD: &str = "FIDGET_HARNESS_CWD";
 /// Set to `0` to turn harness memory off for a `--probe-harness` run. The
-/// probe ignores saved settings, so this stands in for "Use harness memory".
+/// probe starts from default settings, so this stands in for "Use harness
+/// memory".
 const PROBE_MEMORY: &str = "FIDGET_PROBE_MEMORY";
 /// How long an unauthenticated Harness is left alone, in seconds. Named here
 /// so the Development row it owns can print it.
@@ -258,22 +259,14 @@ impl Launch {
                 command.env("OPENCODE_CONFIG_CONTENT", config);
             }
         }
-        let (switch, codex_token) = self.decide_memory(memory);
-        if let Some(token) = codex_token {
+        if let Some((_, token)) = self.codex_mcp_config() {
             command.env(fidget_mcp_server::TOKEN_VAR, token.expose_to_code());
         }
-        switch.apply(&mut command, &mut args);
+        self.memory_switch(memory, self.codex_config().as_deref())
+            .apply(&mut command, &mut args);
         command.args(args).current_dir(cwd.as_path());
         apply_isolation(&mut command, interrupt.is_some());
         command
-    }
-
-    /// Codex's memory switch is a key in `CODEX_CONFIG`, the JSON that also
-    /// carries Fidget's MCP server and token, so Codex gets that token back
-    /// for `command` to export. Every other Harness gets `None` for it.
-    fn decide_memory(&self, memory: bool) -> (MemorySwitch, Option<crate::mcp_http::SecretString>) {
-        let (codex_config, token) = self.codex_inputs();
-        (self.memory_switch(memory, codex_config.as_deref()), token)
     }
 
     /// Sources for each Harness are in docs/harness.md#memory.
@@ -318,13 +311,12 @@ impl Launch {
         }
     }
 
-    /// Returns the `CODEX_CONFIG` the child starts from before the memory
-    /// merge, and the token that config names, from one `codex_mcp_config` call.
-    fn codex_inputs(&self) -> (Option<String>, Option<crate::mcp_http::SecretString>) {
-        match self.codex_mcp_config() {
-            Some((config, token)) => (Some(config), Some(token)),
-            None => (std::env::var("CODEX_CONFIG").ok(), None),
-        }
+    /// The `CODEX_CONFIG` Codex's memory key is merged into: Fidget's MCP
+    /// wiring when it has some, else the inherited variable.
+    fn codex_config(&self) -> Option<String> {
+        self.codex_mcp_config()
+            .map(|(config, _)| config)
+            .or_else(|| std::env::var("CODEX_CONFIG").ok())
     }
 
     fn line(&self) -> String {
@@ -2575,7 +2567,9 @@ impl Session {
     fn memory_line(&self) -> String {
         let memory = self.harness_memory();
         let state = if memory { "on" } else { "off" };
-        let (switch, _) = self.launch.decide_memory(memory);
+        let switch = self
+            .launch
+            .memory_switch(memory, self.launch.codex_config().as_deref());
         format!("setting {state}, {}", switch.line())
     }
 
@@ -3023,9 +3017,8 @@ static FAIL_SWITCH_SPAWN: AtomicBool = AtomicBool::new(false);
 /// Exit 2 means never asked, 1 means asked and unanswered, 0 is `end_turn`.
 /// A Harness that is not signed in names the command for the user's terminal.
 pub fn run_probe() -> i32 {
-    // Both calls take the shipped defaults, so the exported variables decide
-    // the timeout and the Harness. `probe_settings` writes a file later, and
-    // only its "Use harness memory" differs from the defaults.
+    // The probe reads no settings file, so exported variables pick the
+    // Harness and the timeout.
     crate::dev_flags::seed(&crate::settings::Settings::default());
     let Some(target) = Target::from_settings(None, "") else {
         eprintln!("probe-harness: {VAR} is unset, so there is no Harness to attach");
@@ -3063,9 +3056,9 @@ pub fn run_probe() -> i32 {
     for warning in crate::model::env_switch_warnings(&[PROBE_MEMORY]) {
         println!("{warning}");
     }
-    probe_settings(
+    reset_probe_settings(
         session.data.as_path(),
-        crate::model::env_switch(PROBE_MEMORY),
+        crate::model::env_switch(PROBE_MEMORY).unwrap_or(true),
     );
     let code = match ProbeThen::from_env() {
         Ok(then) => probe(&session, then.as_ref()),
@@ -3082,10 +3075,10 @@ pub fn run_probe() -> i32 {
 /// Deletes the settings an Apply step left here, so the probe starts from the
 /// shipped defaults. Then writes one back if `memory` is off, because with no
 /// file at all "Use harness memory" reads as on.
-fn probe_settings(data: &Path, memory: Option<bool>) {
+fn reset_probe_settings(data: &Path, memory: bool) {
     let path = crate::settings::settings_path(data);
     let _ = std::fs::remove_file(&path);
-    if memory == Some(false) {
+    if !memory {
         let off = crate::settings::Settings {
             harness_memory: false,
             ..Default::default()
@@ -11735,13 +11728,13 @@ mod tests {
     fn the_probe_attaches_with_harness_memory_off() {
         let (_fx, session) = Fixture::new("happy");
 
-        probe_settings(session.data.as_path(), None);
+        reset_probe_settings(session.data.as_path(), true);
         assert_eq!(
             session.memory_line(),
             "setting on, Fidget passes no switch. Fidget has none for this setting on this Harness"
         );
 
-        probe_settings(session.data.as_path(), Some(false));
+        reset_probe_settings(session.data.as_path(), false);
         assert_eq!(
             session.memory_line(),
             "setting off, Fidget passes no switch. Fidget has none for this setting on this Harness"
@@ -11759,7 +11752,7 @@ mod tests {
         crate::model::tests::with_env(None, None, None, || {
             crate::dev_flags::seed(&crate::settings::Settings::default());
             let (_fx, session) = Fixture::new("completer-effort");
-            probe_settings(session.data.as_path(), Some(false));
+            reset_probe_settings(session.data.as_path(), false);
             let then = ProbeThen::parse("effort=high").unwrap();
             assert_eq!(probe(&session, Some(&then)), 0);
             assert_eq!(

@@ -199,7 +199,7 @@ turn
   - `(kept, NO SET SENT: …)` means nothing changed on the conversation, for example because an exported variable won.
 
   The probe exits 1 on the last three, because none proved a set. An exported `FIDGET_DIRECTOR_MODEL` or `FIDGET_DIRECTOR_REASONING_EFFORT` wins over the Apply, so leave unset the one you change.
-- `FIDGET_PROBE_MEMORY=0` runs the probe with Settings → AI → Harness → **Use harness memory** off. Without it, the probe runs with memory on, whatever you saved in the app. `off`, `false`, and `no` also turn memory off. A value the probe can't read prints an `env: warning:` line and leaves memory on. The `memory` header line shows the setting and the switch Fidget passed. [Memory](#memory) lists the switch for each Harness.
+- `FIDGET_PROBE_MEMORY=0` runs the probe with Settings → AI → Harness → **Use harness memory** off. Without it, the probe runs with memory on, whatever you saved in the app. `off`, `false`, and `no` also turn memory off. A value the probe can't read prints an `env: warning:` line and leaves memory on. [Memory](#memory) explains the `memory` header line.
 - `FIDGET_MCP_BIN` and `FIDGET_HARNESS_CWD` work in the probe as they do in the app. See [Director Environment](#director-environment).
 - `mcp listed` is whether the Harness asked for `tools/list`. A tool it calls is answered through the app's `dispatch` against an empty desktop and no Instances, so `play_behavior` fails and `list_windows` is empty. Each call prints as `mcp call`.
 - Exit code: 2 means never asked (nothing configured, no binary, not signed in), 1 means asked and not answered, 0 means `end_turn`, a completed turn.
@@ -314,9 +314,9 @@ memory       setting on, Fidget passes no switch. Fidget has none for this setti
 memory       setting off, Fidget passes no switch. CODEX_CONFIG is not a JSON object …
 ```
 
-- A `nothing` or `not controllable` cell in the table prints the third line.
-  The line describes Fidget only. Fidget can't see what the Harness does with
-  memory.
+- A `nothing` or `not controllable` cell in the table prints the third line,
+  with the setting's own value. The line describes Fidget only. Fidget can't
+  see what the Harness does with memory.
 - A goose launch line that already has `--with-builtin` prints `Fidget passes
   no switch. The launch line already sets --with-builtin`. Fidget leaves that
   line as you wrote it.
