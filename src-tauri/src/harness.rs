@@ -35,6 +35,9 @@ pub(crate) const MCP_BIN: &str = "FIDGET_MCP_BIN";
 /// Spawn `current_dir` and ACP session cwd. Empty is the data folder, not
 /// `$HOME`: bare home mixes app files with harness project configs.
 pub(crate) const CWD: &str = "FIDGET_HARNESS_CWD";
+/// `--probe-harness` only: off attaches with "Use harness memory" off, so the
+/// off switch can be checked. The probe has no Settings window; unset is on.
+const PROBE_MEMORY: &str = "FIDGET_PROBE_MEMORY";
 /// How long an unauthenticated Harness is left alone, in seconds. Named here
 /// so the Development row it owns can print it.
 pub(crate) const AUTH_RETRY_SECS: &str = "FIDGET_HARNESS_AUTH_RETRY_SECS";
@@ -347,6 +350,47 @@ fn codex_memory_config(existing: Option<&str>, memory: bool) -> Result<String, S
         .ok_or_else(unreadable)?
         .insert("memories".into(), json!(memory));
     Ok(config.to_string())
+}
+
+/// The memory switch a built command carries, for the probe header. Read back
+/// off the command so the header cannot drift from what the child gets. Only
+/// `features.memories` of `CODEX_CONFIG`: a sibling variable holds the token.
+fn memory_switch(command: &Command) -> String {
+    let args: Vec<String> = command
+        .get_args()
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect();
+    let mut passed: Vec<String> = args
+        .iter()
+        .enumerate()
+        .filter(|(_, arg)| arg.contains("memory"))
+        .map(|(at, arg)| match args[..at].last() {
+            // `--with-builtin developer,memory` is a flag and its value.
+            Some(flag) if !arg.starts_with('-') => format!("{flag} {arg}"),
+            _ => arg.clone(),
+        })
+        .collect();
+    for (key, value) in command.get_envs() {
+        let (key, Some(value)) = (key.to_string_lossy(), value) else {
+            continue;
+        };
+        let value = value.to_string_lossy();
+        if key.contains("MEMORY") {
+            passed.push(format!("{key}={value}"));
+        } else if key == "CODEX_CONFIG" {
+            if let Some(memories) = serde_json::from_str::<Value>(&value)
+                .ok()
+                .and_then(|config| config["features"]["memories"].as_bool())
+            {
+                passed.push(format!("CODEX_CONFIG features.memories={memories}"));
+            }
+        }
+    }
+    if passed.is_empty() {
+        "no switch for this state".to_string()
+    } else {
+        passed.join(", ")
+    }
 }
 
 /// `<data_dir>/.codex/config.toml` — Codex project layer when attach cwd is the data dir.
@@ -2487,6 +2531,23 @@ impl Session {
             .harness_memory
     }
 
+    /// The memory state the next attach uses, and the switch it passes for it.
+    fn memory_line(&self) -> String {
+        let memory = self.harness_memory();
+        let state = if memory { "on" } else { "off" };
+        match &self.cwd {
+            Ok(cwd) => format!(
+                "{state}, {}",
+                memory_switch(
+                    &self
+                        .launch
+                        .command(cwd, mcp_stdio().is_some(), None, memory)
+                )
+            ),
+            Err(_) => state.to_string(),
+        }
+    }
+
     /// `session/load` when the Harness can and the file names this Harness,
     /// else `session/new`. Either way the file ends up naming what is open.
     fn open_session(
@@ -2969,8 +3030,7 @@ pub fn run_probe() -> i32 {
         interrupted.shutdown();
         std::process::exit(130);
     });
-    // An Apply step leaves its settings here. The next probe starts without them.
-    let _ = std::fs::remove_file(crate::settings::settings_path(session.data.as_path()));
+    probe_settings(session.data.as_path());
     let code = match ProbeThen::from_env() {
         Ok(then) => probe(&session, then.as_ref()),
         Err(why) => {
@@ -2981,6 +3041,23 @@ pub fn run_probe() -> i32 {
     };
     session.shutdown();
     code
+}
+
+/// The settings file the probe attaches on. An Apply step leaves one here, so
+/// the delete goes first and the probe starts from the shipped defaults. Off
+/// is written back, because no file is what makes the memory toggle read on.
+fn probe_settings(data: &Path) {
+    let path = crate::settings::settings_path(data);
+    let _ = std::fs::remove_file(&path);
+    if crate::model::env_switch(PROBE_MEMORY) == Some(false) {
+        let off = crate::settings::Settings {
+            harness_memory: false,
+            ..Default::default()
+        };
+        if let Err(error) = off.save(&path) {
+            println!("{PROBE_MEMORY}: {error}, so memory stays on");
+        }
+    }
 }
 
 /// A second turn after an Apply, to prove a live set on a real Harness.
@@ -3051,6 +3128,7 @@ fn probe(session: &Session, then: Option<&ProbeThen>) -> i32 {
     println!("  command      {}", session.launch.line());
     println!("  cwd          {}", attach_cwd_display(&session.cwd));
     println!("  data         {}", session.data.as_path().display());
+    println!("  memory       {}", session.memory_line());
     println!(
         "  timeout      turn {}s, attach {}s",
         session.timeout.as_secs(),
@@ -6002,6 +6080,30 @@ mod tests {
         for name in ["hermes", "opencode", "pi", "antigravity"] {
             assert_eq!(launched(name, true), launched(name, false), "{name}");
         }
+    }
+
+    /// The switch the probe header prints, one line per Harness shape: an
+    /// environment variable, an argument, a flag with its value, and a state
+    /// the Harness has no switch for.
+    #[test]
+    fn the_probe_header_names_the_switch_that_was_passed() {
+        let switch = |name, memory| {
+            memory_switch(
+                &launch(Some(name))
+                    .unwrap()
+                    .command(&tmp_attach(), false, None, memory),
+            )
+        };
+        assert_eq!(switch("claude", false), "CLAUDE_CODE_DISABLE_AUTO_MEMORY=1");
+        assert_eq!(switch("grok", true), "GROK_MEMORY=1");
+        assert_eq!(
+            switch("codex", false),
+            "CODEX_CONFIG features.memories=false"
+        );
+        assert_eq!(switch("copilot", false), "--deny-tool=memory");
+        assert_eq!(switch("copilot", true), "no switch for this state");
+        assert_eq!(switch("goose", true), "--with-builtin developer,memory");
+        assert_eq!(switch("pi", false), "no switch for this state");
     }
 
     /// An inherited `CODEX_CONFIG` Fidget cannot read is left for codex-acp to
@@ -11536,6 +11638,26 @@ mod tests {
             2
         );
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// `FIDGET_PROBE_MEMORY=0` is the only way to probe the off switch, since
+    /// the probe has no Settings window. The turn still has to run.
+    #[test]
+    fn the_probe_attaches_with_harness_memory_off() {
+        let (_fx, session) = Fixture::new("happy");
+        probe_settings(session.data.as_path());
+        assert_eq!(
+            session.memory_line(),
+            "on, no switch for this state",
+            "unset is on"
+        );
+
+        std::env::set_var(PROBE_MEMORY, "0");
+        probe_settings(session.data.as_path());
+        std::env::remove_var(PROBE_MEMORY);
+        assert_eq!(session.memory_line(), "off, no switch for this state");
+        assert_eq!(probe(&session, None), 0);
+        session.shutdown();
     }
 
     /// The probe's Apply step sets what `FIDGET_PROBE_THEN_CONFIGURE` names on

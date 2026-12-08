@@ -170,7 +170,9 @@ FIDGET_HARNESS=hermes scripts/probe-harness.sh
 probe-harness
   harness      hermes
   command      hermes acp
-  dir          /Users/you/Library/Application Support/fidget/probe
+  cwd          /Users/you/Library/Application Support/fidget
+  data         /Users/you/Library/Application Support/fidget/probe
+  memory       on, no switch for this state
   timeout      turn 20s, attach 20s
 
 attach
@@ -298,6 +300,13 @@ gives no per-launch switch for, so the user's own Harness setting decides it.
 | `cursor-agent` | `GROK_MEMORY=1` | `GROK_MEMORY=0` | On the grok channel `cursor-agent` is the Grok Build CLI ([what's new](https://docs.grok.com/build/whats-new)), and the [Cursor CLI configuration page](https://cursor.com/docs/cli/reference/configuration) redirects to the [Grok settings reference](https://docs.grok.com/build/settings/reference) that documents `GROK_MEMORY`. On the legacy cursor channel, "Memories feature was intentionally removed starting from version 2.1.x" ([Cursor forum](https://forum.cursor.com/t/about-cursors-memory-record-feature/107355)), so the variable is ignored there |
 | `antigravity` | nothing | nothing | No memory in the `agy` CLI (the Harness's limit). Feature requests [#1585](https://github.com/google-antigravity/antigravity-cli/issues/1585) and [#2209](https://github.com/google-antigravity/antigravity-cli/issues/2209) say the CLI has no memory directory and no `/memory` command; Knowledge Items are IDE-only |
 | anything else | nothing | nothing | Unknown |
+
+`scripts/probe-harness.sh` shows which switch a Harness got. Its `memory`
+header line is the state and what Fidget passed for it, as in
+`on, CODEX_CONFIG features.memories=true` or
+`off, CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`. A state a Harness has no switch for
+reads `no switch for this state`. The probe attaches with memory on, as the
+toggle ships, and `FIDGET_PROBE_MEMORY=0` attaches with it off.
 
 Where the memory lives depends on the attach cwd. Claude keys auto memory to
 the git repository or folder, so with `FIDGET_HARNESS_CWD` pointing at a
