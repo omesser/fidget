@@ -268,8 +268,9 @@ impl Launch {
         command
     }
 
-    /// Picks the memory switch, and hands back the token `codex_inputs` read
-    /// beside the config it needs. Only `command` has any use for that token.
+    /// Codex's memory switch is a key in `CODEX_CONFIG`, the JSON that also
+    /// carries Fidget's MCP server and token, so Codex gets that token back
+    /// for `command` to export. Every other Harness gets `None` for it.
     fn decide_memory(&self, memory: bool) -> (MemorySwitch, Option<crate::mcp_http::SecretString>) {
         let (codex_config, token) = self.codex_inputs();
         (self.memory_switch(memory, codex_config.as_deref()), token)
