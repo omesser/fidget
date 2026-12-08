@@ -1,4 +1,9 @@
 # Run `pre-commit install` once after cloning.
+# pre-commit ignores a Node under $HOME (nvm), and nodeenv's default "latest"
+# can be a prerelease it fails to parse. nodeenv needs an exact version, so
+# this is the LTS that CI's `lts/*` resolved to when pinned.
+default_language_version:
+  node: 26.14.0
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
