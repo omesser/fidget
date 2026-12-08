@@ -4266,15 +4266,9 @@ fn apply_menu_action(
             }
         }
         menu::MenuAction::ToggleDnd => {
-            if let Some(instance) = roster.get_mut(instance_id) {
-                let new_state = !instance.do_not_disturb();
-                instance.set_do_not_disturb(new_state);
-                if let Ok(mut guard) = settings.lock() {
-                    guard.do_not_disturb = new_state;
-                    drop(guard);
-                    persist_settings(settings, settings_path);
-                }
-                eprintln!("menu: DND {}", if new_state { "on" } else { "off" });
+            if let Some(instance) = roster.get(instance_id) {
+                let on = !instance.do_not_disturb();
+                set_do_not_disturb(roster, instance_id, on, settings, settings_path);
             }
         }
         menu::MenuAction::TogglePossession => {
@@ -4303,23 +4297,8 @@ fn apply_menu_action(
             }
         }
         menu::MenuAction::Hide => {
-            if let Ok(mut r) = rules.lock() {
-                let saved = if let Ok(mut guard) = settings.lock() {
-                    settings::toggle_away(&mut r, &mut guard);
-                    true
-                } else {
-                    false
-                };
-                let away = r.is_away();
-                drop(r);
-                if saved {
-                    persist_settings(settings, settings_path);
-                }
-                eprintln!("menu: {}", if away { "away" } else { "back" });
-                if away {
-                    return MenuEffect::Hide;
-                }
-            }
+            let on = !rules.lock().is_ok_and(|rules| rules.is_away());
+            return set_away(rules, on, settings, settings_path);
         }
         menu::MenuAction::BringToThisDisplay => {
             // Every Instance, not the one the menu was opened on. The row is
@@ -4351,6 +4330,62 @@ fn apply_menu_action(
 }
 
 /// What a menu click asks of the frame loop beyond the action itself.
+/// One Instance's Do Not Disturb, saved as the setting. The context menu's
+/// toggle and the do_not_disturb tool both land here.
+fn set_do_not_disturb(
+    roster: &mut Roster,
+    instance_id: &str,
+    on: bool,
+    settings: &Mutex<Settings>,
+    settings_path: &std::path::Path,
+) {
+    let Some(instance) = roster.get_mut(instance_id) else {
+        return;
+    };
+    if instance.do_not_disturb() == on {
+        return;
+    }
+    instance.set_do_not_disturb(on);
+    if let Ok(mut guard) = settings.lock() {
+        guard.do_not_disturb = on;
+        drop(guard);
+        persist_settings(settings, settings_path);
+    }
+    eprintln!("menu: DND {}", if on { "on" } else { "off" });
+}
+
+/// Go away or come back, saved as the setting. The context menu's Go away and
+/// the away tool both land here. `Hide` when the Character just went away.
+fn set_away(
+    rules: &Mutex<HideRules>,
+    on: bool,
+    settings: &Mutex<Settings>,
+    settings_path: &std::path::Path,
+) -> MenuEffect {
+    let Ok(mut r) = rules.lock() else {
+        return MenuEffect::None;
+    };
+    if r.is_away() == on {
+        return MenuEffect::None;
+    }
+    let saved = settings
+        .lock()
+        .map(|mut guard| settings::toggle_away(&mut r, &mut guard))
+        .is_ok();
+    let away = r.is_away();
+    drop(r);
+    if saved {
+        persist_settings(settings, settings_path);
+    }
+    eprintln!("menu: {}", if away { "away" } else { "back" });
+    if away {
+        MenuEffect::Hide
+    } else {
+        MenuEffect::None
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum MenuEffect {
     None,
     /// This Instance is possessed after the click, or it is not.
