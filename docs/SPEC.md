@@ -576,13 +576,6 @@ header; a URL naming anything but this machine is refused; no app, a refused tok
 oversized answer and an answer with no body are each reported as a failure rather than a
 success; a notification is answered with nothing.
 
-### Memory switch
-
-Tested at the launch seam, not against a live Harness. Coverage: for each Harness, the
-flag, environment variable, or config value fidget passes with **Use harness memory**
-on and with it off; a Harness with no switch launches the same either way; an inherited
-config fidget cannot read is reported and passed on unchanged.
-
 ### Fakes, not mocks
 
 `WindowSource`, `Director`, and `Clock` get hand-written fakes with straightforward
