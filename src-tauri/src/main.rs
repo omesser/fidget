@@ -4329,8 +4329,8 @@ fn apply_menu_action(
     MenuEffect::None
 }
 
-/// One Instance's Do Not Disturb, saved as the setting. The context menu's
-/// toggle and the do_not_disturb tool both land here.
+/// Sets one Instance's Do Not Disturb and saves it to settings. The context
+/// menu's toggle and the do_not_disturb tool both call this.
 fn set_do_not_disturb(
     roster: &mut Roster,
     instance_id: &str,
@@ -4353,8 +4353,9 @@ fn set_do_not_disturb(
     eprintln!("switch: DND {}", if on { "on" } else { "off" });
 }
 
-/// Go away or come back, saved as the setting. The context menu's Go away and
-/// the away tool both land here. `Hide` when the Character just went away.
+/// Goes away or comes back, and saves it to settings. The context menu's Go
+/// away and the away tool both call this. Returns `Hide` when the Characters
+/// just went away.
 fn set_away(
     rules: &Mutex<HideRules>,
     on: bool,

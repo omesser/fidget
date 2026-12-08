@@ -24,8 +24,8 @@ export function untilWake(ms) {
   return mins < 60 ? `${mins}m` : `${Math.ceil(mins / 60)}h`;
 }
 
-// `wake in 4m`, so a reader new to the bar knows it is a countdown. `due`
-// and the dash read whole without the `in`.
+// Writes `wake in 4m`, so a reader new to the bar sees a countdown. `wake due`
+// and `wake —` need no `in`.
 function wakeCell(left) {
   return left === "due" || left === NONE ? `wake ${left}` : `wake in ${left}`;
 }

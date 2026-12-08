@@ -398,8 +398,8 @@ pub(crate) fn run_frame_loop(
         let activity_source = platform::activity_source();
         let mut since_sense = Duration::ZERO;
         let mut last_activity: Option<Activity> = None;
-        // Do Not Disturb and Go away states an availability tool asked for, applied
-        // next tick as the context menu applies them.
+        // Do Not Disturb and Go away states that availability tools requested.
+        // The next tick applies them with the setters the context menu uses.
         let mut queued_switches: Vec<(Switch, bool)> = Vec::new();
 
         // One click-through flag per overlay, `None` until that overlay's first
@@ -1010,7 +1010,7 @@ pub(crate) fn run_frame_loop(
                 &settings_path,
             );
             if went_away {
-                // As `take_menu_effect` does for the menu's Go away.
+                // `take_menu_effect` does the same for the menu's Go away.
                 end_possession(
                     &app,
                     &mut session,
@@ -2473,9 +2473,9 @@ pub(crate) fn run_frame_loop(
                     // may skip an Instance silently.
                     continue;
                 };
-                // Pushed on change, like the trace. `why_no_wake` holds every
-                // gate on a proactive wake, so the bar counts down only to a
-                // wake that is coming.
+                // Pushed on change, like the trace. `why_no_wake` checks every
+                // condition that blocks a proactive wake, so the bar counts down
+                // only to a wake that will fire.
                 let proactive_coming =
                     why_no_wake(&config, live, instance, last_activity.as_ref()).is_none();
                 let wake_ms = proactive_coming.then(|| live.wake_in().as_millis() as u64);
@@ -3433,9 +3433,9 @@ fn retarget_for_settings(
     );
 }
 
-/// Why an Instance gets no proactive wake, or `None` when one is coming: the
-/// wake site's own gates, then `session_due`'s. The countdown bar and
-/// `next_wake` both read it.
+/// Returns the reason an Instance will get no proactive wake, or `None` when one
+/// will fire. It checks the frame loop's conditions, wakes enabled and a model,
+/// then `session_due`'s. The countdown bar and `next_wake` both call it.
 fn why_no_wake(
     config: &model::DirectorConfig,
     live: &InstanceState,
@@ -3467,9 +3467,9 @@ enum Switch {
     Away,
 }
 
-/// Apply the states availability tools asked for, and say whether the
-/// Characters just went away. Runs after the tick's clicks, and each setter
-/// changes only what still differs, so a tool never undoes the user.
+/// Applies the states availability tools requested, and returns whether the
+/// Characters just went away. The frame loop calls it after the tick's clicks,
+/// and each setter changes only a state that differs, so a tool never reverses a click.
 fn apply_switches(
     queued: &mut Vec<(Switch, bool)>,
     roster: &mut Roster,
@@ -3491,18 +3491,21 @@ fn apply_switches(
     went_away
 }
 
-/// The availability tools' view of the frame loop, read before the call. A
-/// switch is queued and applied next tick by the setters the context menu uses.
+/// The frame-loop state the availability tools read and change. `read` copies
+/// it before each call. A switch request goes into a queue, and the next tick
+/// applies it with the setters the context menu uses.
 struct Availability<'a> {
     lives: &'a mut [InstanceState],
-    /// Each Instance's Do Not Disturb, and why it makes no proactive wake.
+    /// Each Instance's id, its Do Not Disturb, and the reason it will get no
+    /// proactive wake.
     dnd_and_why_none: Vec<(InstanceId, bool, Option<&'static str>)>,
     away: bool,
     queued: &'a mut Vec<(Switch, bool)>,
 }
 
 impl<'a> Availability<'a> {
-    /// The switches as they stand before a call.
+    /// Copies each Instance's Do Not Disturb, the reason it will get no
+    /// proactive wake, and Go away, before a call.
     fn read(
         lives: &'a mut [InstanceState],
         roster: &Roster,
@@ -3527,8 +3530,8 @@ impl<'a> Availability<'a> {
         }
     }
 
-    /// Read or set one switch. A state already queued this tick is the one
-    /// read, and a new one replaces it.
+    /// Reads or sets one switch. A state already queued this tick counts as the
+    /// current one, and a new request replaces it.
     fn switch(&mut self, switch: Switch, current: bool, on: Option<bool>) -> bool {
         let was = self
             .queued
@@ -4591,7 +4594,7 @@ mod tests {
             answers.recv().expect("answered").expect(tool)
         }
 
-        /// The next tick's step that applies what the calls queued.
+        /// Runs `apply_switches`, as the next tick does.
         fn apply(&mut self) -> bool {
             apply_switches(
                 &mut self.queued,

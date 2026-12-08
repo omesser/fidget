@@ -857,8 +857,8 @@ impl Pace {
         self.wait
     }
 
-    /// The wait a Harness asked for through `next_wake`. It may pass `CAP`;
-    /// the next proactive wake brings it back under.
+    /// Sets how long after the last proactive wake the next one fires. The
+    /// value may exceed `CAP`, and the next `after_ambient` caps it again.
     pub fn set_wait(&mut self, wait: Duration) {
         self.wait = wait;
     }
@@ -928,8 +928,8 @@ pub fn session_due(
         && since_proactive >= pace.wait()
 }
 
-/// Why `session_due` makes no proactive wake, or `None` when one comes once
-/// the pace runs out.
+/// The reason `session_due` will not fire a proactive wake, or `None` when it
+/// fires one as soon as `since_proactive` reaches the pace's wait.
 pub fn no_proactive_wake(
     displays_asleep: bool,
     do_not_disturb: bool,

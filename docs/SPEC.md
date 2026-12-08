@@ -230,9 +230,9 @@ README's Harness Support table says which Harnesses have memory and how Fidget s
 70. As a user, I want ambient Director wakes to stay cheap — backoff, and none while
     the display is asleep — so that liveliness does not mean a heartbeat bill.
 71. As a user, I want Fidget to update itself, so that I do not have to track releases.
-72. As a user, I want the character to decide when it next looks in, and to turn on Do Not
-    Disturb or go away by itself, so that it reads the room without me reaching for the
-    menu. The menu, and anything I say to it, still override it.
+72. As a user, I want the character to choose when it next wakes on its own, and to turn on
+    Do Not Disturb or go away by itself, so that I do not have to use the menu for that.
+    The menu, and anything I say to the character, still override its choice.
 
 ## Implementation Decisions
 

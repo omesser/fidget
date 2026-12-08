@@ -60,7 +60,8 @@ pub struct DispatchContext<'a, 'c> {
     /// Its own lifetime, because Caffeinate outlives this call's window lists.
     /// `None` where this build has no Caffeinate, and the tool errors.
     pub caffeinate: Option<&'c mut dyn CaffeinateHandle>,
-    /// `None` where no app runs, and the availability tools error.
+    /// `None` when no app is running, and the availability tools then return
+    /// an error.
     pub availability: Option<&'c mut dyn AvailabilityHandle>,
     /// Who an Expression from this call is attributed to. The code that
     /// builds the context says so, never the tool's arguments, and the label
@@ -68,23 +69,25 @@ pub struct DispatchContext<'a, 'c> {
     pub animation_source: AnimationSource,
 }
 
-/// When an Instance next wakes on its own, its Do Not Disturb, and Go away, as
-/// `dispatch` sees them. Each `None` reads; each answer is the state after.
+/// Reads and sets an Instance's next proactive wake, its Do Not Disturb, and
+/// Go away. Each method reads when its argument is `None`, sets it otherwise,
+/// and returns the state after the call.
 pub trait AvailabilityHandle {
     /// Now, in the user's time zone.
     fn now(&self) -> jiff::ZonedDateTime {
         jiff::ZonedDateTime::now()
     }
-    /// Time left until the Instance's next proactive wake, or why none is
-    /// coming. `Some` first sets that time.
+    /// Returns the time left until the Instance's next proactive wake, or the
+    /// reason none will fire. `Some(wait)` first moves that wake to `wait` from now.
     fn next_wake(
         &mut self,
         instance: &str,
         set: Option<Duration>,
     ) -> Result<Duration, &'static str>;
-    /// The Instance's Do Not Disturb. `Some` first switches it.
+    /// Returns whether the Instance has Do Not Disturb on. `Some(on)` first sets it.
     fn do_not_disturb(&mut self, instance: &str, on: Option<bool>) -> bool;
-    /// Whether every Instance is away. `Some` first goes away or comes back.
+    /// Returns whether every Instance is away. `Some(true)` first goes away, and
+    /// `Some(false)` first comes back.
     fn away(&mut self, on: Option<bool>) -> bool;
 }
 
@@ -389,8 +392,9 @@ pub fn dispatch(
     }
 }
 
-/// The shortest and longest wait `next_wake` sets, so a model can neither
-/// wake itself every few seconds nor go quiet for days.
+/// The shortest and longest delay `next_wake` accepts. The minimum stops a model
+/// from waking itself every few seconds, and the maximum stops it from turning
+/// off its own proactive wakes for days.
 const WAKE_RANGE: std::ops::RangeInclusive<Duration> =
     Duration::from_secs(60)..=Duration::from_secs(24 * 60 * 60);
 
@@ -435,13 +439,15 @@ fn target_instance(id: Option<String>, roster: &[InstanceInfo]) -> Result<String
     }
 }
 
-/// `2026-12-08T15:30:00+02:00`: the user's local time with its UTC offset.
+/// Formats `at` as local time with its UTC offset, such as
+/// `2026-12-08T15:30:00+02:00`.
 fn local_time(at: &jiff::ZonedDateTime) -> String {
     at.strftime("%Y-%m-%dT%H:%M:%S%:z").to_string()
 }
 
-/// How long from `now` until `at`: a timestamp with an offset or `Z`, one
-/// with a zone name, or a local one with neither. Refused outside `WAKE_RANGE`.
+/// Returns how long from `now` until `at`. `at` may carry a UTC offset or `Z`,
+/// a bracketed zone name, or neither, which means local time. Returns an error
+/// when the delay is outside `WAKE_RANGE`.
 fn wake_wait(at: &str, now: &jiff::ZonedDateTime) -> Result<Duration, DispatchError> {
     let zone = now.time_zone().clone();
     let when = at
@@ -453,7 +459,7 @@ fn wake_wait(at: &str, now: &jiff::ZonedDateTime) -> Result<Duration, DispatchEr
                 .and_then(|local| local.to_zoned_datetime(zone))
         })
         .ok()
-        // A bare date parses as midnight, and a wake needs its time of day.
+        // jiff parses a bare date as midnight, so the input must contain a time.
         .filter(|_| at.contains(':'))
         .ok_or_else(|| {
             invalid(format!(
@@ -466,7 +472,7 @@ fn wake_wait(at: &str, now: &jiff::ZonedDateTime) -> Result<Duration, DispatchEr
         .filter(|wait| WAKE_RANGE.contains(wait))
         .ok_or_else(|| {
             invalid(format!(
-                "at must be {}, {}. Got {}.",
+                "at must be {}. It is now {}, and at is {}.",
                 wake_range_words(),
                 local_time(now),
                 local_time(&when)
@@ -615,12 +621,12 @@ pub fn list_tools() -> Vec<ToolInfo> {
             name: "next_wake".to_string(),
             description: "Read or set when this Character Instance next wakes on its own, without the user addressing it. \
                  Omit at to read. The answer gives now and next_wake as the user's local time with its UTC offset. \
-                 next_wake is null while no such wake is coming, and why_none says why, such as do_not_disturb. \
-                 A time set then is kept for when such wakes resume. \
-                 Set it to wait until a time, or to look in sooner. \
-                 After that wake the wait grows again on its own. \
-                 The user addressing the Character, or changing its wake settings, starts the wait over, \
-                 and the wait pauses while the displays sleep.".to_string(),
+                 next_wake is null while no such wake will fire, and why_none gives the reason, such as do_not_disturb. \
+                 A time set while next_wake is null still applies once those wakes resume. \
+                 Set it to wake later, or sooner. \
+                 After that wake, the gap between proactive wakes grows again as usual. \
+                 When the user addresses the Character or changes its wake settings, the gap resets to its starting value. \
+                 The countdown stops while the displays sleep.".to_string(),
             input_schema: serde_json::json!({
                 "type": "object",
                 "properties": {

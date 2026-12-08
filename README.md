@@ -399,7 +399,7 @@ Fidget attaches to a Harness over ACP on stdio. The Harness calls back over MCP,
 | `list_instances` | Identity | List Character Instances: id, name, and the three Character Prompt layers |
 | `whereabouts` | Placement | Which display each Instance is on, the other displays, and its feet in that display. Each display includes its name when the platform has one, its origin, and its size, in logical points |
 | `caffeinate` | Power | Keep the computer awake until turned off or Fidget quits, and say what keeps it awake |
-| `next_wake` | Availability | Read or set when the Instance next wakes on its own, as an ISO 8601 date and time, 1 minute to 24 hours ahead. Answers in local time with its UTC offset. Addressing the Character starts the wait over |
+| `next_wake` | Availability | Read or set when the Instance next wakes on its own, as an ISO 8601 date and time, 1 minute to 24 hours ahead. Answers in local time with its UTC offset. Addressing the Character resets the wait to its starting value |
 | `do_not_disturb` | Availability | Read or set the Instance's Do Not Disturb, as its context menu does |
 | `away` | Availability | Read or set Go away and Come back for every Instance, as the context menu does |
 
