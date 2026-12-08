@@ -221,8 +221,6 @@ impl Launch {
     /// The child inherits our environment without a provider key,
     /// `CLAUDE_CONFIG_DIR`, or `--bare`; each overrides or cuts the login.
     /// `pi` gets the token via `process.env`; `own_interrupt` isolates it.
-    /// `memory` is Settings' "Use harness memory"; each switch it sets
-    /// is cited in docs/harness.md#memory.
     fn command(
         &self,
         cwd: &AttachCwd,
