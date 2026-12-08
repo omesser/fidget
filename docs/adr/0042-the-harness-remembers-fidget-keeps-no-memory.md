@@ -1,5 +1,7 @@
 # The Harness remembers; Fidget keeps no memory of its own
 
+**Status:** Accepted.
+
 ## Context
 
 Fidget used to keep its own Memory: one Markdown file of facts about the user,
