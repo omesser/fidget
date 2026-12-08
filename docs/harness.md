@@ -275,7 +275,7 @@ Session handling:
 ### Memory
 
 Fidget keeps no memory of its own. Each Harness remembers through its own
-memory system, and Settings → AI → Harness → **Let the Harness remember** (on
+memory system, and Settings → AI → Harness → **Use harness memory** (on
 by default) decides which switch Fidget passes. The switch goes on the child's
 command line or environment, so a change applies on the next attach. Fidget
 never edits a Harness's own config file for it.

@@ -22,7 +22,7 @@ single view of either.
 fidget runs no memory system. Remembering the user belongs to the Harness, in
 whatever memory system it has.
 
-One Settings toggle, **Let the Harness remember**, on by default, decides
+One Settings toggle, **Use harness memory**, on by default, decides
 whether the Harness remembers. Wherever a Harness has a documented switch that
 fidget can set at launch, the toggle is authoritative in both directions: On
 forces that memory on and Off forces it off, whatever the user's own Harness

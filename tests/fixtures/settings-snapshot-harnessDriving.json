@@ -335,7 +335,7 @@
             {
               "type": "Checkbox",
               "id": "harness_memory",
-              "label": "Let the Harness remember",
+              "label": "Use harness memory",
               "writes": "HarnessMemory",
               "frozen": false,
               "batched": true,

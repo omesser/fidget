@@ -185,7 +185,7 @@ const AI_ROWS = [
   ["statictext", "harness_state", null],
   ["heading", null, "Harness"],
   ["textfield", "harness_model", "Model"],
-  ["checkbox", "harness_memory", "Let the Harness remember"],
+  ["checkbox", "harness_memory", "Use harness memory"],
   ["checkbox", "pi_project_mcp", "Write .mcp.json in the working directory"],
   ["textfield", "harness_command", "Custom command line"],
   ["heading", null, "Model / API"],

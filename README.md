@@ -382,7 +382,7 @@ Which Harness you attach changes what Fidget can do with it.
 
 Tools each harness keeps under ACP, session and auth behavior, and per-harness setup notes are in [docs/harness.md](./docs/harness.md#harness-support).
 
-**Memory** is the Harness's own, not Fidget's. Settings → AI → Harness → **Let the Harness remember** (on by default) sets the switch in the Memory column on the next attach. Where a Harness has a switch, the toggle wins in both directions over your own Harness config. Where a row says not controllable or not available, that is the Harness's limit. Sources are in [docs/harness.md](./docs/harness.md#memory).
+**Memory** is the Harness's own, not Fidget's. Settings → AI → Harness → **Use harness memory** (on by default) sets the switch in the Memory column on the next attach. Where a Harness has a switch, the toggle wins in both directions over your own Harness config. Where a row says not controllable or not available, that is the Harness's limit. Sources are in [docs/harness.md](./docs/harness.md#memory).
 
 ### Harness ↔ MCP
 

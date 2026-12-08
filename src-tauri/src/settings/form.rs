@@ -1041,7 +1041,7 @@ fn harness_section(pi_mcp_dir: &str) -> FormSection {
             },
             FormRow::Checkbox {
                 id: HARNESS_MEMORY_ID.to_string(),
-                label: "Let the Harness remember".to_string(),
+                label: "Use harness memory".to_string(),
                 writes: BoolField::HarnessMemory,
                 batched: true,
                 frozen: false,

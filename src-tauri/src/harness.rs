@@ -221,7 +221,7 @@ impl Launch {
     /// The child inherits our environment without a provider key,
     /// `CLAUDE_CONFIG_DIR`, or `--bare`; each overrides or cuts the login.
     /// `pi` gets the token via `process.env`; `own_interrupt` isolates it.
-    /// `memory` is Settings' "Let the Harness remember"; each switch it sets
+    /// `memory` is Settings' "Use harness memory"; each switch it sets
     /// is cited in docs/harness.md#memory.
     fn command(
         &self,
@@ -333,7 +333,7 @@ fn codex_fidget_config(
 fn codex_memory_config(existing: Option<&str>, memory: bool) -> Result<String, String> {
     let unreadable = || {
         "CODEX_CONFIG is not a JSON object with a `features` table; \
-         passed on as it is, so \"Let the Harness remember\" does not reach Codex"
+         passed on as it is, so \"Use harness memory\" does not reach Codex"
             .to_string()
     };
     let mut config: Value = match existing {
@@ -2482,7 +2482,7 @@ impl Session {
         }
     }
 
-    /// Settings' "Let the Harness remember", from this Session's file as
+    /// Settings' "Use harness memory", from this Session's file as
     /// `open_inputs` reads it.
     fn harness_memory(&self) -> bool {
         crate::settings::Settings::load(&crate::settings::settings_path(self.data.as_path()))

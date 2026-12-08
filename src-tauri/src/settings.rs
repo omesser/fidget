@@ -2115,7 +2115,7 @@ pub struct Settings {
     /// On, including for a file that predates the field.
     #[serde(default = "default_pi_project_mcp")]
     pub pi_project_mcp: bool,
-    /// "Let the Harness remember": the Harness's own memory, on where it can
+    /// "Use harness memory": the Harness's own memory, on where it can
     /// be and off where it can be turned off. On for a file that predates it.
     #[serde(default = "default_true")]
     pub harness_memory: bool,
