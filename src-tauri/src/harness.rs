@@ -310,12 +310,9 @@ impl Launch {
                 },
                 Err(why) => MemorySwitch::Failed(why),
             },
-            // Reached by copilot with the setting on, goose with it off, and
-            // every Harness with no memory at all. Naming the direction here
-            // read as the Harness's own state, which Fidget does not know.
-            _ => {
-                MemorySwitch::Nothing("This Harness has none, so Fidget does not change its memory")
-            }
+            // copilot with the setting on, goose with it off, Harnesses with no
+            // memory. The line names no Harness state, which Fidget cannot see.
+            _ => MemorySwitch::Nothing("Fidget has none for this setting on this Harness"),
         }
     }
 
@@ -3024,11 +3021,10 @@ static FAIL_SWITCH_SPAWN: AtomicBool = AtomicBool::new(false);
 /// Exit 2 means never asked, 1 means asked and unanswered, 0 is `end_turn`.
 /// A Harness that is not signed in names the command for the user's terminal.
 pub fn run_probe() -> i32 {
-    // No settings file on this path. `dev_flags::seed` is where the exported
-    // timeout is read.
+    // Both calls take the shipped defaults, so the exported variables decide
+    // the timeout and the Harness. `probe_settings` writes a file later, and
+    // only "Use harness memory" is read back out of it.
     crate::dev_flags::seed(&crate::settings::Settings::default());
-    // The probe loads no settings file, so the exported variable is the only
-    // source it has.
     let Some(target) = Target::from_settings(None, "") else {
         eprintln!("probe-harness: {VAR} is unset, so there is no Harness to attach");
         return 2;
@@ -6129,8 +6125,7 @@ mod tests {
                 .memory_switch(memory, None)
                 .line()
         };
-        let none =
-            "Fidget passes no switch. This Harness has none, so Fidget does not change its memory";
+        let none = "Fidget passes no switch. Fidget has none for this setting on this Harness";
         assert_eq!(
             switch("claude", false),
             "Fidget passes CLAUDE_CODE_DISABLE_AUTO_MEMORY=1"
@@ -11737,13 +11732,13 @@ mod tests {
         probe_settings(session.data.as_path(), None);
         assert_eq!(
             session.memory_line(),
-            "setting on, Fidget passes no switch. This Harness has none, so Fidget does not change its memory"
+            "setting on, Fidget passes no switch. Fidget has none for this setting on this Harness"
         );
 
         probe_settings(session.data.as_path(), Some(false));
         assert_eq!(
             session.memory_line(),
-            "setting off, Fidget passes no switch. This Harness has none, so Fidget does not change its memory"
+            "setting off, Fidget passes no switch. Fidget has none for this setting on this Harness"
         );
         // The file written above still says off, so the turn runs that path.
         assert_eq!(probe(&session, None), 0);
