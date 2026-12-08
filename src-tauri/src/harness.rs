@@ -6704,6 +6704,8 @@ mod tests {
                 .map(|(key, _)| key.to_string_lossy().into_owned())
                 .collect();
             env.sort();
+            // The memory switches are pinned in memory_toggle_sets_each_harness_switch.
+            env.retain(|key| !matches!(key.as_str(), "CLAUDE_CODE_DISABLE_AUTO_MEMORY" | "GROK_MEMORY"));
             if name == "pi" {
                 let expected = vec![
                     fidget_mcp_server::TOKEN_VAR.to_string(),
@@ -6732,10 +6734,6 @@ mod tests {
                     assert_eq!(env, ["CODEX_CONFIG"]);
                     assert!(sent.unwrap().get("mcp_servers").is_none());
                 }
-            } else if name == "claude" {
-                assert_eq!(env, ["CLAUDE_CODE_DISABLE_AUTO_MEMORY"]);
-            } else if name == "grok" || name == "cursor-agent" {
-                assert_eq!(env, ["GROK_MEMORY"]);
             } else if name == "opencode" {
                 let expected = endpoint_was_served
                     .then(|| opencode_fidget_permissions(inline_config.as_deref()))

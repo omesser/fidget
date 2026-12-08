@@ -203,7 +203,7 @@ mod tests {
         assert_eq!(
             opened.parent().unwrap(),
             fidget_core::paths::data_dir(),
-            "the data folder settings is in, not a temp copy"
+            "the data folder, not a temp copy"
         );
     }
 

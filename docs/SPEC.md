@@ -175,9 +175,8 @@ that adding a character is drawing, not programming.
 
 ### Memory
 
-Where the attached Harness has memory, it meets these as far as its own system allows. The README's Harness
-Support table says which Harnesses have memory and how Fidget switches it; how far each
-story below is met depends on that Harness's own memory system
+Where the attached Harness has memory, it meets these as far as its own system allows. The
+README's Harness Support table says which Harnesses have memory and how Fidget switches it
 ([ADR-0042](./adr/0042-the-harness-remembers-fidget-keeps-no-memory.md)).
 
 50. As a user, I want the character to remember things about me between restarts, so that I do

@@ -459,7 +459,8 @@ Fidget keeps no record of what the characters know about the user. Remembering
 belongs to the attached Harness, through whatever memory system it has. A
 second store in Fidget would overlap the Harness's own, which Fidget can
 neither see nor clear. The cost: a Harness with no memory has a character that
-forgets, and switching Harness starts over.
+forgets, and switching Harness starts over
+([ADR-0042](./docs/adr/0042-the-harness-remembers-fidget-keeps-no-memory.md)).
 
 ### 13. Voice: nothing listens by default
 
@@ -608,7 +609,7 @@ The index maps a numbered decision to its ADR.
 | 17 / 22 | Computer use | MCP server + MCP host; no first-party Executor — [ADR-0003](./docs/adr/0003-no-executor-harness-owns-desktop-control.md) |
 | 18 | Capture processing | Dropped; Fidget never takes screenshots — [ADR-0031](./docs/adr/0031-drop-capture-tiers.md) |
 | 19 | Permissions we own | Sensing only. Never duplicate the Harness's action prompts |
-| 20 | Memory | The Harness's own; Fidget keeps none. Chat history session-scoped |
+| 20 | Memory | The Harness's own; Fidget keeps none. Chat history session-scoped — [ADR-0042](./docs/adr/0042-the-harness-remembers-fidget-keeps-no-memory.md) |
 | 21 | No Harness attached | Fully charming — full Spatial Layer, chat shows a connect nudge |
 | 23 | Art | True pixel art, integer nearest-neighbour — [ADR-0006](./docs/adr/0006-pixel-art-integer-scaling.md) |
 | 24 | Displays | One overlay per display, each covering it; physics spans them all |
