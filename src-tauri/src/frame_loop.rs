@@ -400,7 +400,7 @@ pub(crate) fn run_frame_loop(
         let mut last_activity: Option<Activity> = None;
         // Do Not Disturb and Go away states an availability tool asked for, applied
         // next tick as the context menu applies them.
-        let mut queued_switches: Vec<(InstanceId, Switch, bool)> = Vec::new();
+        let mut queued_switches: Vec<(Switch, bool)> = Vec::new();
 
         // One click-through flag per overlay, `None` until that overlay's first
         // decision so the first tick always applies.
@@ -1008,15 +1008,14 @@ pub(crate) fn run_frame_loop(
                 &settings,
                 &settings_path,
             );
-            for (id, effect) in &switched {
-                take_menu_effect(
-                    *effect,
+            if switched.contains(&MenuEffect::Hide) {
+                // As `take_menu_effect` does for the menu's Go away.
+                end_possession(
                     &app,
                     &mut session,
                     &mut roster,
                     &mut lives,
-                    id,
-                    &displays.frames,
+                    possession::Release::Hide,
                 );
             }
             let menu_acted = !picked.is_empty() || !switched.is_empty();
@@ -3461,9 +3460,9 @@ fn why_no_wake(
 
 /// A switch an availability tool sets: one Instance's Do Not Disturb, or Go
 /// away for all of them.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 enum Switch {
-    DoNotDisturb,
+    DoNotDisturb(InstanceId),
     Away,
 }
 
@@ -3471,23 +3470,20 @@ enum Switch {
 /// clicks, and each setter changes only what still differs, so a tool never
 /// undoes the user. The effects are the menu's, for `take_menu_effect`.
 fn apply_switches(
-    queued: &mut Vec<(InstanceId, Switch, bool)>,
+    queued: &mut Vec<(Switch, bool)>,
     roster: &mut Roster,
     rules: &Mutex<HideRules>,
     settings: &Mutex<super::Settings>,
     settings_path: &std::path::Path,
-) -> Vec<(InstanceId, MenuEffect)> {
+) -> Vec<MenuEffect> {
     queued
         .drain(..)
-        .map(|(id, switch, on)| {
-            let effect = match switch {
-                Switch::DoNotDisturb => {
-                    set_do_not_disturb(roster, &id, on, settings, settings_path);
-                    MenuEffect::None
-                }
-                Switch::Away => set_away(rules, on, settings, settings_path),
-            };
-            (id, effect)
+        .map(|(switch, on)| match switch {
+            Switch::DoNotDisturb(id) => {
+                set_do_not_disturb(roster, &id, on, settings, settings_path);
+                MenuEffect::None
+            }
+            Switch::Away => set_away(rules, on, settings, settings_path),
         })
         .collect()
 }
@@ -3499,7 +3495,7 @@ struct Availability<'a> {
     /// Each Instance's Do Not Disturb, and why it makes no proactive wake.
     dnd_and_why_none: Vec<(InstanceId, bool, Option<&'static str>)>,
     away: bool,
-    queued: &'a mut Vec<(InstanceId, Switch, bool)>,
+    queued: &'a mut Vec<(Switch, bool)>,
 }
 
 impl<'a> Availability<'a> {
@@ -3510,7 +3506,7 @@ impl<'a> Availability<'a> {
         rules: &Mutex<HideRules>,
         config: &model::DirectorConfig,
         activity: Option<&Activity>,
-        queued: &'a mut Vec<(InstanceId, Switch, bool)>,
+        queued: &'a mut Vec<(Switch, bool)>,
     ) -> Self {
         let dnd_and_why_none = lives
             .iter()
@@ -3530,18 +3526,17 @@ impl<'a> Availability<'a> {
 
     /// Read or set one switch. A state already queued this tick is the one
     /// read, and a new one replaces it.
-    fn switch(&mut self, id: InstanceId, switch: Switch, current: bool, on: Option<bool>) -> bool {
-        let same = |(at, queued, _): &(InstanceId, Switch, bool)| *at == id && *queued == switch;
+    fn switch(&mut self, switch: Switch, current: bool, on: Option<bool>) -> bool {
         let was = self
             .queued
             .iter()
-            .find(|entry| same(entry))
-            .map_or(current, |(.., on)| *on);
+            .find(|(queued, _)| *queued == switch)
+            .map_or(current, |(_, on)| *on);
         let Some(on) = on.filter(|on| *on != was) else {
             return was;
         };
-        self.queued.retain(|entry| !same(entry));
-        self.queued.push((id, switch, on));
+        self.queued.retain(|(queued, _)| *queued != switch);
+        self.queued.push((switch, on));
         on
     }
 }
@@ -3574,15 +3569,11 @@ impl AvailabilityHandle for Availability<'_> {
             .dnd_and_why_none
             .iter()
             .any(|(id, dnd, _)| id == instance && *dnd);
-        self.switch(instance.to_string(), Switch::DoNotDisturb, current, on)
+        self.switch(Switch::DoNotDisturb(instance.to_string()), current, on)
     }
 
     fn away(&mut self, on: Option<bool>) -> bool {
-        // Go away is app-wide; the queue only needs an Instance to name.
-        let Some(first) = self.lives.first().map(|live| live.id.clone()) else {
-            return self.away;
-        };
-        self.switch(first, Switch::Away, self.away, on)
+        self.switch(Switch::Away, self.away, on)
     }
 }
 
@@ -4522,157 +4513,146 @@ mod tests {
         assert_eq!(
             queued,
             [
-                ("a".to_string(), Switch::DoNotDisturb, true),
-                ("a".to_string(), Switch::Away, false),
+                (Switch::DoNotDisturb("a".to_string()), true),
+                (Switch::Away, false),
             ],
             "one state per switch, the last one asked for"
         );
     }
 
-    /// A roster of one, its live state, and settings saved to a temp file, as
-    /// the frame loop holds them for an availability tool call.
-    fn availability_fixture() -> (Roster, Vec<InstanceState>, std::path::PathBuf) {
-        let mut roster = Roster::new();
-        let id = roster.spawn(
-            &character(),
-            "Pip".to_string(),
-            Point { x: 100.0, y: 100.0 },
-        );
-        let director = model::resolve("http://localhost:11434", "gemma4", None);
-        let dir =
-            std::env::temp_dir().join(format!("fidget-availability-{}", uuid::Uuid::new_v4()));
-        std::fs::create_dir_all(&dir).expect("temp dir");
-        (
-            roster,
-            vec![instance_state(&id, &director)],
-            dir.join("settings.json"),
-        )
+    /// What the frame loop holds around an availability tool call: a roster of
+    /// one, its live state, the hide rules, and settings with the file they save to.
+    struct AvailabilityFixture {
+        roster: Roster,
+        lives: Vec<InstanceState>,
+        rules: Mutex<HideRules>,
+        settings: Mutex<crate::settings::Settings>,
+        path: std::path::PathBuf,
+        queued: Vec<(Switch, bool)>,
     }
 
-    /// One `tools/call` through `answer_tool_call`, with the Availability
-    /// handle the frame loop builds.
-    fn call_availability(
-        tool: &str,
-        arguments: serde_json::Value,
-        roster: &mut Roster,
-        lives: &mut [InstanceState],
-        rules: &Mutex<HideRules>,
-        queued: &mut Vec<(InstanceId, Switch, bool)>,
-    ) -> serde_json::Value {
-        let director = model::resolve("http://localhost:11434", "gemma4", None);
-        let config = model::config_from(&director, harness::test_attached());
-        let mut availability = Availability::read(lives, roster, rules, &config, None, queued);
-        let (reply, answers) = mpsc::channel();
-        answer_tool_call(
-            mcp_http::Call {
-                tool: tool.to_string(),
-                arguments,
-                reply,
-            },
-            roster,
-            &std::collections::BTreeMap::new(),
-            &EmptyDesktop,
-            Vec::new(),
-            &platform::Displays::default(),
-            None,
-            Some(&mut availability),
-        );
-        answers.recv().expect("answered").expect(tool)
+    impl AvailabilityFixture {
+        fn new() -> Self {
+            let mut roster = Roster::new();
+            let id = roster.spawn(
+                &character(),
+                "Pip".to_string(),
+                Point { x: 100.0, y: 100.0 },
+            );
+            let director = model::resolve("http://localhost:11434", "gemma4", None);
+            let dir =
+                std::env::temp_dir().join(format!("fidget-availability-{}", uuid::Uuid::new_v4()));
+            std::fs::create_dir_all(&dir).expect("temp dir");
+            Self {
+                roster,
+                lives: vec![instance_state(&id, &director)],
+                rules: Mutex::new(HideRules::default()),
+                settings: Mutex::new(crate::settings::Settings::default()),
+                path: dir.join("settings.json"),
+                queued: Vec::new(),
+            }
+        }
+
+        fn id(&self) -> InstanceId {
+            self.lives[0].id.clone()
+        }
+
+        /// One `tools/call` through `answer_tool_call`, with the handle the
+        /// frame loop builds.
+        fn call(&mut self, tool: &str, arguments: serde_json::Value) -> serde_json::Value {
+            let director = model::resolve("http://localhost:11434", "gemma4", None);
+            let config = model::config_from(&director, harness::test_attached());
+            let mut availability = Availability::read(
+                &mut self.lives,
+                &self.roster,
+                &self.rules,
+                &config,
+                None,
+                &mut self.queued,
+            );
+            let (reply, answers) = mpsc::channel();
+            answer_tool_call(
+                mcp_http::Call {
+                    tool: tool.to_string(),
+                    arguments,
+                    reply,
+                },
+                &mut self.roster,
+                &std::collections::BTreeMap::new(),
+                &EmptyDesktop,
+                Vec::new(),
+                &platform::Displays::default(),
+                None,
+                Some(&mut availability),
+            );
+            answers.recv().expect("answered").expect(tool)
+        }
+
+        /// The next tick's step that applies what the calls queued.
+        fn apply(&mut self) -> Vec<MenuEffect> {
+            apply_switches(
+                &mut self.queued,
+                &mut self.roster,
+                &self.rules,
+                &self.settings,
+                &self.path,
+            )
+        }
+
+        fn saved(&self) -> crate::settings::Settings {
+            crate::settings::Settings::load(&self.path)
+        }
     }
 
     #[test]
     fn availability_tools_switch_the_instance_and_save_the_settings_as_the_menu_does() {
-        let (mut roster, mut lives, path) = availability_fixture();
-        let id = lives[0].id.clone();
-        let rules = Mutex::new(HideRules::default());
-        let settings = Mutex::new(crate::settings::Settings::default());
-        let mut queued = Vec::new();
-
-        let dnd = call_availability(
-            "do_not_disturb",
-            json!({"on": true}),
-            &mut roster,
-            &mut lives,
-            &rules,
-            &mut queued,
-        );
-        let away = call_availability(
-            "away",
-            json!({"on": true}),
-            &mut roster,
-            &mut lives,
-            &rules,
-            &mut queued,
-        );
-        assert_eq!((dnd, away), (json!({"on": true}), json!({"away": true})));
-
-        let effects = apply_switches(&mut queued, &mut roster, &rules, &settings, &path);
-        assert!(roster.get(&id).expect("pip").do_not_disturb());
-        assert!(rules.lock().unwrap().is_away());
+        let mut fx = AvailabilityFixture::new();
         assert_eq!(
-            effects,
-            [(id.clone(), MenuEffect::None), (id, MenuEffect::Hide)],
+            fx.call("do_not_disturb", json!({"on": true})),
+            json!({"on": true})
+        );
+        assert_eq!(fx.call("away", json!({"on": true})), json!({"away": true}));
+
+        assert_eq!(
+            fx.apply(),
+            [MenuEffect::None, MenuEffect::Hide],
             "going away ends possession, as the menu's Go away does"
         );
-        let saved = crate::settings::Settings::load(&path);
+        assert!(fx.roster.get(&fx.id()).expect("pip").do_not_disturb());
+        assert!(fx.rules.lock().unwrap().is_away());
+        let saved = fx.saved();
         assert!(
             saved.do_not_disturb && saved.hidden,
             "both switches reach the settings file"
         );
 
-        call_availability(
-            "away",
-            json!({"on": false}),
-            &mut roster,
-            &mut lives,
-            &rules,
-            &mut queued,
-        );
-        apply_switches(&mut queued, &mut roster, &rules, &settings, &path);
-        assert!(!rules.lock().unwrap().is_away());
-        assert!(
-            !crate::settings::Settings::load(&path).hidden,
-            "comes back, and says so on disk"
-        );
+        fx.call("away", json!({"on": false}));
+        fx.apply();
+        assert!(!fx.rules.lock().unwrap().is_away());
+        assert!(!fx.saved().hidden, "comes back, and says so on disk");
     }
 
     #[test]
     fn a_click_in_the_same_tick_is_never_undone_by_a_queued_switch() {
-        let (mut roster, mut lives, path) = availability_fixture();
-        let id = lives[0].id.clone();
-        let rules = Mutex::new(HideRules::default());
-        let settings = Mutex::new(crate::settings::Settings::default());
-        let mut queued = Vec::new();
-        call_availability(
-            "do_not_disturb",
-            json!({"on": true}),
-            &mut roster,
-            &mut lives,
-            &rules,
-            &mut queued,
-        );
-        call_availability(
-            "away",
-            json!({"on": true}),
-            &mut roster,
-            &mut lives,
-            &rules,
-            &mut queued,
-        );
+        let mut fx = AvailabilityFixture::new();
+        fx.call("do_not_disturb", json!({"on": true}));
+        fx.call("away", json!({"on": true}));
 
         // The user turns both on from the menu before the queue runs.
-        set_do_not_disturb(&mut roster, &id, true, &settings, &path);
-        assert_eq!(set_away(&rules, true, &settings, &path), MenuEffect::Hide);
+        let id = fx.id();
+        set_do_not_disturb(&mut fx.roster, &id, true, &fx.settings, &fx.path);
+        assert_eq!(
+            set_away(&fx.rules, true, &fx.settings, &fx.path),
+            MenuEffect::Hide
+        );
 
-        let effects = apply_switches(&mut queued, &mut roster, &rules, &settings, &path);
+        let effects = fx.apply();
         assert!(
-            roster.get(&id).expect("pip").do_not_disturb(),
+            fx.roster.get(&id).expect("pip").do_not_disturb(),
             "still on, not toggled back off"
         );
-        assert!(rules.lock().unwrap().is_away(), "still away");
-        assert!(effects
-            .iter()
-            .all(|(_, effect)| *effect == MenuEffect::None));
+        assert!(fx.rules.lock().unwrap().is_away(), "still away");
+        assert!(effects.iter().all(|effect| *effect == MenuEffect::None));
     }
 
     fn instance_state(id: &str, director: &model::DirectorSettings) -> InstanceState {

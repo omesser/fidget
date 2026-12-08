@@ -4329,7 +4329,6 @@ fn apply_menu_action(
     MenuEffect::None
 }
 
-/// What a menu click asks of the frame loop beyond the action itself.
 /// One Instance's Do Not Disturb, saved as the setting. The context menu's
 /// toggle and the do_not_disturb tool both land here.
 fn set_do_not_disturb(
@@ -4351,7 +4350,7 @@ fn set_do_not_disturb(
         drop(guard);
         persist_settings(settings, settings_path);
     }
-    eprintln!("menu: DND {}", if on { "on" } else { "off" });
+    eprintln!("switch: DND {}", if on { "on" } else { "off" });
 }
 
 /// Go away or come back, saved as the setting. The context menu's Go away and
@@ -4377,7 +4376,7 @@ fn set_away(
     if saved {
         persist_settings(settings, settings_path);
     }
-    eprintln!("menu: {}", if away { "away" } else { "back" });
+    eprintln!("switch: {}", if away { "away" } else { "back" });
     if away {
         MenuEffect::Hide
     } else {
@@ -4385,6 +4384,7 @@ fn set_away(
     }
 }
 
+/// What a menu click asks of the frame loop beyond the action itself.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum MenuEffect {
     None,
