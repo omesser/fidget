@@ -24,6 +24,12 @@ export function untilWake(ms) {
   return mins < 60 ? `${mins}m` : `${Math.ceil(mins / 60)}h`;
 }
 
+// Writes `wake in 4m`, so a reader new to the bar sees a countdown. `wake due`
+// and `wake —` need no `in`.
+function wakeLabel(countdown) {
+  return countdown === "due" || countdown === NONE ? `wake ${countdown}` : `wake in ${countdown}`;
+}
+
 // The Shell's key for who owns the art on screen, as the label the bar
 // shows. Exact and case-sensitive, since the labels are the vocabulary.
 const SOURCE_LABELS = {
@@ -49,7 +55,7 @@ export function statusCells(status, msLeft) {
     facing: status ? (status.facing < 0 ? "←" : "→") : "",
     // One fact, not both. This cell held the widest pair, and a wake resets
     // the countdown, so under a turn on the wire it is always the full wait.
-    director: status?.thinking ? "thinking" : `wake ${untilWake(status ? msLeft : null)}`,
+    director: status?.thinking ? "thinking" : wakeLabel(untilWake(status ? msLeft : null)),
     happened: status?.happened ?? NONE,
     // A dash until a push names a source this window knows. Never a guess.
     source: SOURCE_LABELS[status?.source] ?? NONE,

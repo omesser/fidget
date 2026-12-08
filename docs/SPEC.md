@@ -230,6 +230,9 @@ README's Harness Support table says which Harnesses have memory and how Fidget s
 70. As a user, I want ambient Director wakes to stay cheap — backoff, and none while
     the display is asleep — so that liveliness does not mean a heartbeat bill.
 71. As a user, I want Fidget to update itself, so that I do not have to track releases.
+72. As a user, I want the character to choose when it next wakes on its own, and to turn on
+    Do Not Disturb or go away by itself, so that I do not have to use the menu for that.
+    The menu, and anything I say to the character, still override its choice.
 
 ## Implementation Decisions
 
@@ -485,6 +488,8 @@ Fidget exposes an MCP server. Tool surface, by responsibility:
   [ADR-0031](./adr/0031-drop-capture-tiers.md)).
 - **Identity** — list Character Instances and their names.
 - **Placement** — report connected displays and where each Instance sits on them.
+- **Availability** — read and set when the character next wakes on its own, its Do Not
+  Disturb, and Go away, through the same actions as the context menu.
 
 There is no tool that posts mouse or keyboard events. Fidget ships no Executor. See
 [ADR-0003](./adr/0003-no-executor-harness-owns-desktop-control.md).

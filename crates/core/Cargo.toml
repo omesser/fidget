@@ -17,6 +17,9 @@ serde_json = "1"
 # Known OS data directories. Not a window-server binding: settings and logs
 # live in Application Support so a reboot does not wipe them.
 dirs = "7"
+# Local time with its UTC offset on every platform, for next_wake. file-rotate
+# already pulls it into the tree.
+jiff = "1"
 
 # Local civil time for the Free tier. One `localtime_r` call. Not a
 # window-server binding; Windows is out of v1 and does not use this.

@@ -40,7 +40,7 @@ test("a push fills every cell", () => {
   assert.equal(cells.state, "Grounded");
   assert.equal(cells.happened, "poked");
   assert.equal(cells.facing, "→");
-  assert.equal(cells.director, "wake 12s");
+  assert.equal(cells.director, "wake in 12s");
 });
 
 test("the Engine's own moments draw a dash, not a blank", () => {

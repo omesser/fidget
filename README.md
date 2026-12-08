@@ -388,7 +388,7 @@ Tools each harness keeps under ACP, session and auth behavior, and per-harness s
 
 Fidget attaches to a Harness over ACP on stdio. The Harness calls back over MCP, on the route the [MCP transport column](./docs/harness.md#harness-support) describes. [harness.md](./docs/harness.md#mcp-server) has the transport details.
 
-**Seven tools** from `crates/core/src/dispatch.rs`. The opening turn of the Character Prompt tells the model to use the tools it has, without naming them, so this table stays the only catalog (#917). There is no tool for saying something: a Character says things only in its reply (ADR-0040).
+**Ten tools** from `crates/core/src/dispatch.rs`. The opening turn of the Character Prompt tells the model to use the tools it has, without naming them, so this table stays the only catalog (#917). There is no tool for saying something: a Character says things only in its reply (ADR-0040).
 
 | Tool | Category | What it does |
 |---|---|---|
@@ -399,6 +399,9 @@ Fidget attaches to a Harness over ACP on stdio. The Harness calls back over MCP,
 | `list_instances` | Identity | List Character Instances: id, name, and the three Character Prompt layers |
 | `whereabouts` | Placement | Which display each Instance is on, the other displays, and its feet in that display. Each display includes its name when the platform has one, its origin, and its size, in logical points |
 | `caffeinate` | Power | Keep the computer awake until turned off or Fidget quits, and say what keeps it awake |
+| `next_wake` | Availability | Read or set when the Instance next wakes on its own, as an ISO 8601 date and time, 1 minute to 24 hours ahead. Answers in local time with its UTC offset. Addressing the Character resets the wait to its starting value |
+| `do_not_disturb` | Availability | Read or set the Instance's Do Not Disturb, as its context menu does |
+| `away` | Availability | Read or set Go away and Come back for every Instance, as the context menu does |
 
 Every tool takes an optional `instance_id`. Each Character Instance has its own Harness session, and that session's opening turn names its id, so `play_behavior` lands on the Instance whose session called it. An id no running Instance has is refused.
 

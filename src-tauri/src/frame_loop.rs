@@ -8,7 +8,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use fidget_core::character::IdleBeat;
 use fidget_core::director::{self, Context, Happened, Lately, Wake};
 use fidget_core::dispatch::{
-    dispatch, DenyList, DispatchContext, FeetAt, InstanceInfo, PlacementQuery,
+    dispatch, AvailabilityHandle, DenyList, DispatchContext, FeetAt, InstanceInfo, PlacementQuery,
 };
 use fidget_core::engine::{BehaviorProposal, DigitAnimation, State, Verb};
 use fidget_core::input::press_target;
@@ -43,6 +43,7 @@ use super::{
     ENGINE_TICK, FRAME_EVENT, MENU_HOLD_TIMEOUT, SENSE_INTERVAL,
 };
 use super::{caffeinate_frame, emit_chat_notice};
+use super::{set_away, set_do_not_disturb};
 
 /// How long an overlay may go without being told anything.
 /// A webview that begins listening mid-silence hears nothing until the sprite
@@ -397,6 +398,9 @@ pub(crate) fn run_frame_loop(
         let activity_source = platform::activity_source();
         let mut since_sense = Duration::ZERO;
         let mut last_activity: Option<Activity> = None;
+        // Do Not Disturb and Go away states that availability tools requested.
+        // The next tick applies them with the setters the context menu uses.
+        let mut queued_switches: Vec<(Switch, bool)> = Vec::new();
 
         // One click-through flag per overlay, `None` until that overlay's first
         // decision so the first tick always applies.
@@ -939,7 +943,7 @@ pub(crate) fn run_frame_loop(
             // Which Instance a click belongs to is decided by which one's menu
             // carries the id, not by which one the cursor is over: the sprite is
             // free to have walked out from under its own menu.
-            let picked: Vec<(InstanceId, menu::MenuAction)> = chosen
+            let mut picked: Vec<(InstanceId, menu::MenuAction)> = chosen
                 .iter()
                 .filter_map(|id| {
                     lives.iter().find_map(|live| {
@@ -950,6 +954,23 @@ pub(crate) fn run_frame_loop(
                     })
                 })
                 .collect();
+            // Tray clicks have no menu_hold: the same ids land here, and the
+            // first Instance is the one they apply to when nobody's menu is open.
+            if picked.is_empty() {
+                let target = lives
+                    .first()
+                    .map(|live| live.id.clone())
+                    .unwrap_or_default();
+                for id in &chosen {
+                    match tray_actions.get(id) {
+                        Some(action) => picked.push((target.clone(), action.clone())),
+                        // Tray Quit ids carry a draw generation, so every
+                        // Quit lands here. Other ids outlive a rebuild: one
+                        // here is a row the current draw no longer has.
+                        None => eprintln!("menu: {id} is on no open menu"),
+                    }
+                }
+            }
 
             for (id, action) in &picked {
                 let effect = apply_menu_action(
@@ -980,54 +1001,26 @@ pub(crate) fn run_frame_loop(
                     &displays.frames,
                 );
             }
-            let mut menu_acted = !picked.is_empty();
-
-            // Tray clicks have no menu_hold: the same ids land here, and the
-            // first Instance is the one they apply to when nobody's menu is open.
-            if picked.is_empty() {
-                for id in &chosen {
-                    if let Some(action) = tray_actions.get(id).cloned() {
-                        let target = lives
-                            .first()
-                            .map(|live| live.id.clone())
-                            .unwrap_or_default();
-                        let effect = apply_menu_action(
-                            action,
-                            &mut roster,
-                            &mut lives,
-                            &mut slots,
-                            &target,
-                            &rules,
-                            &settings,
-                            &settings_path,
-                            &characters,
-                            &mut config,
-                            &director,
-                            &inspect,
-                            &app,
-                            cursor_points,
-                            &displays.frames,
-                            &displays.usable_frames,
-                        );
-                        take_menu_effect(
-                            effect,
-                            &app,
-                            &mut session,
-                            &mut roster,
-                            &mut lives,
-                            &target,
-                            &displays.frames,
-                        );
-                        menu_acted = true;
-                    } else {
-                        // Tray Quit ids carry a draw generation, so every
-                        // Quit lands here. Other ids outlive a rebuild: one
-                        // here is a row the current draw no longer has.
-                        eprintln!("menu: {id} is on no open menu");
-                    }
-                }
+            let any_switch_queued = !queued_switches.is_empty();
+            let went_away = apply_switches(
+                &mut queued_switches,
+                &mut roster,
+                &rules,
+                &settings,
+                &settings_path,
+            );
+            if went_away {
+                // `take_menu_effect` does the same for the menu's Go away.
+                end_possession(
+                    &app,
+                    &mut session,
+                    &mut roster,
+                    &mut lives,
+                    possession::Release::Hide,
+                );
             }
-            if menu_acted {
+            let acted = !picked.is_empty() || any_switch_queued;
+            if acted {
                 // Sprite and tray share this persist so a rename survives restart.
                 remember_instances(&roster, &settings, &settings_path);
             }
@@ -1194,9 +1187,9 @@ pub(crate) fn run_frame_loop(
             }
             publish_instances(&roster, &instance_rows);
             // After publish so the Settings roster reads the post-switch
-            // InstanceRow, not the one from last tick. Menu-driven switches
-            // never set `settings_ops`.
-            if settings_ops || menu_acted {
+            // InstanceRow, not the one from last tick. Menu clicks and tool
+            // switches never set `settings_ops`.
+            if settings_ops || acted {
                 let handle = app.clone();
                 let _ = app.run_on_main_thread(move || {
                     platform::refresh_settings(&handle);
@@ -1423,6 +1416,14 @@ pub(crate) fn run_frame_loop(
                     .lock()
                     .map(|settings| settings.excluded_applications.clone())
                     .unwrap_or_default();
+                let mut availability = Availability::read(
+                    &mut lives,
+                    &roster,
+                    &rules,
+                    &config,
+                    last_activity.as_ref(),
+                    &mut queued_switches,
+                );
                 answer_tool_call(
                     call,
                     &mut roster,
@@ -1431,6 +1432,7 @@ pub(crate) fn run_frame_loop(
                     excluded,
                     &displays,
                     Some(&mut caffeinate_switch),
+                    Some(&mut availability),
                 );
             }
             let (caffeinate_fact, caffeinate_drawn) = {
@@ -2471,22 +2473,12 @@ pub(crate) fn run_frame_loop(
                     // may skip an Instance silently.
                     continue;
                 };
-                // Pushed on change, like the trace. `proactive_coming` is
-                // `session_due`'s proactive arm, so the bar counts down only
-                // to a wake that is coming.
-                let proactive_coming = config.enabled
-                    && config.proactive_allowed
-                    && live.model.is_some()
-                    && !instance.do_not_disturb()
-                    && !last_activity
-                        .as_ref()
-                        .is_some_and(|activity| activity.displays_asleep);
-                let wake_ms = proactive_coming.then(|| {
-                    live.pace
-                        .wait()
-                        .saturating_sub(live.since_proactive)
-                        .as_millis() as u64
-                });
+                // Pushed on change, like the trace. `wake_blocker` checks every
+                // condition that blocks a proactive wake, so the bar counts down
+                // only to a wake that will fire.
+                let proactive_coming =
+                    wake_blocker(&config, live, instance, last_activity.as_ref()).is_none();
+                let wake_ms = proactive_coming.then(|| live.next_wake_in().as_millis() as u64);
                 let status = chat_status(&frame, drawn.animation, live.happened_last, thinking);
                 // Asks whether the deadline moved — a wake landing, the pace
                 // growing under it — not whether it ran down, which it does
@@ -3441,16 +3433,177 @@ fn retarget_for_settings(
     );
 }
 
+/// Returns the reason an Instance will get no proactive wake, or `None` when one
+/// will fire. It checks the frame loop's conditions, wakes enabled and a model,
+/// then `session_due`'s. The countdown bar and `next_wake` both call it.
+fn wake_blocker(
+    config: &model::DirectorConfig,
+    live: &InstanceState,
+    instance: &fidget_core::roster::Instance,
+    activity: Option<&Activity>,
+) -> Option<&'static str> {
+    if !config.enabled {
+        return Some("wakes_off");
+    }
+    if live.model.is_none() {
+        return Some("no_model");
+    }
+    let Some(activity) = activity else {
+        return Some("not_sensed_yet");
+    };
+    director::proactive_wake_blocker(
+        activity.displays_asleep,
+        instance.do_not_disturb(),
+        instance.possessed(),
+        config.proactive_allowed,
+    )
+}
+
+/// A switch an availability tool sets: one Instance's Do Not Disturb, or Go
+/// away for all of them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Switch {
+    DoNotDisturb(InstanceId),
+    Away,
+}
+
+/// Applies the states availability tools requested, and returns whether the
+/// Characters just went away. The frame loop calls it after the tick's clicks,
+/// and each setter changes only a state that differs, so a tool never reverses a click.
+fn apply_switches(
+    queued: &mut Vec<(Switch, bool)>,
+    roster: &mut Roster,
+    rules: &Mutex<HideRules>,
+    settings: &Mutex<super::Settings>,
+    settings_path: &std::path::Path,
+) -> bool {
+    let mut went_away = false;
+    for (switch, on) in queued.drain(..) {
+        match switch {
+            Switch::DoNotDisturb(id) => {
+                set_do_not_disturb(roster, &id, on, settings, settings_path)
+            }
+            Switch::Away => {
+                went_away |= set_away(rules, on, settings, settings_path) == MenuEffect::Hide
+            }
+        }
+    }
+    went_away
+}
+
+/// The frame-loop state the availability tools read and change. `read` copies
+/// it before each call. A switch request goes into a queue, and the next tick
+/// applies it with the setters the context menu uses.
+struct Availability<'a> {
+    lives: &'a mut [InstanceState],
+    instances: Vec<InstanceAvailability>,
+    away: bool,
+    queued: &'a mut Vec<(Switch, bool)>,
+}
+
+/// One Instance's Do Not Disturb, and the reason it will get no proactive
+/// wake, as read before an availability tool call.
+struct InstanceAvailability {
+    id: InstanceId,
+    do_not_disturb: bool,
+    wake_blocker: Option<&'static str>,
+}
+
+impl<'a> Availability<'a> {
+    /// Copies each Instance's Do Not Disturb, the reason it will get no
+    /// proactive wake, and Go away, before a call.
+    fn read(
+        lives: &'a mut [InstanceState],
+        roster: &Roster,
+        rules: &Mutex<HideRules>,
+        config: &model::DirectorConfig,
+        activity: Option<&Activity>,
+        queued: &'a mut Vec<(Switch, bool)>,
+    ) -> Self {
+        let instances = lives
+            .iter()
+            .filter_map(|live| {
+                let instance = roster.get(&live.id)?;
+                Some(InstanceAvailability {
+                    id: live.id.clone(),
+                    do_not_disturb: instance.do_not_disturb(),
+                    wake_blocker: wake_blocker(config, live, instance, activity),
+                })
+            })
+            .collect();
+        Self {
+            away: rules.lock().is_ok_and(|rules| rules.is_away()),
+            lives,
+            instances,
+            queued,
+        }
+    }
+
+    /// Reads or sets one switch. A state already queued this tick counts as the
+    /// current one, and a new request replaces it.
+    fn read_or_queue(&mut self, switch: Switch, current: bool, on: Option<bool>) -> bool {
+        let effective = self
+            .queued
+            .iter()
+            .find(|(queued, _)| *queued == switch)
+            .map_or(current, |(_, on)| *on);
+        let Some(on) = on.filter(|on| *on != effective) else {
+            return effective;
+        };
+        self.queued.retain(|(queued, _)| *queued != switch);
+        self.queued.push((switch, on));
+        on
+    }
+}
+
+impl AvailabilityHandle for Availability<'_> {
+    fn next_wake(
+        &mut self,
+        instance: &str,
+        delay: Option<Duration>,
+    ) -> Result<Duration, &'static str> {
+        let Some((read, live)) = self
+            .instances
+            .iter()
+            .find(|read| read.id == instance)
+            .zip(self.lives.iter_mut().find(|live| live.id == instance))
+        else {
+            return Err("not_running");
+        };
+        if let Some(delay) = delay {
+            live.set_next_wake_in(delay);
+        }
+        match read.wake_blocker {
+            Some(why) => Err(why),
+            None => Ok(live.next_wake_in()),
+        }
+    }
+
+    fn do_not_disturb(&mut self, instance: &str, on: Option<bool>) -> bool {
+        let current = self
+            .instances
+            .iter()
+            .any(|read| read.id == instance && read.do_not_disturb);
+        self.read_or_queue(Switch::DoNotDisturb(instance.to_string()), current, on)
+    }
+
+    fn away(&mut self, on: Option<bool>) -> bool {
+        self.read_or_queue(Switch::Away, self.away, on)
+    }
+}
+
 /// Dispatch one `tools/call` against the live Instances, not stubs, and answer
 /// it, so a `play_behavior` changes what the sprite plays.
-fn answer_tool_call(
+#[allow(clippy::too_many_arguments)]
+fn answer_tool_call<'c>(
     call: mcp_http::Call,
     roster: &mut Roster,
     characters: &std::collections::BTreeMap<String, Arc<fidget_core::character::Character>>,
     source: &dyn WindowSource,
     excluded_applications: Vec<String>,
     displays: &platform::Displays,
-    caffeinate: Option<&mut dyn fidget_core::caffeinate::CaffeinateHandle>,
+    caffeinate: Option<&'c mut dyn fidget_core::caffeinate::CaffeinateHandle>,
+    availability: Option<&'c mut dyn AvailabilityHandle>,
 ) {
     let watched = crate::names_hint::live().watching(source);
     // The layers the Prompt tab shows, so a session opened mid-run can read
@@ -3513,6 +3666,7 @@ fn answer_tool_call(
             instances: &spots,
         },
         caffeinate,
+        availability,
         animation_source: fidget_core::engine::AnimationSource::AiMcp,
     };
     let _ = call
@@ -3863,6 +4017,7 @@ mod tests {
             Vec::new(),
             &platform::Displays::default(),
             None,
+            None,
         );
         let result = answers
             .recv()
@@ -3943,6 +4098,7 @@ mod tests {
             Vec::new(),
             &platform::Displays::default(),
             None,
+            None,
         );
         let result = answers
             .recv()
@@ -4003,6 +4159,7 @@ mod tests {
             &EmptyDesktop,
             Vec::new(),
             &displays,
+            None,
             None,
         );
         let result = answers
@@ -4307,6 +4464,226 @@ mod tests {
                 .filter_map(|turn| turn.said)
                 .collect()
         }
+    }
+
+    #[test]
+    fn a_next_wake_set_counts_from_now_and_holds_while_no_wake_is_coming() {
+        let director = model::resolve("http://localhost:11434", "gemma4", None);
+        let mut lives = vec![
+            instance_state("a", &director),
+            instance_state("b", &director),
+        ];
+        lives[0].since_proactive = Duration::from_secs(10 * 60);
+        let mut queued = Vec::new();
+        let mut availability = Availability {
+            lives: &mut lives,
+            instances: vec![
+                InstanceAvailability {
+                    id: "a".to_string(),
+                    do_not_disturb: false,
+                    wake_blocker: None,
+                },
+                InstanceAvailability {
+                    id: "b".to_string(),
+                    do_not_disturb: true,
+                    wake_blocker: Some("do_not_disturb"),
+                },
+            ],
+            away: false,
+            queued: &mut queued,
+        };
+        let half_hour = Duration::from_secs(30 * 60);
+        assert_eq!(availability.next_wake("a", Some(half_hour)), Ok(half_hour));
+        assert_eq!(availability.next_wake("a", None), Ok(half_hour));
+        assert_eq!(
+            availability.next_wake("b", Some(half_hour)),
+            Err("do_not_disturb")
+        );
+        assert_eq!(lives[0].pace.wait(), Duration::from_secs(40 * 60));
+        assert_eq!(
+            lives[1].pace.wait(),
+            half_hour,
+            "kept for when the wake comes back"
+        );
+    }
+
+    #[test]
+    fn availability_switches_queue_one_wanted_state_each() {
+        let director = model::resolve("http://localhost:11434", "gemma4", None);
+        let mut lives = vec![instance_state("a", &director)];
+        let mut queued = Vec::new();
+        let mut availability = Availability {
+            lives: &mut lives,
+            instances: vec![InstanceAvailability {
+                id: "a".to_string(),
+                do_not_disturb: false,
+                wake_blocker: None,
+            }],
+            away: false,
+            queued: &mut queued,
+        };
+        assert!(
+            !availability.do_not_disturb("a", Some(false)),
+            "already off"
+        );
+        assert!(availability.do_not_disturb("a", Some(true)));
+        assert!(
+            availability.do_not_disturb("a", Some(true)),
+            "the queued switch counts"
+        );
+        assert!(availability.do_not_disturb("a", None));
+        assert!(availability.away(Some(true)));
+        assert!(
+            !availability.away(Some(false)),
+            "comes back before the tick"
+        );
+        assert_eq!(
+            queued,
+            [
+                (Switch::DoNotDisturb("a".to_string()), true),
+                (Switch::Away, false),
+            ],
+            "one state per switch, the last one asked for"
+        );
+    }
+
+    /// What the frame loop holds around an availability tool call: a roster of
+    /// one, its live state, the hide rules, and settings with the file they save to.
+    struct AvailabilityFixture {
+        roster: Roster,
+        lives: Vec<InstanceState>,
+        rules: Mutex<HideRules>,
+        settings: Mutex<crate::settings::Settings>,
+        path: std::path::PathBuf,
+        queued: Vec<(Switch, bool)>,
+    }
+
+    impl AvailabilityFixture {
+        fn new() -> Self {
+            let mut roster = Roster::new();
+            let id = roster.spawn(
+                &character(),
+                "Pip".to_string(),
+                Point { x: 100.0, y: 100.0 },
+            );
+            let director = model::resolve("http://localhost:11434", "gemma4", None);
+            let dir =
+                std::env::temp_dir().join(format!("fidget-availability-{}", uuid::Uuid::new_v4()));
+            std::fs::create_dir_all(&dir).expect("temp dir");
+            Self {
+                roster,
+                lives: vec![instance_state(&id, &director)],
+                rules: Mutex::new(HideRules::default()),
+                settings: Mutex::new(crate::settings::Settings::default()),
+                path: dir.join("settings.json"),
+                queued: Vec::new(),
+            }
+        }
+
+        fn id(&self) -> InstanceId {
+            self.lives[0].id.clone()
+        }
+
+        /// One `tools/call` through `answer_tool_call`, with the handle the
+        /// frame loop builds.
+        fn call(&mut self, tool: &str, arguments: serde_json::Value) -> serde_json::Value {
+            let director = model::resolve("http://localhost:11434", "gemma4", None);
+            let config = model::config_from(&director, harness::test_attached());
+            let mut availability = Availability::read(
+                &mut self.lives,
+                &self.roster,
+                &self.rules,
+                &config,
+                None,
+                &mut self.queued,
+            );
+            let (reply, answers) = mpsc::channel();
+            answer_tool_call(
+                mcp_http::Call {
+                    tool: tool.to_string(),
+                    arguments,
+                    reply,
+                },
+                &mut self.roster,
+                &std::collections::BTreeMap::new(),
+                &EmptyDesktop,
+                Vec::new(),
+                &platform::Displays::default(),
+                None,
+                Some(&mut availability),
+            );
+            answers.recv().expect("answered").expect(tool)
+        }
+
+        /// Runs `apply_switches`, as the next tick does.
+        fn apply(&mut self) -> bool {
+            apply_switches(
+                &mut self.queued,
+                &mut self.roster,
+                &self.rules,
+                &self.settings,
+                &self.path,
+            )
+        }
+
+        fn saved(&self) -> crate::settings::Settings {
+            crate::settings::Settings::load(&self.path)
+        }
+    }
+
+    #[test]
+    fn availability_tools_switch_the_instance_and_save_the_settings_as_the_menu_does() {
+        let mut fx = AvailabilityFixture::new();
+        assert_eq!(
+            fx.call("do_not_disturb", json!({"on": true})),
+            json!({"on": true})
+        );
+        assert_eq!(fx.call("away", json!({"on": true})), json!({"away": true}));
+
+        assert!(
+            fx.apply(),
+            "going away ends possession, as the menu's Go away does"
+        );
+        assert!(fx.roster.get(&fx.id()).expect("pip").do_not_disturb());
+        assert!(fx.rules.lock().unwrap().is_away());
+        let saved = fx.saved();
+        assert!(
+            saved.do_not_disturb && saved.hidden,
+            "both switches reach the settings file"
+        );
+
+        fx.call("away", json!({"on": false}));
+        fx.call("do_not_disturb", json!({"on": false}));
+        assert!(!fx.apply(), "coming back hides nothing");
+        assert!(!fx.rules.lock().unwrap().is_away());
+        assert!(!fx.roster.get(&fx.id()).expect("pip").do_not_disturb());
+        let saved = fx.saved();
+        assert!(
+            !saved.hidden && !saved.do_not_disturb,
+            "both switch back, and say so on disk"
+        );
+    }
+
+    #[test]
+    fn a_click_in_the_same_tick_is_never_undone_by_a_queued_switch() {
+        let mut fx = AvailabilityFixture::new();
+        fx.call("do_not_disturb", json!({"on": true}));
+        fx.call("away", json!({"on": true}));
+
+        // The user turns both on from the menu before the queue runs.
+        let id = fx.id();
+        set_do_not_disturb(&mut fx.roster, &id, true, &fx.settings, &fx.path);
+        assert_eq!(
+            set_away(&fx.rules, true, &fx.settings, &fx.path),
+            MenuEffect::Hide
+        );
+
+        assert!(!fx.apply(), "already away, so nothing new to hide");
+        assert!(
+            fx.roster.get(&id).expect("pip").do_not_disturb(),
+            "still on, not toggled back off"
+        );
+        assert!(fx.rules.lock().unwrap().is_away(), "still away");
     }
 
     fn instance_state(id: &str, director: &model::DirectorSettings) -> InstanceState {

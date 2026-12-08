@@ -857,6 +857,12 @@ impl Pace {
         self.wait
     }
 
+    /// Sets how long after the last proactive wake the next one fires. The
+    /// value may exceed `CAP`, and the next `after_ambient` caps it again.
+    pub fn set_wait(&mut self, wait: Duration) {
+        self.wait = wait;
+    }
+
     pub fn after_ambient(&mut self) {
         let factor = self.base.saturating_pow(self.power).max(1);
         self.wait = self.wait.saturating_mul(factor).min(Self::CAP);
@@ -912,10 +918,32 @@ pub fn session_due(
     if addressed {
         return true;
     }
-    if do_not_disturb || possessed {
-        return false;
-    }
-    proactive_allowed && since_proactive >= pace.wait()
+    proactive_wake_blocker(
+        displays_asleep,
+        do_not_disturb,
+        possessed,
+        proactive_allowed,
+    )
+    .is_none()
+        && since_proactive >= pace.wait()
+}
+
+/// The reason `session_due` will not fire a proactive wake, or `None` when it
+/// fires one as soon as `since_proactive` reaches the pace's wait.
+pub fn proactive_wake_blocker(
+    displays_asleep: bool,
+    do_not_disturb: bool,
+    possessed: bool,
+    proactive_allowed: bool,
+) -> Option<&'static str> {
+    [
+        (!proactive_allowed, "wakes_off"),
+        (do_not_disturb, "do_not_disturb"),
+        (possessed, "possessed"),
+        (displays_asleep, "displays_asleep"),
+    ]
+    .into_iter()
+    .find_map(|(holds, why)| holds.then_some(why))
 }
 
 /// The reply was not a Behavior name. Fall back instead of guessing.
@@ -1638,6 +1666,30 @@ mod tests {
         let mut steep = Pace::with_growth(Duration::from_secs(60), 2, 2);
         steep.after_ambient();
         assert_eq!(steep.wait(), Duration::from_secs(240), "60 * 2^2");
+    }
+
+    #[test]
+    fn a_set_wait_holds_past_the_cap_then_backs_off_as_usual() {
+        let mut pace = Pace::with_growth(Duration::from_secs(60), 3, 1);
+        pace.set_wait(Duration::from_secs(24 * 60 * 60));
+        assert_eq!(pace.wait(), Duration::from_secs(24 * 60 * 60));
+        pace.after_ambient();
+        assert_eq!(pace.wait(), Pace::CAP);
+
+        pace.set_wait(Duration::from_secs(5 * 60));
+        pace.after_ambient();
+        assert_eq!(
+            pace.wait(),
+            Duration::from_secs(15 * 60),
+            "grows from the set wait"
+        );
+        pace.set_wait(Duration::from_secs(5 * 60));
+        pace.after_reactive();
+        assert_eq!(
+            pace.wait(),
+            Duration::from_secs(60),
+            "the user starts it over"
+        );
     }
 
     #[test]

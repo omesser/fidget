@@ -4,6 +4,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::num::NonZeroU32;
+use std::time::Duration;
 
 use crate::caffeinate::{CaffeinateHandle, Fact};
 use crate::display;
@@ -59,10 +60,35 @@ pub struct DispatchContext<'a, 'c> {
     /// Its own lifetime, because Caffeinate outlives this call's window lists.
     /// `None` where this build has no Caffeinate, and the tool errors.
     pub caffeinate: Option<&'c mut dyn CaffeinateHandle>,
+    /// `None` when no app is running, and the availability tools then return
+    /// an error.
+    pub availability: Option<&'c mut dyn AvailabilityHandle>,
     /// Who an Expression from this call is attributed to. The code that
     /// builds the context says so, never the tool's arguments, and the label
     /// grants nothing: it is the request's route, not an authenticated author.
     pub animation_source: AnimationSource,
+}
+
+/// Reads and sets an Instance's next proactive wake, its Do Not Disturb, and
+/// Go away. Each method reads when its argument is `None`, sets it otherwise,
+/// and returns the state after the call.
+pub trait AvailabilityHandle {
+    /// Now, in the user's time zone.
+    fn now(&self) -> jiff::ZonedDateTime {
+        jiff::ZonedDateTime::now()
+    }
+    /// Returns the time left until the Instance's next proactive wake, or the
+    /// reason none will fire. `Some(delay)` first moves that wake to `delay` from now.
+    fn next_wake(
+        &mut self,
+        instance: &str,
+        delay: Option<Duration>,
+    ) -> Result<Duration, &'static str>;
+    /// Returns whether the Instance has Do Not Disturb on. `Some(on)` first sets it.
+    fn do_not_disturb(&mut self, instance: &str, on: Option<bool>) -> bool;
+    /// Returns whether every Instance is away. `Some(true)` first goes away, and
+    /// `Some(false)` first comes back.
+    fn away(&mut self, on: Option<bool>) -> bool;
 }
 
 /// Reborrow a taken handle for one call. `as_deref_mut` on `Option<&mut dyn>`
@@ -313,11 +339,154 @@ pub fn dispatch(
                 }),
             }
         }
+        "next_wake" => {
+            #[derive(Deserialize)]
+            struct Args {
+                #[serde(default)]
+                instance_id: Option<String>,
+                #[serde(default)]
+                at: Option<String>,
+            }
+            let args: Args = parse_args(arguments, tool_name)?;
+            let instance = target_instance_id(args.instance_id, context.roster)?;
+            let availability = availability_handle(context)?;
+            let now = availability.now();
+            let delay = args.at.map(|at| delay_until(&at, &now)).transpose()?;
+            let mut answer = serde_json::json!({ "now": format_local_time(&now) });
+            match availability.next_wake(&instance, delay) {
+                Ok(time_left) => {
+                    answer["next_wake"] =
+                        format_local_time(&now.checked_add(time_left).map_err(execution_failed)?)
+                            .into()
+                }
+                Err(why) => {
+                    answer["next_wake"] = Value::Null;
+                    answer["why_none"] = why.into();
+                }
+            }
+            Ok(answer)
+        }
+        "do_not_disturb" => {
+            #[derive(Deserialize)]
+            struct Args {
+                #[serde(default)]
+                instance_id: Option<String>,
+                on: Option<bool>,
+            }
+            let args: Args = parse_args(arguments, tool_name)?;
+            let instance = target_instance_id(args.instance_id, context.roster)?;
+            let on = availability_handle(context)?.do_not_disturb(&instance, args.on);
+            Ok(serde_json::json!({ "on": on }))
+        }
+        "away" => {
+            #[derive(Deserialize)]
+            struct Args {
+                on: Option<bool>,
+            }
+            let args: Args = parse_args(arguments, tool_name)?;
+            let away = availability_handle(context)?.away(args.on);
+            Ok(serde_json::json!({ "away": away }))
+        }
         _ => Err(DispatchError {
             code: ErrorCode::UnknownTool,
             message: format!("Unknown tool: {}", tool_name),
         }),
     }
+}
+
+/// The shortest and longest delay `next_wake` accepts. The minimum stops a model
+/// from waking itself every few seconds, and the maximum stops it from turning
+/// off its own proactive wakes for days.
+const WAKE_DELAY_RANGE: std::ops::RangeInclusive<Duration> =
+    Duration::from_secs(60)..=Duration::from_secs(24 * 60 * 60);
+
+/// `WAKE_DELAY_RANGE` in words, for the schema and the refusal.
+fn wake_delay_range_text() -> String {
+    format!(
+        "between {} minute and {} hours from now",
+        WAKE_DELAY_RANGE.start().as_secs() / 60,
+        WAKE_DELAY_RANGE.end().as_secs() / (60 * 60)
+    )
+}
+
+fn execution_failed(error: impl std::fmt::Display) -> DispatchError {
+    DispatchError {
+        code: ErrorCode::ExecutionFailed,
+        message: error.to_string(),
+    }
+}
+
+fn invalid_arguments(message: String) -> DispatchError {
+    DispatchError {
+        code: ErrorCode::InvalidArguments,
+        message,
+    }
+}
+
+fn availability_handle<'h>(
+    context: &'h mut DispatchContext,
+) -> Result<&'h mut dyn AvailabilityHandle, DispatchError> {
+    match context.availability.as_mut() {
+        Some(handle) => Ok(&mut **handle),
+        None => Err(execution_failed("No live connection to the running app.")),
+    }
+}
+
+/// The Instance an availability tool acts on.
+fn target_instance_id(
+    id: Option<String>,
+    roster: &[InstanceInfo],
+) -> Result<String, DispatchError> {
+    match tools::resolve_target_instance(id.as_deref(), roster) {
+        tools::TargetResolution::Resolved(id) => Ok(id),
+        tools::TargetResolution::NoInstances => {
+            Err(execution_failed("No Character Instance is running."))
+        }
+        tools::TargetResolution::AmbiguousTarget => {
+            Err(invalid_arguments(tools::AMBIGUOUS_INSTANCE.to_string()))
+        }
+    }
+}
+
+/// Formats `at` as local time with its UTC offset, such as
+/// `2026-12-08T15:30:00+02:00`.
+fn format_local_time(at: &jiff::ZonedDateTime) -> String {
+    at.strftime("%Y-%m-%dT%H:%M:%S%:z").to_string()
+}
+
+/// Returns how long from `now` until `at`. `at` may carry a UTC offset or `Z`,
+/// a bracketed zone name, or neither, which means local time. Returns an error
+/// when the delay is outside `WAKE_DELAY_RANGE`.
+fn delay_until(at: &str, now: &jiff::ZonedDateTime) -> Result<Duration, DispatchError> {
+    let zone = now.time_zone().clone();
+    let when = at
+        .parse::<jiff::Timestamp>()
+        .map(|instant| instant.to_zoned_datetime(zone.clone()))
+        .or_else(|_| at.parse::<jiff::ZonedDateTime>())
+        .or_else(|_| {
+            at.parse::<jiff::civil::DateTime>()
+                .and_then(|local| local.to_zoned_datetime(zone))
+        })
+        .ok()
+        // jiff parses a bare date as midnight, so the input must contain a time.
+        .filter(|_| at.contains(':'))
+        .ok_or_else(|| {
+            invalid_arguments(format!(
+                "at must be an ISO 8601 date and time, such as {}. Got {at}.",
+                format_local_time(now)
+            ))
+        })?;
+    Duration::try_from(when.duration_since(now))
+        .ok()
+        .filter(|wait| WAKE_DELAY_RANGE.contains(wait))
+        .ok_or_else(|| {
+            invalid_arguments(format!(
+                "at must be {}. It is now {}, and at is {}.",
+                wake_delay_range_text(),
+                format_local_time(now),
+                format_local_time(&when)
+            ))
+        })
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -457,11 +626,60 @@ pub fn list_tools() -> Vec<ToolInfo> {
                 }
             }),
         },
+        ToolInfo {
+            name: "next_wake".to_string(),
+            description: "Read or set when this Character Instance next wakes on its own, without the user addressing it. \
+                 Omit at to read. The answer gives now and next_wake as the user's local time with its UTC offset. \
+                 next_wake is null while no such wake will fire, and why_none gives the reason, such as do_not_disturb. \
+                 A time set while next_wake is null still applies once those wakes resume. \
+                 Set it to wake later, or sooner. \
+                 After that wake, the gap between proactive wakes grows again as usual. \
+                 When the user addresses the Character or changes its wake settings, the gap resets to its starting value. \
+                 The countdown stops while the displays sleep.".to_string(),
+            input_schema: serde_json::json!({
+                "type": "object",
+                "properties": {
+                    "at": {
+                        "type": "string",
+                        "description": format!("A full ISO 8601 date and time, such as 2026-12-08T15:30:00+02:00. With a UTC offset or Z it is that instant, a zone name in brackets such as [Europe/Paris] is honoured, and with neither it is the user's local time. It must be {}. Omit it to read.", wake_delay_range_text())
+                    }
+                }
+            }),
+        },
+        ToolInfo {
+            name: "do_not_disturb".to_string(),
+            description: "Read or set Do Not Disturb for this Character Instance, as its context menu does. \
+                 While it is on, the Character makes no wakes of its own and plays no Behaviors, and it still answers the user. \
+                 Returns whether it is on.".to_string(),
+            input_schema: serde_json::json!({
+                "type": "object",
+                "properties": {
+                    "on": {
+                        "type": "boolean",
+                        "description": "true turns Do Not Disturb on and false turns it off. Omit it to read."
+                    }
+                }
+            }),
+        },
+        ToolInfo {
+            name: "away".to_string(),
+            description: "Read or set whether the Characters are away, as the context menu's Go away and Come back do. \
+                 Away hides every Character Instance until it comes back. Returns whether they are away.".to_string(),
+            input_schema: serde_json::json!({
+                "type": "object",
+                "properties": {
+                    "on": {
+                        "type": "boolean",
+                        "description": "true goes away and false comes back. Omit it to read."
+                    }
+                }
+            }),
+        },
     ];
     for tool in &mut tools {
         tool.input_schema["properties"]["instance_id"] = serde_json::json!({
             "type": "string",
-            "description": "Your Character Instance id, named in your prompt. play_behavior and move act on that Instance. Optional while only one Instance runs."
+            "description": "Your Character Instance id, named in your prompt. play_behavior, move, next_wake and do_not_disturb act on that Instance. Optional while only one Instance runs."
         });
     }
     tools
@@ -499,6 +717,7 @@ mod tests {
             expression: None,
             placement: PlacementQuery::empty(),
             caffeinate: None,
+            availability: None,
             animation_source: AnimationSource::AiMcp,
         }
     }
@@ -617,7 +836,7 @@ mod tests {
         let tools = list_tools();
         let names: Vec<_> = tools.iter().map(|t| t.name.as_str()).collect();
 
-        assert_eq!(names.len(), 7);
+        assert_eq!(names.len(), 10);
         assert!(
             !names.contains(&"speak"),
             "a Character says things only in its reply"
@@ -629,6 +848,9 @@ mod tests {
         assert!(names.contains(&"list_instances"));
         assert!(names.contains(&"whereabouts"));
         assert!(names.contains(&"caffeinate"));
+        assert!(names.contains(&"next_wake"));
+        assert!(names.contains(&"do_not_disturb"));
+        assert!(names.contains(&"away"));
     }
 
     struct ScriptedCaffeinate {
@@ -680,6 +902,254 @@ mod tests {
         assert_eq!(again, json!({ "on": true, "flags": flags }));
         assert_eq!(off, json!({ "on": false }));
         assert_eq!(caffeinate.sets, [true, true, false]);
+    }
+
+    struct ScriptedAvailability {
+        next_wake_in: Result<Duration, &'static str>,
+        sets: Vec<(String, Duration)>,
+        dnd: bool,
+        away: bool,
+    }
+
+    impl ScriptedAvailability {
+        fn with_next_wake_in(time_left: Duration) -> Self {
+            Self {
+                next_wake_in: Ok(time_left),
+                sets: Vec::new(),
+                dnd: false,
+                away: false,
+            }
+        }
+    }
+
+    impl AvailabilityHandle for ScriptedAvailability {
+        /// 15:00 at UTC+2, so local and UTC differ in every assertion.
+        fn now(&self) -> jiff::ZonedDateTime {
+            let at: jiff::Timestamp = "2026-12-08T13:00:00Z".parse().unwrap();
+            at.to_zoned_datetime(jiff::tz::TimeZone::fixed(jiff::tz::offset(2)))
+        }
+        fn next_wake(
+            &mut self,
+            instance: &str,
+            delay: Option<Duration>,
+        ) -> Result<Duration, &'static str> {
+            if let Some(delay) = delay {
+                self.sets.push((instance.to_string(), delay));
+                self.next_wake_in = self.next_wake_in.map(|_| delay);
+            }
+            self.next_wake_in
+        }
+        fn do_not_disturb(&mut self, _instance: &str, on: Option<bool>) -> bool {
+            self.dnd = on.unwrap_or(self.dnd);
+            self.dnd
+        }
+        fn away(&mut self, on: Option<bool>) -> bool {
+            self.away = on.unwrap_or(self.away);
+            self.away
+        }
+    }
+
+    fn availability_call(
+        availability: &mut ScriptedAvailability,
+        roster: &[InstanceInfo],
+        tool: &str,
+        args: serde_json::Value,
+    ) -> Result<serde_json::Value, DispatchError> {
+        let source = fake_source(vec![]);
+        let mut context = test_context(&source, roster);
+        context.availability = Some(availability);
+        dispatch(tool, args, &mut context)
+    }
+
+    fn one_instance() -> Vec<InstanceInfo> {
+        vec![InstanceInfo {
+            id: "a".to_string(),
+            name: "Ada".to_string(),
+            ..Default::default()
+        }]
+    }
+
+    #[test]
+    fn next_wake_reads_local_time_with_its_offset() {
+        let mut availability =
+            ScriptedAvailability::with_next_wake_in(Duration::from_secs(30 * 60));
+        let read = availability_call(&mut availability, &one_instance(), "next_wake", json!({}))
+            .expect("dispatch");
+        assert_eq!(
+            read,
+            json!({"now": "2026-12-08T15:00:00+02:00", "next_wake": "2026-12-08T15:30:00+02:00"})
+        );
+        assert!(availability.sets.is_empty());
+    }
+
+    #[test]
+    fn next_wake_is_null_with_the_reason_when_none_is_coming() {
+        let mut availability = ScriptedAvailability::with_next_wake_in(Duration::ZERO);
+        availability.next_wake_in = Err("do_not_disturb");
+        let read = availability_call(&mut availability, &one_instance(), "next_wake", json!({}))
+            .expect("dispatch");
+        assert_eq!(
+            read,
+            json!({"now": "2026-12-08T15:00:00+02:00", "next_wake": null, "why_none": "do_not_disturb"})
+        );
+    }
+
+    #[test]
+    fn next_wake_sets_an_instant_given_with_an_offset() {
+        let mut availability = ScriptedAvailability::with_next_wake_in(Duration::from_secs(120));
+        let answer = availability_call(
+            &mut availability,
+            &one_instance(),
+            "next_wake",
+            json!({"at": "2026-12-08T14:00:00Z"}),
+        )
+        .expect("dispatch");
+        assert_eq!(answer["next_wake"], json!("2026-12-08T16:00:00+02:00"));
+        assert_eq!(
+            availability.sets,
+            [("a".to_string(), Duration::from_secs(60 * 60))]
+        );
+    }
+
+    #[test]
+    fn next_wake_reads_a_time_without_an_offset_as_local() {
+        let mut availability = ScriptedAvailability::with_next_wake_in(Duration::from_secs(120));
+        let answer = availability_call(
+            &mut availability,
+            &one_instance(),
+            "next_wake",
+            json!({"at": "2026-12-08T15:45:00"}),
+        )
+        .expect("dispatch");
+        assert_eq!(answer["next_wake"], json!("2026-12-08T15:45:00+02:00"));
+        assert_eq!(
+            availability.sets,
+            [("a".to_string(), Duration::from_secs(45 * 60))]
+        );
+    }
+
+    #[test]
+    fn next_wake_honours_a_named_time_zone() {
+        let mut availability = ScriptedAvailability::with_next_wake_in(Duration::from_secs(120));
+        let answer = availability_call(
+            &mut availability,
+            &one_instance(),
+            "next_wake",
+            json!({"at": "2026-12-08T15:30:00[Europe/Paris]"}),
+        )
+        .expect("dispatch");
+        assert_eq!(
+            answer["next_wake"],
+            json!("2026-12-08T16:30:00+02:00"),
+            "Paris is UTC+1 in December"
+        );
+    }
+
+    #[test]
+    fn next_wake_refuses_a_time_it_cannot_read_or_out_of_range() {
+        for at in [
+            "in half an hour",
+            "2026-12-09",
+            "2026-12-08T14:59:00+02:00",
+            "2026-12-08T15:00:30+02:00",
+            "2026-12-09T15:00:01+02:00",
+        ] {
+            let mut availability =
+                ScriptedAvailability::with_next_wake_in(Duration::from_secs(120));
+            let err = availability_call(
+                &mut availability,
+                &one_instance(),
+                "next_wake",
+                json!({"at": at}),
+            )
+            .unwrap_err();
+            assert_eq!(err.code, ErrorCode::InvalidArguments, "{at}");
+            assert!(
+                err.message.contains("2026-12-08T15:00:00+02:00"),
+                "the refusal says what now is: {}",
+                err.message
+            );
+            assert!(availability.sets.is_empty(), "{at} set nothing");
+        }
+    }
+
+    #[test]
+    fn next_wake_at_the_edges_of_its_range_is_accepted() {
+        for (at, wait) in [
+            ("2026-12-08T15:01:00+02:00", 60),
+            ("2026-12-09T15:00:00+02:00", 24 * 60 * 60),
+        ] {
+            let mut availability =
+                ScriptedAvailability::with_next_wake_in(Duration::from_secs(120));
+            availability_call(
+                &mut availability,
+                &one_instance(),
+                "next_wake",
+                json!({"at": at}),
+            )
+            .expect(at);
+            assert_eq!(availability.sets[0].1, Duration::from_secs(wait), "{at}");
+        }
+    }
+
+    #[test]
+    fn availability_tools_need_an_instance_named_when_several_run() {
+        let two = [
+            InstanceInfo {
+                id: "a".to_string(),
+                ..Default::default()
+            },
+            InstanceInfo {
+                id: "b".to_string(),
+                ..Default::default()
+            },
+        ];
+        let mut availability = ScriptedAvailability::with_next_wake_in(Duration::from_secs(120));
+        for tool in ["next_wake", "do_not_disturb"] {
+            let err = availability_call(&mut availability, &two, tool, json!({})).unwrap_err();
+            assert!(
+                err.message.contains("instance_id"),
+                "{tool}: {}",
+                err.message
+            );
+        }
+        availability_call(
+            &mut availability,
+            &two,
+            "next_wake",
+            json!({"instance_id": "b", "at": "2026-12-08T15:10:00+02:00"}),
+        )
+        .expect("named");
+        assert_eq!(availability.sets[0].0, "b");
+    }
+
+    #[test]
+    fn do_not_disturb_and_away_read_when_on_is_omitted_and_set_when_present() {
+        let mut availability = ScriptedAvailability::with_next_wake_in(Duration::from_secs(120));
+        let roster = one_instance();
+        let mut call = |tool: &str, args| {
+            availability_call(&mut availability, &roster, tool, args).expect(tool)
+        };
+        assert_eq!(call("do_not_disturb", json!({})), json!({"on": false}));
+        assert_eq!(
+            call("do_not_disturb", json!({"on": true})),
+            json!({"on": true})
+        );
+        assert_eq!(call("do_not_disturb", json!({})), json!({"on": true}));
+        assert_eq!(call("away", json!({})), json!({"away": false}));
+        assert_eq!(call("away", json!({"on": true})), json!({"away": true}));
+        assert_eq!(call("away", json!({"on": false})), json!({"away": false}));
+    }
+
+    #[test]
+    fn availability_tools_without_a_handle_error() {
+        let source = fake_source(vec![]);
+        let roster = one_instance();
+        for tool in ["next_wake", "do_not_disturb", "away"] {
+            let mut context = test_context(&source, &roster);
+            let err = dispatch(tool, json!({}), &mut context).unwrap_err();
+            assert_eq!(err.code, ErrorCode::ExecutionFailed, "{tool}");
+        }
     }
 
     #[test]
@@ -976,6 +1446,7 @@ mod tests {
             expression: Some(&mut expression),
             placement: PlacementQuery::empty(),
             caffeinate: None,
+            availability: None,
             animation_source: AnimationSource::AiMcp,
         };
 
@@ -1024,6 +1495,7 @@ mod tests {
             expression: Some(&mut captured),
             placement: PlacementQuery::empty(),
             caffeinate: None,
+            availability: None,
             animation_source: AnimationSource::AiMcp,
         };
 
@@ -1085,6 +1557,7 @@ mod tests {
             expression: Some(&mut captured),
             placement: PlacementQuery::empty(),
             caffeinate: None,
+            availability: None,
             animation_source: AnimationSource::AiMcp,
         };
 
@@ -1249,6 +1722,7 @@ mod tests {
             expression: Some(&mut roster),
             placement: PlacementQuery::empty(),
             caffeinate: None,
+            availability: None,
             animation_source: AnimationSource::AiMcp,
         };
 
@@ -1332,6 +1806,7 @@ mod tests {
                 instances: &[],
             },
             caffeinate: None,
+            availability: None,
             animation_source: AnimationSource::AiMcp,
         };
         dispatch("move", arguments, &mut context)
@@ -2337,6 +2812,7 @@ mod tests {
             expression: Some(&mut roster),
             placement: PlacementQuery::empty(),
             caffeinate: None,
+            availability: None,
             animation_source: AnimationSource::AiMcp,
         };
 
@@ -2408,6 +2884,7 @@ mod tests {
             expression: Some(&mut roster),
             placement: PlacementQuery::empty(),
             caffeinate: None,
+            availability: None,
             animation_source: AnimationSource::AiMcp,
         };
 
@@ -2634,6 +3111,7 @@ mod tests {
             expression: Some(&mut live),
             placement: PlacementQuery::empty(),
             caffeinate: None,
+            availability: None,
             animation_source: AnimationSource::AiMcp,
         };
 
@@ -2669,6 +3147,7 @@ mod tests {
             expression: Some(&mut roster),
             placement: PlacementQuery::empty(),
             caffeinate: None,
+            availability: None,
             animation_source: AnimationSource::AiMcp,
         };
 
@@ -2729,6 +3208,7 @@ mod tests {
                 instances: &spots,
             },
             caffeinate: None,
+            availability: None,
             animation_source: AnimationSource::AiMcp,
         };
 

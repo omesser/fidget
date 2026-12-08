@@ -272,7 +272,7 @@ test(
         const short = scene["short" + width];
         assert.deepEqual(
           short.fields.map((f) => f.value),
-          ["—", "walk", "idle", "—", "— →", "wake 12s", "—"],
+          ["—", "walk", "idle", "—", "— →", "wake in 12s", "—"],
           why(theme, `short ${width}`, short),
         );
         assert.equal(short.fields.every((f) => f.whole), true, why(theme, `short ${width}`, short));
