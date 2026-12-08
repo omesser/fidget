@@ -45,13 +45,13 @@ user is doing) in the same conversation. Assembled rather than written: two of i
 layers are authored, the whole is never hand-authored. The Prompt tab shows
 the three concatenated layers — app-level instructions, Personality Prompt,
 Instance Prompt — and empty ones say Empty. Inspectable in settings as well.
-ADR-0012.
+ADR-0043.
 _Avoid_: Persona, preamble, prompt template
 
 **Instance Prompt**:
 The user's own layer of the Character Prompt, written per Character Instance and
 empty by default. Follows the Personality Prompt as a second voice layer, bound
-by the same rule: demeanour only, never capability. ADR-0012.
+by the same rule: demeanour only, never capability. ADR-0043.
 _Avoid_: System prompt, custom instructions, jailbreak
 
 **Blank AI**:
@@ -121,7 +121,7 @@ _Avoid_: Base set, defaults
 **Character Instance**:
 One spawned character: a Character plus a user-given name and a stable id. Instances
 differ in personality and behavior, never in what they know — the Instance
-Prompt is where that difference is written. ADR-0012.
+Prompt is where that difference is written. ADR-0043.
 _Avoid_: Session, spawn, copy, clone
 
 **fidget**:

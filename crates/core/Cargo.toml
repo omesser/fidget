@@ -1,6 +1,6 @@
 [package]
 name = "fidget-core"
-description = "fidget's pure core: engine, character packages, and the adapter traits"
+description = "Fidget's pure core: engine, character packages, and the adapter traits"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

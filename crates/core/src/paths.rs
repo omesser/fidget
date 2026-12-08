@@ -1,4 +1,4 @@
-//! Where fidget keeps its files on this machine.
+//! Where Fidget keeps its files on this machine.
 
 use std::path::PathBuf;
 

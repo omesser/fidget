@@ -6006,7 +6006,7 @@ mod tests {
         }
     }
 
-    /// An inherited `CODEX_CONFIG` fidget cannot read is left for codex-acp to
+    /// An inherited `CODEX_CONFIG` Fidget cannot read is left for codex-acp to
     /// report, and the reason says the memory switch was not applied.
     #[test]
     fn an_unreadable_codex_config_is_reported_not_rewritten() {

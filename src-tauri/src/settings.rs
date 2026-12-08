@@ -39,7 +39,7 @@ pub struct InstanceRow {
     pub id: String,
     pub name: String,
     pub character: String,
-    /// This Instance's own layer of the Character Prompt (ADR-0012). Not shown
+    /// This Instance's own layer of the Character Prompt (ADR-0043). Not shown
     /// in the Settings window: these rows are also how `chat_opening` reads the
     /// roster, and the Prompt tab is where the text is read and written.
     pub prompt: String,

@@ -77,7 +77,7 @@ pub struct DescribeScreenResult {
 
 /// Tool result for the `list_instances` tool. The three prompts are the
 /// Character Prompt layers the Prompt tab shows, so a session that never
-/// heard its opening can read them back (ADR-0012).
+/// heard its opening can read them back (ADR-0043).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct InstanceInfo {
     pub id: String,

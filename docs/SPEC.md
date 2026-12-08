@@ -402,7 +402,7 @@ in front, up to three earlier fronts with their stays, idle minutes, weekday and
 time of day, State, what just happened, what the feet stand on (window owner,
 display floor above the Dock, or screen edge), recent Behavior identifiers, and
 the two authored prompt layers — the active Character's Personality Prompt and
-this Instance's own Instance Prompt (opening turn only, ADR-0012). Application
+this Instance's own Instance Prompt (opening turn only, ADR-0043). Application
 names and window titles both require the window-names consent (Screen Recording
 on macOS, ScreenCast on Wayland); without it the context carries no application
 names and no title, and the Perch is a window rather than a named application's

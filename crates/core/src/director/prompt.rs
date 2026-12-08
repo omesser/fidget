@@ -1,6 +1,6 @@
 use super::{Context, Doing, Happened, Lately, State, Step, CHAT_LIMIT};
 
-/// The opening turn: Personality Prompt, Instance Prompt (ADR-0012), roster,
+/// The opening turn: Personality Prompt, Instance Prompt (ADR-0043), roster,
 /// the Instance's own id and moment; later wakes send `named_moment`. `blank`
 /// empties the built-in layers for the control run, keeping the rest; its
 /// reply is prose. `WakeRequest::text` sends it; tests build it here.
@@ -48,7 +48,7 @@ pub(crate) fn character_layers(
 
     // Package layer first, Instance second, both ahead of the roster and voice
     // rules so those govern the user's words as they govern the author's. A
-    // layer nobody wrote is left out rather than emitted blank (ADR-0012).
+    // layer nobody wrote is left out rather than emitted blank (ADR-0043).
     let authored = match context.instance_prompt.trim() {
         "" => personality.to_string(),
         written if personality.is_empty() => written.to_string(),

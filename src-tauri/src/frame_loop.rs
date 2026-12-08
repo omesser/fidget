@@ -1253,12 +1253,12 @@ pub(crate) fn run_frame_loop(
                             continue;
                         }
                         // The id this text is keyed to is persisted with it, or
-                        // the next launch mints another and loses it (ADR-0012).
+                        // the next launch mints another and loses it (ADR-0043).
                         remember_instances(&roster, &settings, &settings_path);
 
                         // The Character Prompt is the opening turn. This session
                         // opened without these words, so they take effect at the
-                        // next wake rather than by re-asking (ADR-0012).
+                        // next wake rather than by re-asking (ADR-0043).
                         let why = "the Instance Prompt changed";
                         if let Some(live) =
                             lives.iter_mut().find(|live| live.id == written.instance)
@@ -2261,7 +2261,7 @@ pub(crate) fn run_frame_loop(
                                 activity: activity.clone(),
                                 recent: live.recent.clone(),
                                 // The two authored layers, the package's and
-                                // this Instance's own (ADR-0012). Read off the
+                                // this Instance's own (ADR-0043). Read off the
                                 // roster, which is where a save lands.
                                 personality: live.character.personality.clone(),
                                 instance_prompt: instance.prompt().to_string(),
