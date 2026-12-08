@@ -172,7 +172,7 @@ probe-harness
   command      hermes acp
   cwd          /Users/you/Library/Application Support/fidget
   data         /Users/you/Library/Application Support/fidget/probe
-  memory       setting on, Fidget passes no switch. This Harness has none to turn memory on
+  memory       setting on, Fidget passes no switch. This Harness has none, so Fidget does not change its memory
   timeout      turn 20s, attach 20s
 
 attach
@@ -309,15 +309,16 @@ Fidget passed for it:
 ```
 memory       setting off, Fidget passes CLAUDE_CODE_DISABLE_AUTO_MEMORY=1
 memory       setting on, Fidget passes CODEX_CONFIG features.memories=true
-memory       setting on, Fidget passes no switch. This Harness has none to turn memory on
-memory       setting off, Fidget passes no switch. This Harness has none to turn memory off
+memory       setting on, Fidget passes no switch. This Harness has none, so Fidget does not change its memory
 memory       setting off, Fidget passes no switch. CODEX_CONFIG is not a JSON object …
 ```
 
-The third and fourth lines are the `nothing` and `not controllable` cells
-above, one line per direction. A goose launch line that already passes
-`--with-builtin` reads `The launch line already sets --with-builtin` instead,
-because Fidget leaves that line alone. The fifth is a Codex launch whose
+Every `nothing` and `not controllable` cell above prints the third line, in
+either direction, because Fidget cannot say what the Harness does on its own.
+A goose launch line that already passes `--with-builtin` prints
+`Fidget passes no switch. The launch line already sets --with-builtin` where it
+would otherwise print `Fidget passes --with-builtin developer,memory`, because
+Fidget leaves that line alone. The fourth line is a Codex launch whose
 inherited `CODEX_CONFIG` Fidget could not read, so the merge never happened and
 the setting never reached Codex. [Testing Connectivity](#testing-connectivity)
 covers `FIDGET_PROBE_MEMORY`, which picks the value the probe runs with.

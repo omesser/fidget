@@ -310,11 +310,12 @@ impl Launch {
                 },
                 Err(why) => MemorySwitch::Failed(why),
             },
-            _ => MemorySwitch::Nothing(if memory {
-                "This Harness has none to turn memory on"
-            } else {
-                "This Harness has none to turn memory off"
-            }),
+            // Reached by copilot with the setting on, goose with it off, and
+            // every Harness with no memory at all. Naming the direction here
+            // read as the Harness's own state, which Fidget does not know.
+            _ => {
+                MemorySwitch::Nothing("This Harness has none, so Fidget does not change its memory")
+            }
         }
     }
 
@@ -6128,7 +6129,8 @@ mod tests {
                 .memory_switch(memory, None)
                 .line()
         };
-        let none_to = |state| format!("Fidget passes no switch. This Harness has none to {state}");
+        let none =
+            "Fidget passes no switch. This Harness has none, so Fidget does not change its memory";
         assert_eq!(
             switch("claude", false),
             "Fidget passes CLAUDE_CODE_DISABLE_AUTO_MEMORY=1"
@@ -6139,12 +6141,12 @@ mod tests {
             "Fidget passes CODEX_CONFIG features.memories=false"
         );
         assert_eq!(switch("copilot", false), "Fidget passes --deny-tool=memory");
-        assert_eq!(switch("copilot", true), none_to("turn memory on"));
+        assert_eq!(switch("copilot", true), none);
         assert_eq!(
             switch("goose", true),
             "Fidget passes --with-builtin developer,memory"
         );
-        assert_eq!(switch("pi", false), none_to("turn memory off"));
+        assert_eq!(switch("pi", false), none);
     }
 
     /// A custom goose line can pass `--with-builtin` itself. Fidget adds
@@ -11735,13 +11737,13 @@ mod tests {
         probe_settings(session.data.as_path(), None);
         assert_eq!(
             session.memory_line(),
-            "setting on, Fidget passes no switch. This Harness has none to turn memory on"
+            "setting on, Fidget passes no switch. This Harness has none, so Fidget does not change its memory"
         );
 
         probe_settings(session.data.as_path(), Some(false));
         assert_eq!(
             session.memory_line(),
-            "setting off, Fidget passes no switch. This Harness has none to turn memory off"
+            "setting off, Fidget passes no switch. This Harness has none, so Fidget does not change its memory"
         );
         // The file written above still says off, so the turn runs that path.
         assert_eq!(probe(&session, None), 0);
