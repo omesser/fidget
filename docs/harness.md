@@ -199,8 +199,8 @@ turn
   - `(kept, NO SET SENT: …)` means nothing changed on the conversation, for example because an exported variable won.
 
   The probe exits 1 on the last three, because none proved a set. An exported `FIDGET_DIRECTOR_MODEL` or `FIDGET_DIRECTOR_REASONING_EFFORT` wins over the Apply, so leave unset the one you change.
-- `FIDGET_PROBE_MEMORY` picks the Settings → AI → Harness → **Use harness memory** value the probe runs with. `0`, `off`, `false` or `no` runs it as if that setting were off. Unset or empty, or `1`, `on`, `true` or `yes`, runs it on. Any other value prints an `env: warning:` line and runs it on. The probe ignores the value you saved in the app's Settings. It starts from the default settings, so without this variable it always runs with memory on. The `memory` header line gives the value the run used and what Fidget passed for it, and [Memory](#memory) lists the switch each Harness gets.
-- `FIDGET_MCP_BIN` and `FIDGET_HARNESS_CWD` reach the probe as they reach the app. They name the stdio MCP server binary to spawn and the Harness's project directory. [Director Environment](#director-environment) documents both.
+- `FIDGET_PROBE_MEMORY=0` runs the probe with Settings → AI → Harness → **Use harness memory** off. Without it, the probe runs with memory on, whatever you saved in the app. `off`, `false`, and `no` also turn memory off. A value the probe can't read prints an `env: warning:` line and leaves memory on. The `memory` header line shows the setting and the switch Fidget passed. [Memory](#memory) lists the switch for each Harness.
+- `FIDGET_MCP_BIN` and `FIDGET_HARNESS_CWD` work in the probe as they do in the app. See [Director Environment](#director-environment).
 - `mcp listed` is whether the Harness asked for `tools/list`. A tool it calls is answered through the app's `dispatch` against an empty desktop and no Instances, so `play_behavior` fails and `list_windows` is empty. Each call prints as `mcp call`.
 - Exit code: 2 means never asked (nothing configured, no binary, not signed in), 1 means asked and not answered, 0 means `end_turn`, a completed turn.
 - The `probe` folder keeps the session file and the Action Log away from a real install.
@@ -303,9 +303,9 @@ gives no per-launch switch for, so the user's own Harness setting decides it.
 | `antigravity` | nothing | nothing | No memory in the `agy` CLI (the Harness's limit). Feature requests [#1585](https://github.com/google-antigravity/antigravity-cli/issues/1585) and [#2209](https://github.com/google-antigravity/antigravity-cli/issues/2209) say the CLI has no memory directory and no `/memory` command; Knowledge Items are IDE-only |
 | anything else | nothing | nothing | Unknown |
 
-`scripts/probe-harness.sh` says which switch a Harness got. Its `memory`
-header line gives the **Use harness memory** value the run used, then what
-Fidget passed for it:
+To see which switch a Harness gets, run `scripts/probe-harness.sh`. Its
+`memory` header line shows the **Use harness memory** value, then the switch
+Fidget passed:
 
 ```
 memory       setting off, Fidget passes CLAUDE_CODE_DISABLE_AUTO_MEMORY=1
@@ -314,16 +314,18 @@ memory       setting on, Fidget passes no switch. Fidget has none for this setti
 memory       setting off, Fidget passes no switch. CODEX_CONFIG is not a JSON object …
 ```
 
-Every `nothing` and `not controllable` cell above prints the third line. It
-says what Fidget has for the setting, never what the Harness does with memory,
-which Fidget cannot see.
-A goose launch line that already passes `--with-builtin` prints
-`Fidget passes no switch. The launch line already sets --with-builtin` where it
-would otherwise print `Fidget passes --with-builtin developer,memory`, because
-Fidget leaves that line alone. The fourth line is a Codex launch whose
-inherited `CODEX_CONFIG` Fidget could not read, so the merge never happened and
-the setting never reached Codex. [Testing Connectivity](#testing-connectivity)
-covers `FIDGET_PROBE_MEMORY`, which picks the value the probe runs with.
+- A `nothing` or `not controllable` cell in the table prints the third line.
+  The line describes Fidget only. Fidget can't see what the Harness does with
+  memory.
+- A goose launch line that already has `--with-builtin` prints `Fidget passes
+  no switch. The launch line already sets --with-builtin`. Fidget leaves that
+  line as you wrote it.
+- The fourth line means the `CODEX_CONFIG` Fidget inherited isn't a JSON
+  object. Fidget can't add the switch to it, so the setting doesn't reach
+  Codex.
+
+To run the probe with memory off, set `FIDGET_PROBE_MEMORY=0`. See
+[Testing Connectivity](#testing-connectivity).
 
 Where the memory lives depends on the attach cwd. Claude keys auto memory to
 the git repository or folder, so with `FIDGET_HARNESS_CWD` pointing at a
