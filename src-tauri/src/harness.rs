@@ -35,9 +35,7 @@ pub(crate) const MCP_BIN: &str = "FIDGET_MCP_BIN";
 /// Spawn `current_dir` and ACP session cwd. Empty is the data folder, not
 /// `$HOME`: bare home mixes app files with harness project configs.
 pub(crate) const CWD: &str = "FIDGET_HARNESS_CWD";
-/// `--probe-harness` only. Set it to 0 to run the probe as if Settings' "Use
-/// harness memory" were off. The probe has no Settings window, so this is the
-/// only way to check the off switch. Unset or 1 runs the probe with it on.
+/// `--probe-harness` only. 0 runs the probe with "Use harness memory" off.
 const PROBE_MEMORY: &str = "FIDGET_PROBE_MEMORY";
 /// How long an unauthenticated Harness is left alone, in seconds. Named here
 /// so the Development row it owns can print it.
@@ -313,7 +311,11 @@ impl Launch {
                 },
                 Err(why) => MemorySwitch::Failed(why),
             },
-            _ => MemorySwitch::Nothing("This Harness has no switch for that state"),
+            _ => MemorySwitch::Nothing(if memory {
+                "This Harness has none to turn memory on"
+            } else {
+                "This Harness has none to turn memory off"
+            }),
         }
     }
 
@@ -393,7 +395,7 @@ enum MemorySwitch {
     /// `CODEX_CONFIG` with `features.memories` merged in. The header prints
     /// that one key, because the rest of the value is the MCP wiring.
     CodexConfig { merged: String, memories: bool },
-    /// Fidget passes nothing, and the reason the header gives.
+    /// Fidget passes no switch, and the reason the header gives.
     Nothing(&'static str),
     /// Fidget could not build the switch, and the reason to report.
     Failed(String),
@@ -426,8 +428,8 @@ impl MemorySwitch {
             Self::CodexConfig { memories, .. } => {
                 format!("Fidget passes CODEX_CONFIG features.memories={memories}")
             }
-            Self::Nothing(why) => format!("Fidget passes nothing. {why}"),
-            Self::Failed(why) => format!("Fidget applied no switch. {why}"),
+            Self::Nothing(why) => format!("Fidget passes no switch. {why}"),
+            Self::Failed(why) => format!("Fidget passes no switch. {why}"),
         }
     }
 }
@@ -6119,7 +6121,7 @@ mod tests {
         }
     }
 
-    /// Each shape's source is in docs/harness.md#memory, which quotes the line.
+    /// Each shape's source is in docs/harness.md#memory.
     #[test]
     fn the_probe_header_names_the_switch_that_was_passed() {
         let switch = |name, memory| {
@@ -6128,7 +6130,7 @@ mod tests {
                 .memory_switch(memory, None)
                 .line()
         };
-        let nothing = "Fidget passes nothing. This Harness has no switch for that state";
+        let none_to = |state| format!("Fidget passes no switch. This Harness has none to {state}");
         assert_eq!(
             switch("claude", false),
             "Fidget passes CLAUDE_CODE_DISABLE_AUTO_MEMORY=1"
@@ -6139,12 +6141,12 @@ mod tests {
             "Fidget passes CODEX_CONFIG features.memories=false"
         );
         assert_eq!(switch("copilot", false), "Fidget passes --deny-tool=memory");
-        assert_eq!(switch("copilot", true), nothing);
+        assert_eq!(switch("copilot", true), none_to("turn memory on"));
         assert_eq!(
             switch("goose", true),
             "Fidget passes --with-builtin developer,memory"
         );
-        assert_eq!(switch("pi", false), nothing);
+        assert_eq!(switch("pi", false), none_to("turn memory off"));
     }
 
     /// A custom goose line can pass `--with-builtin` itself. Fidget adds
@@ -6163,7 +6165,7 @@ mod tests {
         };
         assert_eq!(
             custom.memory_switch(true, None).line(),
-            "Fidget passes nothing. The launch line already sets --with-builtin"
+            "Fidget passes no switch. The launch line already sets --with-builtin"
         );
         let command = custom.command(&tmp_attach(), false, None, true);
         assert_eq!(
@@ -6185,7 +6187,7 @@ mod tests {
             .memory_switch(false, Some("not json at all"))
             .line();
         assert!(
-            line.starts_with("Fidget applied no switch. CODEX_CONFIG is not"),
+            line.starts_with("Fidget passes no switch. CODEX_CONFIG is not"),
             "{line}"
         );
         assert!(!line.contains("not json at all"), "{line}");
@@ -11730,19 +11732,18 @@ mod tests {
     /// on, and `run_probe` prints a warning for the second.
     #[test]
     fn the_probe_attaches_with_harness_memory_off() {
-        let nothing = "no switch for that state";
         let (_fx, session) = Fixture::new("happy");
 
         probe_settings(session.data.as_path(), None);
         assert_eq!(
             session.memory_line(),
-            format!("on, Fidget passes nothing. This Harness has {nothing}")
+            "on, Fidget passes no switch. This Harness has none to turn memory on"
         );
 
         probe_settings(session.data.as_path(), Some(false));
         assert_eq!(
             session.memory_line(),
-            format!("off, Fidget passes nothing. This Harness has {nothing}")
+            "off, Fidget passes no switch. This Harness has none to turn memory off"
         );
         // The file written above still says off, so the turn runs that path.
         assert_eq!(probe(&session, None), 0);
