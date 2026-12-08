@@ -258,10 +258,12 @@ impl Launch {
                 command.env("OPENCODE_CONFIG_CONTENT", config);
             }
         }
-        if let Some((_, token)) = self.codex_mcp_config() {
+        let (codex_config, codex_token) = self.codex_inputs();
+        if let Some(token) = codex_token {
             command.env(fidget_mcp_server::TOKEN_VAR, token.expose_to_code());
         }
-        self.memory_switch(memory).apply(&mut command, &mut args);
+        self.memory_switch(memory, codex_config.as_deref())
+            .apply(&mut command, &mut args);
         command.args(args).current_dir(cwd.as_path());
         apply_isolation(&mut command, interrupt.is_some());
         command
@@ -269,7 +271,7 @@ impl Launch {
 
     /// The one decision about memory, for `command` to apply and the probe
     /// header to print. Sources for each Harness are in docs/harness.md#memory.
-    fn memory_switch(&self, memory: bool) -> MemorySwitch {
+    fn memory_switch(&self, memory: bool, codex_config: Option<&str>) -> MemorySwitch {
         match self.name.as_str() {
             // `0` forces it on over an inherited `1` or `autoMemoryEnabled: false`.
             "claude" => MemorySwitch::Env(
@@ -296,7 +298,7 @@ impl Launch {
                     MemorySwitch::Args(&["--with-builtin", "developer,memory"])
                 }
             }
-            "codex" => match codex_memory_config(self.codex_config().as_deref(), memory) {
+            "codex" => match codex_memory_config(codex_config, memory) {
                 Ok(merged) => MemorySwitch::CodexConfig {
                     merged,
                     memories: memory,
@@ -307,12 +309,14 @@ impl Launch {
         }
     }
 
-    /// The `CODEX_CONFIG` the child starts from, before the memory merge: the
-    /// MCP rewrite of it where there is an endpoint, else what Fidget inherited.
-    fn codex_config(&self) -> Option<String> {
-        self.codex_mcp_config()
-            .map(|(config, _)| config)
-            .or_else(|| std::env::var("CODEX_CONFIG").ok())
+    /// What a `codex` launch takes from one `codex_mcp_config` call: the config
+    /// the child starts from before the memory merge, and the token that config
+    /// names. One reader, so the header reads the input the child was given.
+    fn codex_inputs(&self) -> (Option<String>, Option<crate::mcp_http::SecretString>) {
+        match self.codex_mcp_config() {
+            Some((config, token)) => (Some(config), Some(token)),
+            None => (std::env::var("CODEX_CONFIG").ok(), None),
+        }
     }
 
     fn line(&self) -> String {
@@ -2562,7 +2566,9 @@ impl Session {
     fn memory_line(&self) -> String {
         let memory = self.harness_memory();
         let state = if memory { "on" } else { "off" };
-        format!("{state}, {}", self.launch.memory_switch(memory).line())
+        let (codex_config, _) = self.launch.codex_inputs();
+        let switch = self.launch.memory_switch(memory, codex_config.as_deref());
+        format!("{state}, {}", switch.line())
     }
 
     /// `session/load` when the Harness can and the file names this Harness,
@@ -3062,11 +3068,9 @@ pub fn run_probe() -> i32 {
     code
 }
 
-/// The settings file the probe attaches on. An Apply step leaves one here, so
-/// the delete goes first and the probe starts from the shipped defaults. Off
-/// is written back, because no file is what makes the memory toggle read on.
-/// A typo is refused before any of that: it would attach in the other state
-/// and report a pass for a switch nobody checked.
+/// An Apply step leaves its settings here, so the delete goes first and the
+/// probe starts from the shipped defaults. Off is written back after it:
+/// a missing file is what makes the memory toggle read on.
 fn probe_settings(data: &Path) -> Result<(), String> {
     let memory = crate::model::env_switch_checked(PROBE_MEMORY)?;
     let path = crate::settings::settings_path(data);
@@ -6104,12 +6108,15 @@ mod tests {
         }
     }
 
-    /// The switch the probe header prints, one line per Harness shape: an
-    /// environment variable, an argument, a flag with its value, and a state
-    /// the Harness has no switch for.
+    /// Each shape's source is in docs/harness.md#memory, which quotes the line.
     #[test]
     fn the_probe_header_names_the_switch_that_was_passed() {
-        let switch = |name, memory| launch(Some(name)).unwrap().memory_switch(memory).line();
+        let switch = |name, memory| {
+            launch(Some(name))
+                .unwrap()
+                .memory_switch(memory, None)
+                .line()
+        };
         assert_eq!(switch("claude", false), "CLAUDE_CODE_DISABLE_AUTO_MEMORY=1");
         assert_eq!(switch("grok", true), "GROK_MEMORY=1");
         assert_eq!(
@@ -6137,7 +6144,7 @@ mod tests {
             ],
         };
         assert_eq!(
-            custom.memory_switch(true).line(),
+            custom.memory_switch(true, None).line(),
             "the launch line's own --with-builtin decides"
         );
         let command = custom.command(&tmp_attach(), false, None, true);
@@ -6153,11 +6160,12 @@ mod tests {
 
     /// An inherited `CODEX_CONFIG` Fidget cannot read means the switch never
     /// reached Codex, so the header says so rather than reading as no switch.
-    /// Built from the real error, and the config body stays out of it.
     #[test]
     fn the_header_says_so_when_the_codex_switch_could_not_be_applied() {
-        let why = codex_memory_config(Some("not json at all"), false).unwrap_err();
-        let line = MemorySwitch::Failed(why).line();
+        let line = launch(Some("codex"))
+            .unwrap()
+            .memory_switch(false, Some("not json at all"))
+            .line();
         assert!(
             line.starts_with("NOT APPLIED: CODEX_CONFIG is not"),
             "{line}"
@@ -11699,24 +11707,45 @@ mod tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
+    /// Under the crate's env lock, and restored however `body` ends: a value
+    /// left behind by a failed assert would decide another test's probe.
+    fn with_probe_memory(value: Option<&str>, body: impl FnOnce()) {
+        struct Restore(Option<String>);
+
+        impl Drop for Restore {
+            fn drop(&mut self) {
+                match self.0.take() {
+                    Some(previous) => std::env::set_var(PROBE_MEMORY, previous),
+                    None => std::env::remove_var(PROBE_MEMORY),
+                }
+            }
+        }
+
+        crate::model::tests::with_env(None, None, None, || {
+            let _restore = Restore(std::env::var(PROBE_MEMORY).ok());
+            match value {
+                Some(value) => std::env::set_var(PROBE_MEMORY, value),
+                None => std::env::remove_var(PROBE_MEMORY),
+            }
+            body();
+        });
+    }
+
     /// `FIDGET_PROBE_MEMORY=0` is the only way to probe the off switch, since
     /// the probe has no Settings window. The turn still has to run.
     #[test]
     fn the_probe_attaches_with_harness_memory_off() {
         let (_fx, session) = Fixture::new("happy");
-        // The crate's lock: `set_var` races every other test's `env_override`.
-        crate::model::tests::with_env(None, None, None, || {
-            std::env::remove_var(PROBE_MEMORY);
+        with_probe_memory(None, || {
             probe_settings(session.data.as_path()).unwrap();
             assert_eq!(
                 session.memory_line(),
                 "on, no switch for this state",
                 "unset is on"
             );
-
-            std::env::set_var(PROBE_MEMORY, "0");
+        });
+        with_probe_memory(Some("0"), || {
             probe_settings(session.data.as_path()).unwrap();
-            std::env::remove_var(PROBE_MEMORY);
             assert_eq!(session.memory_line(), "off, no switch for this state");
         });
         // The file written above still says off, so the turn runs that path.
@@ -11730,12 +11759,9 @@ mod tests {
     #[test]
     fn a_bad_probe_memory_value_is_refused_before_the_probe_starts() {
         let data = std::env::temp_dir().join(format!("fidget-probe-{}", uuid::Uuid::new_v4()));
-        crate::model::tests::with_env(None, None, None, || {
-            std::env::set_var(PROBE_MEMORY, "no0");
-            let refused = probe_settings(&data);
-            std::env::remove_var(PROBE_MEMORY);
+        with_probe_memory(Some("no0"), || {
             assert_eq!(
-                refused,
+                probe_settings(&data),
                 Err("FIDGET_PROBE_MEMORY=no0 is not on or off (1/0, true/false, yes/no)".into())
             );
         });

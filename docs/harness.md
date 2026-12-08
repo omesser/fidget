@@ -199,7 +199,7 @@ turn
   - `(kept, NO SET SENT: …)` means nothing changed on the conversation, for example because an exported variable won.
 
   The probe exits 1 on the last three, because none proved a set. An exported `FIDGET_DIRECTOR_MODEL` or `FIDGET_DIRECTOR_REASONING_EFFORT` wins over the Apply, so leave unset the one you change.
-- `FIDGET_PROBE_MEMORY=0` attaches with **Use harness memory** off, and the `memory` header line says which switch that passed. Unset is on; a value no switch can read exits 2 without asking. [Memory](#memory) has the detail.
+- `FIDGET_PROBE_MEMORY` chooses the state the probe attaches in, and the `memory` header line reports what that passed to the child. [Memory](#memory) documents both.
 - `mcp listed` is whether the Harness asked for `tools/list`. A tool it calls is answered through the app's `dispatch` against an empty desktop and no Instances, so `play_behavior` fails and `list_windows` is empty. Each call prints as `mcp call`.
 - Exit code: 2 means never asked (nothing configured, no binary, not signed in), 1 means asked and not answered, 0 means `end_turn`, a completed turn.
 - The `probe` folder keeps the session file and the Action Log away from a real install.
@@ -306,8 +306,12 @@ gives no per-launch switch for, so the user's own Harness setting decides it.
 header line is the state and what Fidget passed for it, as in
 `on, CODEX_CONFIG features.memories=true` or
 `off, CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`. A state a Harness has no switch for
-reads `no switch for this state`. The probe attaches with memory on, as the
-toggle ships, and `FIDGET_PROBE_MEMORY=0` attaches with it off.
+reads `no switch for this state`, and a switch Fidget could not build reads
+`NOT APPLIED` with the reason, which is the Codex row's unreadable
+`CODEX_CONFIG`. The probe attaches with memory on, as the toggle ships; export
+`FIDGET_PROBE_MEMORY=0` to attach with it off. A value no switch can read
+exits 2 before attaching, so a typo cannot pass as a run that checked the
+other state.
 
 Where the memory lives depends on the attach cwd. Claude keys auto memory to
 the git repository or folder, so with `FIDGET_HARNESS_CWD` pointing at a
