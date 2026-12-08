@@ -1187,8 +1187,8 @@ pub(crate) fn run_frame_loop(
             }
             publish_instances(&roster, &instance_rows);
             // After publish so the Settings roster reads the post-switch
-            // InstanceRow, not the one from last tick. Menu-driven switches
-            // never set `settings_ops`.
+            // InstanceRow, not the one from last tick. Menu clicks and tool
+            // switches never set `settings_ops`.
             if settings_ops || acted {
                 let handle = app.clone();
                 let _ = app.run_on_main_thread(move || {
