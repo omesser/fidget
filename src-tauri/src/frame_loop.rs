@@ -397,9 +397,9 @@ pub(crate) fn run_frame_loop(
         let activity_source = platform::activity_source();
         let mut since_sense = Duration::ZERO;
         let mut last_activity: Option<Activity> = None;
-        // Do Not Disturb and Go away switches a presence tool asked for, applied
+        // Do Not Disturb and Go away states a presence tool asked for, applied
         // next tick as the context menu applies them.
-        let mut agent_menu: Vec<(InstanceId, menu::MenuAction)> = Vec::new();
+        let mut agent_menu: Vec<(InstanceId, menu::MenuAction, bool)> = Vec::new();
 
         // One click-through flag per overlay, `None` until that overlay's first
         // decision so the first tick always applies.
@@ -942,21 +942,36 @@ pub(crate) fn run_frame_loop(
             // Which Instance a click belongs to is decided by which one's menu
             // carries the id, not by which one the cursor is over: the sprite is
             // free to have walked out from under its own menu.
-            let mut picked: Vec<(InstanceId, menu::MenuAction)> = chosen
+            let mut picked: Vec<(InstanceId, menu::MenuAction, Option<bool>)> = chosen
                 .iter()
                 .filter_map(|id| {
                     lives.iter().find_map(|live| {
                         live.menu_hold
                             .as_ref()
                             .and_then(|hold| hold.actions.get(id))
-                            .map(|action| (live.id.clone(), action.clone()))
+                            .map(|action| (live.id.clone(), action.clone(), None))
                     })
                 })
                 .collect();
             let tray_applies = picked.is_empty();
-            picked.append(&mut agent_menu);
+            picked.extend(
+                agent_menu
+                    .drain(..)
+                    .map(|(id, action, on)| (id, action, Some(on))),
+            );
 
-            for (id, action) in &picked {
+            for (id, action, wanted) in &picked {
+                // A tool's switch runs after this tick's clicks, and only while
+                // it still changes something, so it never undoes the user.
+                let already = |on: bool| match action {
+                    menu::MenuAction::ToggleDnd => roster
+                        .get(id)
+                        .is_none_or(|instance| instance.do_not_disturb() == on),
+                    _ => rules.lock().is_ok_and(|rules| rules.is_away() == on),
+                };
+                if wanted.is_some_and(already) {
+                    continue;
+                }
                 let effect = apply_menu_action(
                     action.clone(),
                     &mut roster,
@@ -2513,12 +2528,7 @@ pub(crate) fn run_frame_loop(
                         .is_some_and(|activity| activity.displays_asleep),
                 )
                 .is_none();
-                let wake_ms = proactive_coming.then(|| {
-                    live.pace
-                        .wait()
-                        .saturating_sub(live.since_proactive)
-                        .as_millis() as u64
-                });
+                let wake_ms = proactive_coming.then(|| live.wake_in().as_millis() as u64);
                 let status = chat_status(&frame, drawn.animation, live.happened_last, thinking);
                 // Asks whether the deadline moved — a wake landing, the pace
                 // growing under it — not whether it ran down, which it does
@@ -3501,19 +3511,32 @@ struct Presence<'a> {
     /// Each Instance's Do Not Disturb, and why it makes no proactive wake.
     switches: Vec<(InstanceId, bool, Option<&'static str>)>,
     away: bool,
-    queued: &'a mut Vec<(InstanceId, menu::MenuAction)>,
+    queued: &'a mut Vec<(InstanceId, menu::MenuAction, bool)>,
 }
 
 impl Presence<'_> {
-    /// Whether `action` is already queued for `id`, so a second call in the
-    /// same tick reads the state the first one asked for.
-    fn toggled(&self, id: &str, action: &menu::MenuAction) -> bool {
-        self.queued
+    /// Read or set one switch. A state already queued this tick is the one
+    /// read, and a new one replaces it.
+    fn switch(
+        &mut self,
+        id: InstanceId,
+        action: menu::MenuAction,
+        now: bool,
+        on: Option<bool>,
+    ) -> bool {
+        let same =
+            |(at, queued, _): &(InstanceId, menu::MenuAction, bool)| *at == id && *queued == action;
+        let was = self
+            .queued
             .iter()
-            .filter(|(at, queued)| at == id && queued == action)
-            .count()
-            % 2
-            == 1
+            .find(|entry| same(entry))
+            .map_or(now, |(.., on)| *on);
+        let Some(on) = on.filter(|on| *on != was) else {
+            return was;
+        };
+        self.queued.retain(|entry| !same(entry));
+        self.queued.push((id, action, on));
+        on
     }
 }
 
@@ -3536,39 +3559,24 @@ impl PresenceHandle for Presence<'_> {
         }
         match why_none {
             Some(why) => Err(why),
-            None => Ok(live.pace.wait().saturating_sub(live.since_proactive)),
+            None => Ok(live.wake_in()),
         }
     }
 
     fn do_not_disturb(&mut self, instance: &str, on: Option<bool>) -> bool {
-        let action = menu::MenuAction::ToggleDnd;
-        let was = self
+        let now = self
             .switches
             .iter()
-            .any(|(id, dnd, _)| id == instance && *dnd)
-            != self.toggled(instance, &action);
-        match on {
-            Some(on) if on != was => {
-                self.queued.push((instance.to_string(), action));
-                on
-            }
-            _ => was,
-        }
+            .any(|(id, dnd, _)| id == instance && *dnd);
+        self.switch(instance.to_string(), menu::MenuAction::ToggleDnd, now, on)
     }
 
     fn away(&mut self, on: Option<bool>) -> bool {
-        let action = menu::MenuAction::Hide;
+        // Go away is app-wide; the menu action only needs an Instance to name.
         let Some(first) = self.lives.first().map(|live| live.id.clone()) else {
             return self.away;
         };
-        let was = self.away != self.toggled(&first, &action);
-        match on {
-            Some(on) if on != was => {
-                self.queued.push((first, action));
-                on
-            }
-            _ => was,
-        }
+        self.switch(first, menu::MenuAction::Hide, self.away, on)
     }
 }
 
@@ -4502,10 +4510,10 @@ mod tests {
         assert_eq!(
             queued,
             [
-                ("a".to_string(), menu::MenuAction::ToggleDnd),
-                ("a".to_string(), menu::MenuAction::Hide),
-                ("a".to_string(), menu::MenuAction::Hide),
-            ]
+                ("a".to_string(), menu::MenuAction::ToggleDnd, true),
+                ("a".to_string(), menu::MenuAction::Hide, false),
+            ],
+            "one state per switch, the last one asked for"
         );
     }
 

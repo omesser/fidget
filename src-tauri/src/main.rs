@@ -485,6 +485,13 @@ struct InstanceState {
     first_draw: FirstDraw,
 }
 
+impl InstanceState {
+    /// Time left until the next proactive wake, as the countdown bar shows it.
+    fn wake_in(&self) -> Duration {
+        self.pace.wait().saturating_sub(self.since_proactive)
+    }
+}
+
 /// One open menu, from the frame loop's side.
 struct MenuHold {
     /// What the rows of the menu on screen mean. Kept rather than looked up

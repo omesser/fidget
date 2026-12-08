@@ -204,6 +204,12 @@ pub fn whereabouts(
     }
 }
 
+pub(crate) use helpers::{resolve_target_instance, TargetResolution};
+
+/// The refusal when several Instances run and a call names none.
+pub(crate) const NAME_ONE: &str = "Several Character Instances are running; name one with \
+     instance_id. Call list_instances to find each one's instance_id.";
+
 mod helpers {
     use crate::engine::{AnimationSource, BehaviorProposal, MoveRequest};
     use crate::tools::{DenyList, ExpressionHandle, InstanceInfo};
@@ -245,11 +251,7 @@ mod helpers {
                 );
             }
             TargetResolution::AmbiguousTarget => {
-                return Err(
-                    "Several Character Instances are running; name one with instance_id. \
-                     Call list_instances to find each one's instance_id."
-                        .to_string(),
-                );
+                return Err(super::NAME_ONE.to_string());
             }
         };
 
@@ -302,14 +304,14 @@ mod helpers {
     }
 
     /// Target resolution result for Expression tools.
-    enum TargetResolution {
+    pub(crate) enum TargetResolution {
         Resolved(String),
         NoInstances,
         AmbiguousTarget,
     }
 
     /// `dispatch` already refused an id the roster does not carry.
-    fn resolve_target_instance(
+    pub(crate) fn resolve_target_instance(
         instance_id: Option<&str>,
         roster: &[InstanceInfo],
     ) -> TargetResolution {

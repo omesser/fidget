@@ -82,7 +82,9 @@ pub trait PresenceHandle {
         instance: &str,
         set: Option<Duration>,
     ) -> Result<Duration, &'static str>;
+    /// The Instance's Do Not Disturb. `Some` first switches it.
     fn do_not_disturb(&mut self, instance: &str, on: Option<bool>) -> bool;
+    /// Whether every Instance is away. `Some` first goes away or comes back.
     fn away(&mut self, on: Option<bool>) -> bool;
 }
 
@@ -418,15 +420,10 @@ fn presence_of<'h>(
 /// The Instance a presence tool acts on. `dispatch` already refused an id the
 /// roster does not carry.
 fn target_instance(id: Option<String>, roster: &[InstanceInfo]) -> Result<String, DispatchError> {
-    match (id, roster) {
-        (Some(id), _) => Ok(id),
-        (None, [only]) => Ok(only.id.clone()),
-        (None, []) => Err(failed("No Character Instance is running.")),
-        (None, _) => Err(invalid(
-            "Several Character Instances are running; name one with instance_id. \
-             Call list_instances to find each one's instance_id."
-                .to_string(),
-        )),
+    match tools::resolve_target_instance(id.as_deref(), roster) {
+        tools::TargetResolution::Resolved(id) => Ok(id),
+        tools::TargetResolution::NoInstances => Err(failed("No Character Instance is running.")),
+        tools::TargetResolution::AmbiguousTarget => Err(invalid(tools::NAME_ONE.to_string())),
     }
 }
 
@@ -607,6 +604,7 @@ pub fn list_tools() -> Vec<ToolInfo> {
             description: "Read or set when this Character Instance next wakes on its own, without the user addressing it. \
                  Omit at to read. The answer gives now and next_wake as the user's local time with its UTC offset. \
                  next_wake is null while no such wake is coming, and why_none says why, such as do_not_disturb. \
+                 A time set then is kept for when such wakes resume. \
                  Set it to stay quiet until a time, or to look in sooner. \
                  After that wake the wait grows again on its own, and the user addressing the Character starts it over.".to_string(),
             input_schema: serde_json::json!({
@@ -622,7 +620,7 @@ pub fn list_tools() -> Vec<ToolInfo> {
         ToolInfo {
             name: "do_not_disturb".to_string(),
             description: "Read or set Do Not Disturb for this Character Instance, as its context menu does. \
-                 While it is on, the Character makes no wakes of its own and plays no Behaviors, and the user can still talk to it. \
+                 While it is on, the Character makes no wakes of its own and plays no Behaviors, and it still answers the user. \
                  Returns whether it is on.".to_string(),
             input_schema: serde_json::json!({
                 "type": "object",
