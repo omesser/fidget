@@ -1,11 +1,5 @@
 # The Harness remembers; Fidget keeps no memory of its own
 
-**Status:** Accepted.
-
-This replaces the Memory clauses of the Instance Prompt decision, which
-[ADR-0043](./0043-instance-prompt-is-the-users-authored-layer.md) restates
-without them.
-
 ## Context
 
 Fidget used to keep its own Memory: one Markdown file of facts about the user,

@@ -243,9 +243,9 @@ impl Launch {
                 _ => {}
             }
         }
-        match (self.name.as_str(), memory) {
+        match self.name.as_str() {
             // `0` forces it on over an inherited `1` or `autoMemoryEnabled: false`.
-            ("claude", _) => {
+            "claude" => {
                 command.env(
                     "CLAUDE_CODE_DISABLE_AUTO_MEMORY",
                     if memory { "0" } else { "1" },
@@ -253,13 +253,13 @@ impl Launch {
             }
             // cursor-agent on the grok channel is the Grok Build CLI; the legacy
             // cursor channel has no memory and ignores the variable.
-            ("grok" | "cursor-agent", _) => {
+            "grok" | "cursor-agent" => {
                 command.env("GROK_MEMORY", if memory { "1" } else { "0" });
             }
             // Denies only new writes; memories already stored can still be read.
-            ("copilot", false) => args.push("--deny-tool=memory".into()),
+            "copilot" if !memory => args.push("--deny-tool=memory".into()),
             // A non-empty list replaces goose's default `developer`, so name it.
-            ("goose", true) if !args.iter().any(|arg| arg.starts_with("--with-builtin")) => {
+            "goose" if memory && !args.iter().any(|arg| arg.starts_with("--with-builtin")) => {
                 args.extend(["--with-builtin".into(), "developer,memory".into()]);
             }
             _ => {}

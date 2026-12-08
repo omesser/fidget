@@ -123,7 +123,7 @@ pub struct Context {
     pub personality: String,
     /// This Instance's own layer, which the user wrote. Beside `personality`
     /// rather than folded into it: two authored layers with two authors, and
-    /// an empty one leaves the payload untouched (ADR-0043).
+    /// an empty one leaves the payload untouched (ADR-0012).
     pub instance_prompt: String,
     pub state: State,
     pub happened: Happened,
@@ -181,7 +181,7 @@ pub struct WakeRequest {
     /// this is known before the prompt is built.
     pub instance: InstanceId,
     /// Which Character this Instance is right now. A retarget keeps the
-    /// Instance id and changes the Character Prompt (ADR-0043), so the
+    /// Instance id and changes the Character Prompt (ADR-0012), so the
     /// Harness cannot key a session on the Instance alone.
     pub character: String,
     /// Whether the user addressed the character, as against a proactive wake.
@@ -2281,7 +2281,7 @@ mod tests {
         assert!(off.contains("state: idle\ncaffeinate: off\n"), "{off}");
     }
 
-    /// ADR-0043: the layer is additive and empty by default, so an Instance
+    /// ADR-0012: the layer is additive and empty by default, so an Instance
     /// nobody wrote for assembles the Character Prompt without it: no blank
     /// line where the user typed nothing.
     #[test]
@@ -2296,7 +2296,7 @@ mod tests {
         );
     }
 
-    /// ADR-0043: the user's layer is a second voice layer after the author's,
+    /// ADR-0012: the user's layer is a second voice layer after the author's,
     /// and still ahead of the roster and the universal voice rules, so those
     /// rules come last and govern it by position as well as by wording.
     #[test]

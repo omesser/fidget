@@ -2201,7 +2201,7 @@ fn persist_settings(settings: &std::sync::Mutex<settings::Settings>, path: &std:
 
 /// Write the roster to settings, including the Instance id: the prompt hangs
 /// off it, and without it the next launch mints a fresh uuid and loses the
-/// user's words (ADR-0043).
+/// user's words (ADR-0012).
 fn remember_instances(roster: &Roster, settings: &Arc<Mutex<Settings>>, path: &std::path::Path) {
     if settings.lock().is_ok_and(|mut guard| {
         guard.instances = roster_specs(roster);
@@ -2213,7 +2213,7 @@ fn remember_instances(roster: &Roster, settings: &Arc<Mutex<Settings>>, path: &s
 
 /// The roster as settings stores it. One mapping for startup and later
 /// persists, so a path that dropped the id cannot mint a fresh uuid and
-/// lose the user's words (ADR-0043).
+/// lose the user's words (ADR-0012).
 fn roster_specs(roster: &Roster) -> Vec<InstanceSpec> {
     roster
         .list()
@@ -3235,7 +3235,7 @@ struct ChatOpening {
     /// emptied control run is a visible Empty, not a missing block.
     instructions: String,
     /// The Character's frozen Personality Prompt, for the Prompt tab
-    /// (ADR-0043). Empty when the package shipped none, and empty under
+    /// (ADR-0012). Empty when the package shipped none, and empty under
     /// Blank AI: the flag empties the layer rather than hiding the tab.
     personality: String,
     /// This Instance's own layer, as it stands. Empty by default. Still sent
@@ -3352,7 +3352,7 @@ fn chat_opening_layers(
 
 /// Personality Prompt of the Character `instance` is running. Read off the
 /// loaded packages rather than held on the Instance: it is the author's
-/// layer and the Prompt tab shows it frozen (ADR-0043).
+/// layer and the Prompt tab shows it frozen (ADR-0012).
 fn personality_of(
     characters: &BTreeMap<String, Arc<Character>>,
     instance: &roster::Instance,
@@ -3454,7 +3454,7 @@ fn chat_opening(instance: String, state: tauri::State<'_, SettingsState>) -> Cha
 
 /// A new Instance Prompt from its Chat surface. Refused rather than cut, so
 /// the words still in the box are the words that were not saved. Persist and
-/// reopen happen on the frame-loop thread (ADR-0043).
+/// reopen happen on the frame-loop thread (ADR-0012).
 #[tauri::command]
 fn chat_prompt(
     instance: String,
@@ -3663,7 +3663,7 @@ enum ChatMsg {
     Said(ChatLine),
     /// A new Instance Prompt, already inside the bound. Saving it reopens that
     /// Instance's Director session, which is the frame loop's to do: it holds
-    /// the roster and the Director slots (ADR-0043).
+    /// the roster and the Director slots (ADR-0012).
     Wrote(ChatLine),
     /// The surface is listening and has drawn nothing yet: the bar is pushed on
     /// change, so a window opened between two would sit at dashes. Sent after
@@ -4820,7 +4820,7 @@ fn load_instances(
                 character: spec.character.clone(),
                 name,
                 // Carried rather than dropped: these two are how the Instance
-                // that ran last time is the Instance that runs now (ADR-0043).
+                // that ran last time is the Instance that runs now (ADR-0012).
                 id: spec.id.clone(),
                 prompt: spec.prompt.clone(),
             },
@@ -6781,7 +6781,7 @@ mod tests {
         assert_eq!(opening.host, "api.openai.com");
     }
 
-    /// ADR-0043: the Prompt tab draws the two authored layers, so the opening
+    /// ADR-0012: the Prompt tab draws the two authored layers, so the opening
     /// has to carry both, the Character's frozen and this Instance's own,
     /// and the bound the box has to stay inside. Sending the assembled Prompt would fail this.
     #[test]

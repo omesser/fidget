@@ -39,7 +39,7 @@ pub struct InstanceRow {
     pub id: String,
     pub name: String,
     pub character: String,
-    /// This Instance's own layer of the Character Prompt (ADR-0043). Not shown
+    /// This Instance's own layer of the Character Prompt (ADR-0012). Not shown
     /// in the Settings window: these rows are also how `chat_opening` reads the
     /// roster, and the Prompt tab is where the text is read and written.
     pub prompt: String,
@@ -2028,10 +2028,6 @@ fn default_true() -> bool {
     true
 }
 
-fn default_pi_project_mcp() -> bool {
-    true
-}
-
 /// The project file for an Apply that is about to attach Pi, when the hatch
 /// is on. A missing endpoint or a file we cannot edit fails the Apply before
 /// the Harness moves.
@@ -2113,7 +2109,7 @@ pub struct Settings {
     pub hover_delay_ms: String,
     /// Apply writes the project `.mcp.json` when the attached Harness is Pi.
     /// On, including for a file that predates the field.
-    #[serde(default = "default_pi_project_mcp")]
+    #[serde(default = "default_true")]
     pub pi_project_mcp: bool,
     /// "Use harness memory": the Harness's own memory, on where it can
     /// be and off where it can be turned off. On for a file that predates it.

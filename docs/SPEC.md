@@ -175,9 +175,10 @@ that adding a character is drawing, not programming.
 
 ### Memory
 
-The attached Harness meets these through its own memory system. Where a Harness cannot,
-that is the Harness's limit; the README's Harness Support table says which Harness meets
-which ([ADR-0042](./adr/0042-the-harness-remembers-fidget-keeps-no-memory.md)).
+The attached Harness meets these through its own memory system. The README's Harness
+Support table says which Harnesses have memory and how Fidget switches it; how far each
+story below is met depends on that Harness's own memory system
+([ADR-0042](./adr/0042-the-harness-remembers-fidget-keeps-no-memory.md)).
 
 50. As a user, I want the character to remember things about me between restarts, so that I do
     not re-explain myself daily.
@@ -402,7 +403,7 @@ in front, up to three earlier fronts with their stays, idle minutes, weekday and
 time of day, State, what just happened, what the feet stand on (window owner,
 display floor above the Dock, or screen edge), recent Behavior identifiers, and
 the two authored prompt layers — the active Character's Personality Prompt and
-this Instance's own Instance Prompt (opening turn only, ADR-0043). Application
+this Instance's own Instance Prompt (opening turn only, ADR-0012). Application
 names and window titles both require the window-names consent (Screen Recording
 on macOS, ScreenCast on Wayland); without it the context carries no application
 names and no title, and the Perch is a window rather than a named application's

@@ -568,8 +568,9 @@ poses; window-edge physics, which neither project has.
 - **The Pro/Max gate** on Harness computer use limits who can use the Functional
   Layer at all.
 - **Wayland** degrades the spatial layer to nearly nothing.
-- **Prompt injection** reaches a model with Harness access through two paths:
-  Character Packages and window titles.
+- **Prompt injection** reaches a model with Harness access through three paths:
+  Character Packages, the Harness's memory, which the Harness feeds back into its
+  own prompts, and window titles.
 - **Asset generation is the top risk to the character library:** Pixel art is
   the cheapest format to store and the hardest to generate: image models produce
   pixel-art-*styled* images at high resolution, with anti-aliased edges and

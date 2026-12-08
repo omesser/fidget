@@ -1,4 +1,4 @@
-// ADR-0043's seam on this side of the wire: saving an Instance Prompt throws
+// ADR-0012's seam on this side of the wire: saving an Instance Prompt throws
 // the Director session away, so the trigger has to be an explicit act. A
 // keystroke listener would wipe the conversation mid-sentence, quietly.
 

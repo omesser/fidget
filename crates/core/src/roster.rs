@@ -1113,7 +1113,7 @@ mod tests {
         assert_eq!(spec.character, "bmo");
         assert_eq!(spec.name, "Beemo");
         assert_eq!(spec.id, None, "nothing to restore, so an id is minted");
-        assert!(spec.prompt.is_empty(), "empty by default (ADR-0043)");
+        assert!(spec.prompt.is_empty(), "empty by default (ADR-0012)");
     }
 
     /// The user's layer has the bound the author's already has, counted in
