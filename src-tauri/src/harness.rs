@@ -267,9 +267,8 @@ impl Launch {
         command
     }
 
-    /// Reads the Codex input and decides, in one place, so `command` and the
-    /// probe header cannot disagree about what the child gets. The token is
-    /// here because it comes from the same call, and only `command` uses it.
+    /// Decides, and hands back the token `codex_inputs` read beside the config
+    /// the decision needs. Only `command` has any use for that token.
     fn decide_memory(&self, memory: bool) -> (MemorySwitch, Option<crate::mcp_http::SecretString>) {
         let (codex_config, token) = self.codex_inputs();
         (self.memory_switch(memory, codex_config.as_deref()), token)
@@ -319,9 +318,8 @@ impl Launch {
         }
     }
 
-    /// Makes the one `codex_mcp_config` call, so `command` and the header see
-    /// the same input. Returns the `CODEX_CONFIG` the child starts from before
-    /// the memory merge, and the token that config names.
+    /// Returns the `CODEX_CONFIG` the child starts from before the memory
+    /// merge, and the token that config names, from one `codex_mcp_config` call.
     fn codex_inputs(&self) -> (Option<String>, Option<crate::mcp_http::SecretString>) {
         match self.codex_mcp_config() {
             Some((config, token)) => (Some(config), Some(token)),
@@ -2572,13 +2570,13 @@ impl Session {
             .harness_memory
     }
 
-    /// The probe header's `memory` line. It gives the state the next attach
-    /// uses, then what Fidget passes to get that state.
+    /// The probe header's `memory` line. It gives the "Use harness memory"
+    /// value the next attach runs with, then what Fidget passes for it.
     fn memory_line(&self) -> String {
         let memory = self.harness_memory();
         let state = if memory { "on" } else { "off" };
         let (switch, _) = self.launch.decide_memory(memory);
-        format!("{state}, {}", switch.line())
+        format!("setting {state}, {}", switch.line())
     }
 
     /// `session/load` when the Harness can and the file names this Harness,
@@ -11737,13 +11735,13 @@ mod tests {
         probe_settings(session.data.as_path(), None);
         assert_eq!(
             session.memory_line(),
-            "on, Fidget passes no switch. This Harness has none to turn memory on"
+            "setting on, Fidget passes no switch. This Harness has none to turn memory on"
         );
 
         probe_settings(session.data.as_path(), Some(false));
         assert_eq!(
             session.memory_line(),
-            "off, Fidget passes no switch. This Harness has none to turn memory off"
+            "setting off, Fidget passes no switch. This Harness has none to turn memory off"
         );
         // The file written above still says off, so the turn runs that path.
         assert_eq!(probe(&session, None), 0);
