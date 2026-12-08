@@ -172,7 +172,7 @@ probe-harness
   command      hermes acp
   cwd          /Users/you/Library/Application Support/fidget
   data         /Users/you/Library/Application Support/fidget/probe
-  memory       on, no switch for this state
+  memory       on, Fidget passes nothing. This Harness has no switch for that state
   timeout      turn 20s, attach 20s
 
 attach
@@ -199,7 +199,7 @@ turn
   - `(kept, NO SET SENT: …)` means nothing changed on the conversation, for example because an exported variable won.
 
   The probe exits 1 on the last three, because none proved a set. An exported `FIDGET_DIRECTOR_MODEL` or `FIDGET_DIRECTOR_REASONING_EFFORT` wins over the Apply, so leave unset the one you change.
-- `FIDGET_PROBE_MEMORY` chooses the state the probe attaches in, and the `memory` header line reports what that passed to the child. [Memory](#memory) documents both.
+- `FIDGET_PROBE_MEMORY=0` runs the probe as if Settings → AI → Harness → **Use harness memory** were off. Unset or `1` runs it with that setting on. The probe has no Settings window, so this variable is the only way to check a Harness's off switch. A value no switch can read prints the usual `env: warning:` line and runs with memory on. The `memory` header line says which state the run used and what Fidget passed for it, and [Memory](#memory) lists the switch each Harness gets.
 - `mcp listed` is whether the Harness asked for `tools/list`. A tool it calls is answered through the app's `dispatch` against an empty desktop and no Instances, so `play_behavior` fails and `list_windows` is empty. Each call prints as `mcp call`.
 - Exit code: 2 means never asked (nothing configured, no binary, not signed in), 1 means asked and not answered, 0 means `end_turn`, a completed turn.
 - The `probe` folder keeps the session file and the Action Log away from a real install.
@@ -302,16 +302,20 @@ gives no per-launch switch for, so the user's own Harness setting decides it.
 | `antigravity` | nothing | nothing | No memory in the `agy` CLI (the Harness's limit). Feature requests [#1585](https://github.com/google-antigravity/antigravity-cli/issues/1585) and [#2209](https://github.com/google-antigravity/antigravity-cli/issues/2209) say the CLI has no memory directory and no `/memory` command; Knowledge Items are IDE-only |
 | anything else | nothing | nothing | Unknown |
 
-`scripts/probe-harness.sh` shows which switch a Harness got. Its `memory`
-header line is the state and what Fidget passed for it, as in
-`on, CODEX_CONFIG features.memories=true` or
-`off, CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`. A state a Harness has no switch for
-reads `no switch for this state`, and a switch Fidget could not build reads
-`NOT APPLIED` with the reason, which is the Codex row's unreadable
-`CODEX_CONFIG`. The probe attaches with memory on, as the toggle ships; export
-`FIDGET_PROBE_MEMORY=0` to attach with it off. A value no switch can read
-exits 2 before attaching, so a typo cannot pass as a run that checked the
-other state.
+`scripts/probe-harness.sh` says which switch a Harness got. Its `memory`
+header line gives the state the run used, then what Fidget passed to get it:
+
+```
+memory       off, Fidget passes CLAUDE_CODE_DISABLE_AUTO_MEMORY=1
+memory       on, Fidget passes CODEX_CONFIG features.memories=true
+memory       on, Fidget passes nothing. This Harness has no switch for that state
+memory       off, Fidget applied no switch. CODEX_CONFIG is not a JSON object …
+```
+
+The third line is one of the table's "not controllable" cells. The fourth is a
+Codex launch whose inherited `CODEX_CONFIG` Fidget could not read, so the merge
+never happened and the setting never reached Codex. Export
+`FIDGET_PROBE_MEMORY=0` to run the probe as if the setting were off.
 
 Where the memory lives depends on the attach cwd. Claude keys auto memory to
 the git repository or folder, so with `FIDGET_HARNESS_CWD` pointing at a
