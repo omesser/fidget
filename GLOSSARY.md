@@ -120,8 +120,8 @@ _Avoid_: Base set, defaults
 
 **Character Instance**:
 One spawned character: a Character plus a user-given name and a stable id. Instances
-differ in personality and behavior, never in what they know — the Instance
-Prompt is where that difference is written. ADR-0012.
+differ in personality and behavior, and the Instance Prompt is where that
+difference is written. ADR-0012.
 _Avoid_: Session, spawn, copy, clone
 
 **fidget**:

@@ -391,8 +391,8 @@ of errors, which places it inside the Engine seam.
 ### Character Instance
 
 A Character Instance is a Character plus a user-supplied name and a generated stable id.
-Instances differ in Character, name, position, and current Behavior. They do not differ in
-knowledge.
+Instances differ in Character, name, position, and current Behavior. What they know about the
+user comes from the attached Harness's memory, which they share.
 
 ### Director
 
