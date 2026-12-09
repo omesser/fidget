@@ -208,6 +208,12 @@ For a quick word, rest your pointer on a fidget. A small "talk to me" field
 opens above it. Type a line and press Enter, and the answer shows up in a speech
 bubble over its head.
 
+<p align="center">
+<img src="./docs/readme/black-mage-forecast.gif" width="468" alt="Told about three meetings and a dentist, Black Mage answers in a speech bubble that types out: Overcast. Three meetings. Dentist later. Chance of fireball: high." /><br>
+<b>The speech bubble</b><br>
+<sub>Black Mage, with the Forecast Instance Prompt, hears about your day and answers in a speech bubble.</sub>
+</p>
+
 For a longer talk, double-click a fidget to open its chat window. Your messages
 go into the same conversation that decides what it does on your desktop, so it
 answers with words and a Behavior, not only text. Its replies show in the chat
