@@ -1148,7 +1148,7 @@ def self_check():
         played = set(PLAY_LOOPS) | {animation for _, _, animation in PLAY_TILES}
 
         def fixture(name, title, walk="frames/idle-0.png", without=(),
-                    personality='It has been heard to say: "Hello\nthere." — "Beep."\n\nA "Mad Cat" elsewhere.\n'):
+                    personality='It has been heard to say: "Hello\nthere." - "Beep."\n\nA "Mad Cat" elsewhere.\n'):
             root = scratch / name
             (root / "frames").mkdir(parents=True, exist_ok=True)
             (root / "frames" / "idle-0.png").write_bytes(art)
@@ -1252,7 +1252,7 @@ def self_check():
         fixture(HERO, "Solo", walk="frames/walk-0.png")
         fixture("nim", "Nim", without=("talk",))
         assert "nim: declares no talk" in (fails(readme, scratch) or ""), "a page Character with no talk loop built a page"
-        fixture("nim", "Nim", personality='Has been known to say: "BEHOLD." — "Fire." Warriors do not waste words.\n')
+        fixture("nim", "Nim", personality='Has been known to say: "BEHOLD." - "Fire." Warriors do not waste words.\n')
         assert play_data(render(readme, scratch, rust, shell))["cast"]["nim"]["lines"] == ["BEHOLD.", "Fire."], \
             "known to say: lost its quotes, or prose after them became a line"
         fixture("nim", "Nim", personality=None)
