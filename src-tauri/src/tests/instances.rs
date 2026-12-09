@@ -454,3 +454,50 @@ fn instance_title_falls_back_to_the_id_when_the_row_is_gone() {
         "an empty roster falls back to the id, not a panic"
     );
 }
+
+/// A settings file under a data dir this test owns, not yet written.
+fn unwritten_settings(case: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("fidget-1730-{}-{case}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    settings::settings_path(&dir)
+}
+
+fn shipped_characters() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../characters")
+}
+
+fn bundled_character_art() -> BTreeMap<String, CharacterArt> {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../characters");
+    let mut art = BTreeMap::new();
+    for path in package::installed(&[root]) {
+        let files = package::read(&path).expect("a bundled package reads");
+        let character = fidget_core::character::load(&files).expect("a bundled package loads");
+        art.insert(
+            character.name.clone(),
+            CharacterArt {
+                art: art_urls(&character),
+                smooth: character.smooth,
+            },
+        );
+    }
+    assert!(!art.is_empty(), "the repo ships Character Packages");
+    art
+}
+
+fn character_json_body(response: tauri::ipc::Response) -> String {
+    match tauri::ipc::IpcResponse::body(response).expect("character returns a body") {
+        tauri::ipc::InvokeResponseBody::Json(json) => json,
+        tauri::ipc::InvokeResponseBody::Raw(_) => {
+            panic!("character must return JSON")
+        }
+    }
+}
+
+fn instance_row(id: &str, name: &str) -> InstanceRow {
+    InstanceRow {
+        id: id.to_string(),
+        name: name.to_string(),
+        character: "bmo".to_string(),
+        prompt: String::new(),
+    }
+}

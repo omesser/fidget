@@ -71,27 +71,22 @@ mod tray;
 #[cfg(not(target_os = "macos"))]
 use anchor_window::build_anchor_window;
 use chat::{
-    behavior_names_of, cancelled_caret, chat_status, close_chat, emit_chat_notice, forward_ask,
-    forward_form, handle_inbound_wake, note_happened, open_chat, personality_of, push_chat_opening,
-    push_chat_openings, restore_history, settle_ask, show_heard, show_more_thought, show_plan,
-    show_thought, show_tool, ChatChannel, ChatMsg, ChatReply, ChatStatus, ChatStatusPush,
-    MinimizedChats, PendingAsks,
+    emit_chat_notice, forward_ask, forward_form, handle_inbound_wake, open_chat, restore_history,
+    settle_ask, show_heard, show_more_thought, show_plan, show_thought, show_tool, ChatChannel,
+    ChatMsg, ChatStatus, MinimizedChats, PendingAsks,
 };
 use chat_surface::Settled;
 use frame_loop::run_frame_loop;
 use instances::{
     follow_lone_default, load_all_characters, load_instances, opens_first_run_chat,
-    publish_instances, remember_instances, requested_instances, roster_specs, spawn_instances,
-    sprite_width, switch_instance,
+    requested_instances, roster_specs, spawn_instances, sprite_width,
 };
 use menu_action::{
-    apply_menu_action, bind_hide_hotkey, bring_roster_off_fullscreen, check_for_update,
-    describe_menu, install_hide_hotkey, menu_caffeinate, quit_harness_on_interrupt, quit_now,
-    set_away, set_do_not_disturb, CaffeinateShown, CaffeinateToggle, MenuEffect,
+    bind_hide_hotkey, check_for_update, describe_menu, install_hide_hotkey, menu_caffeinate,
+    quit_harness_on_interrupt, quit_now, CaffeinateShown, CaffeinateToggle,
 };
 use overlay_window::{
-    apply_keyboard_flips, hover_delay_ms, hover_delay_placeholder, note_caffeinate_view,
-    overlay_request_focus, place_overlays, tracing_cadence, HOVER_DELAY_MS_VAR,
+    hover_delay_ms, hover_delay_placeholder, place_overlays, tracing_cadence, HOVER_DELAY_MS_VAR,
 };
 use settings_window::{present_settings, restore_not_applied};
 

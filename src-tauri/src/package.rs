@@ -252,7 +252,7 @@ fn split_list(raw: &OsStr, separator: u8) -> Vec<PathBuf> {
 
 /// The candidates named `wanted`, or all of them when nothing is named.
 ///
-/// Naming a Character that is not installed leaves nothing. Falling back to the default is the caller's choice, made once in `main.rs`.
+/// Naming a Character that is not installed leaves nothing. Falling back to the default is the caller's choice, made once in `instances.rs`.
 pub fn named(candidates: Vec<PathBuf>, wanted: Option<&OsStr>) -> Vec<PathBuf> {
     let Some(wanted) = wanted else {
         return candidates;

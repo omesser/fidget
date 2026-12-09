@@ -22,3 +22,38 @@ fn a_suppressed_move_leaves_the_anchor_where_it_is() {
     assert!(!anchor_position_locked(1, 2));
     assert!(!anchor_position_locked(0, 2));
 }
+
+/// Production change that would fail this: opening Settings on WA_ACTIVE (1)
+/// or WA_INACTIVE (0) in addition to WA_CLICKACTIVE (2).
+#[cfg(target_os = "windows")]
+#[cfg(target_os = "windows")]
+mod windows_anchor_tests {
+    use super::*;
+
+    #[test]
+    fn clickactive_opens_settings() {
+        const WA_CLICKACTIVE: u16 = 2;
+        assert!(
+            anchor_click_opens_settings(WA_CLICKACTIVE),
+            "WA_CLICKACTIVE (2) should open Settings"
+        );
+    }
+
+    #[test]
+    fn active_does_not_open() {
+        const WA_ACTIVE: u16 = 1;
+        assert!(
+            !anchor_click_opens_settings(WA_ACTIVE),
+            "WA_ACTIVE (1) should not open Settings"
+        );
+    }
+
+    #[test]
+    fn inactive_does_not_open() {
+        const WA_INACTIVE: u16 = 0;
+        assert!(
+            !anchor_click_opens_settings(WA_INACTIVE),
+            "WA_INACTIVE (0) should not open Settings"
+        );
+    }
+}

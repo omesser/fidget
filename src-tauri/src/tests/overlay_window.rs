@@ -170,3 +170,33 @@ fn overlay_open_chat_is_async_so_windows_keeps_chat_off_the_webview_pump() {
     }
     takes_async(overlay_open_chat);
 }
+
+// A scenario chains its startup waits on this line: the overlay's own
+// document has loaded, between the first frame and the first draft report.
+#[test]
+fn only_the_overlay_document_finishing_is_traced() {
+    assert_eq!(
+        page_loaded_line("overlay", "overlay-0", true, "http://tauri.localhost/").as_deref(),
+        Some("overlay: overlay-0 page loaded")
+    );
+    assert_eq!(
+        page_loaded_line("overlay", "overlay-0", false, "http://tauri.localhost/"),
+        None
+    );
+    assert_eq!(
+        page_loaded_line("overlay", "overlay-0", true, "about:blank"),
+        None
+    );
+}
+
+#[test]
+fn a_chat_document_finishing_is_traced_under_chat() {
+    assert_eq!(
+        page_loaded_line("chat", "chat-a", true, "http://tauri.localhost/chat.html").as_deref(),
+        Some("chat: chat-a page loaded")
+    );
+    assert_eq!(
+        page_loaded_line("chat", "chat-a", true, "about:blank"),
+        None
+    );
+}

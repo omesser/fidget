@@ -257,3 +257,41 @@ fn perform_quit_action_on_a_second_interrupt_only_exits_the_process() {
     assert_eq!(recorded(false, true), vec![Recorded::ExitProcess]);
     assert_eq!(recorded(true, true), vec![Recorded::ExitProcess]);
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Recorded {
+    Announce,
+    ShutdownHarness,
+    CloseWebview,
+    ExitEventLoop,
+    ExitProcess,
+}
+
+#[derive(Default)]
+struct Recording(Vec<Recorded>);
+
+impl QuitHost for Recording {
+    fn announce(&mut self) {
+        self.0.push(Recorded::Announce);
+    }
+    fn shutdown_harness(&mut self) {
+        self.0.push(Recorded::ShutdownHarness);
+    }
+    fn close_webview(&mut self) {
+        self.0.push(Recorded::CloseWebview);
+    }
+    fn exit_event_loop(&mut self) {
+        self.0.push(Recorded::ExitEventLoop);
+    }
+    fn exit_process(&mut self) {
+        self.0.push(Recorded::ExitProcess);
+    }
+}
+
+fn recorded(orderly: bool, already: bool) -> Vec<Recorded> {
+    let mut host = Recording::default();
+    for action in quit_actions(orderly, already) {
+        perform_quit_action(*action, &mut host);
+    }
+    host.0
+}

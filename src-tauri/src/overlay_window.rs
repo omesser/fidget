@@ -10,41 +10,6 @@ use super::{
 use fidget_core::window_source::Rect;
 use tauri::{Emitter, LogicalPosition, LogicalSize, Manager, WebviewUrl, WebviewWindowBuilder};
 
-#[cfg(test)]
-mod page_load_tests {
-    use super::page_loaded_line;
-
-    // A scenario chains its startup waits on this line: the overlay's own
-    // document has loaded, between the first frame and the first draft report.
-    #[test]
-    fn only_the_overlay_document_finishing_is_traced() {
-        assert_eq!(
-            page_loaded_line("overlay", "overlay-0", true, "http://tauri.localhost/").as_deref(),
-            Some("overlay: overlay-0 page loaded")
-        );
-        assert_eq!(
-            page_loaded_line("overlay", "overlay-0", false, "http://tauri.localhost/"),
-            None
-        );
-        assert_eq!(
-            page_loaded_line("overlay", "overlay-0", true, "about:blank"),
-            None
-        );
-    }
-
-    #[test]
-    fn a_chat_document_finishing_is_traced_under_chat() {
-        assert_eq!(
-            page_loaded_line("chat", "chat-a", true, "http://tauri.localhost/chat.html").as_deref(),
-            Some("chat: chat-a page loaded")
-        );
-        assert_eq!(
-            page_loaded_line("chat", "chat-a", true, "about:blank"),
-            None
-        );
-    }
-}
-
 /// The overlay heard the primary button. A second witness beside the session
 /// poll on Windows, the press itself on Wayland or an X11 without XI2; on macOS
 /// it only settles what a Control-click means.

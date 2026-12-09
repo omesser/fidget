@@ -1,3 +1,4 @@
+//! Fixtures the topic tests share, and tests of the crate root's own items.
 #[cfg(not(target_os = "macos"))]
 mod anchor_window;
 mod chat;
@@ -5,6 +6,18 @@ mod instances;
 mod menu_action;
 mod overlay_window;
 mod settings_window;
+
+use super::*;
+use crate::chat::select_harness;
+use crate::settings_window::{settings_event, SettingsEventPayload, SettingsEventResponse};
+use fidget_core::character::{
+    Character, CursorReaction, GravityScale, PackageBytes, CHARACTER_MANIFEST_FILE,
+    DEFAULT_IDLE_GESTURE_EVERY_S, DEFAULT_MODEL_BASE, DEFAULT_MODEL_POWER, DEFAULT_SLEEP_AFTER_S,
+    DEFAULT_SLEEP_FOR_S, REQUIRED_ANIMATIONS,
+};
+use fidget_core::engine::AnimationSource;
+use std::path::Path;
+
 fn row(id: &str, character: &str) -> InstanceRow {
     InstanceRow {
         id: id.into(),
@@ -22,51 +35,6 @@ fn names() -> BTreeMap<String, Vec<String>> {
         ),
         ("mute".to_string(), Vec::new()),
     ])
-}
-
-use super::*;
-use crate::chat::select_harness;
-use crate::menu_action::{perform_quit_action, quit_actions, QuitHost};
-use crate::settings_window::{settings_event, SettingsEventPayload, SettingsEventResponse};
-use fidget_core::engine::AnimationSource;
-use std::path::Path;
-
-/// A settings file under a data dir this test owns, not yet written.
-fn unwritten_settings(case: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("fidget-1730-{}-{case}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    settings::settings_path(&dir)
-}
-
-fn link(request: &str, waits: bool) -> harness::ElicitationForm {
-    harness::ElicitationForm {
-        request: request.to_string(),
-        message: "Authenticate with MCP server linear".to_string(),
-        field: String::new(),
-        options: Vec::new(),
-        url: Some("https://example.test/oauth".to_string()),
-        waits,
-    }
-}
-
-fn owners() -> (Owner, Owner) {
-    (
-        Owner::Instance("buddy-a".to_string()),
-        Owner::Instance("buddy-b".to_string()),
-    )
-}
-
-fn ask(request: &str) -> harness::PermissionAsk {
-    harness::PermissionAsk {
-        request: request.to_string(),
-        title: None,
-        kind: None,
-        content: Vec::new(),
-        marks: Vec::new(),
-        input: None,
-        locations: Vec::new(),
-        options: Vec::new(),
-    }
 }
 
 /// Sync commands run on the main thread. These two must stay async so a
@@ -89,12 +57,6 @@ fn select_harness_returns_a_future(
     assert_send(&fut);
     let _: &dyn std::future::Future<Output = Result<String, String>> = &fut;
 }
-
-use fidget_core::character::{
-    Character, CursorReaction, GravityScale, PackageBytes, CHARACTER_MANIFEST_FILE,
-    DEFAULT_IDLE_GESTURE_EVERY_S, DEFAULT_MODEL_BASE, DEFAULT_MODEL_POWER, DEFAULT_SLEEP_AFTER_S,
-    DEFAULT_SLEEP_FOR_S, REQUIRED_ANIMATIONS,
-};
 
 fn stub_character(name: &str) -> Character {
     Character {
@@ -145,46 +107,6 @@ fn stub_inspect() -> model::DirectorInspect {
     }
 }
 
-/// Production change that would fail this: opening Settings on WA_ACTIVE (1)
-/// or WA_INACTIVE (0) in addition to WA_CLICKACTIVE (2).
-#[cfg(target_os = "windows")]
-mod windows_anchor_tests {
-    #[test]
-    fn clickactive_opens_settings() {
-        const WA_CLICKACTIVE: u16 = 2;
-        assert!(
-            windows_activate_opens_settings(WA_CLICKACTIVE),
-            "WA_CLICKACTIVE (2) should open Settings"
-        );
-    }
-
-    #[test]
-    fn active_does_not_open() {
-        const WA_ACTIVE: u16 = 1;
-        assert!(
-            !windows_activate_opens_settings(WA_ACTIVE),
-            "WA_ACTIVE (1) should not open Settings"
-        );
-    }
-
-    #[test]
-    fn inactive_does_not_open() {
-        const WA_INACTIVE: u16 = 0;
-        assert!(
-            !windows_activate_opens_settings(WA_INACTIVE),
-            "WA_INACTIVE (0) should not open Settings"
-        );
-    }
-
-    fn windows_activate_opens_settings(f_active: u16) -> bool {
-        crate::anchor_window::anchor_click_opens_settings(f_active)
-    }
-}
-
-fn shipped_characters() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../characters")
-}
-
 /// A 2x2 RGBA frame whose top-left pixel is transparent.
 const PATCHY: &[u8] = include_bytes!("../../crates/core/tests/fixtures/alpha-2x2.png");
 
@@ -230,33 +152,6 @@ fn url(bytes: &[u8]) -> String {
     format!("data:image/png;base64,{}", STANDARD.encode(bytes))
 }
 
-fn bundled_character_art() -> BTreeMap<String, CharacterArt> {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../characters");
-    let mut art = BTreeMap::new();
-    for path in package::installed(&[root]) {
-        let files = package::read(&path).expect("a bundled package reads");
-        let character = fidget_core::character::load(&files).expect("a bundled package loads");
-        art.insert(
-            character.name.clone(),
-            CharacterArt {
-                art: art_urls(&character),
-                smooth: character.smooth,
-            },
-        );
-    }
-    assert!(!art.is_empty(), "the repo ships Character Packages");
-    art
-}
-
-fn character_json_body(response: tauri::ipc::Response) -> String {
-    match tauri::ipc::IpcResponse::body(response).expect("character returns a body") {
-        tauri::ipc::InvokeResponseBody::Json(json) => json,
-        tauri::ipc::InvokeResponseBody::Raw(_) => {
-            panic!("character must return JSON")
-        }
-    }
-}
-
 /// The invariant `art_urls` exists to hold: the webview indexes this list
 /// by the index the frame loop computed over `Animation::frames`, so a
 /// dropped or reordered URL would put a different frame on screen.
@@ -287,22 +182,6 @@ fn a_frame_two_animations_share_stands_at_each_animations_own_index() {
     assert_eq!(art["sit"], vec![url(SOLID), url(PATCHY)]);
 }
 
-fn said(text: &str) -> Dialogue {
-    Dialogue {
-        text: text.to_string(),
-        source: AnimationSource::AiRequested,
-    }
-}
-
-fn instance_row(id: &str, name: &str) -> InstanceRow {
-    InstanceRow {
-        id: id.to_string(),
-        name: name.to_string(),
-        character: "bmo".to_string(),
-        prompt: String::new(),
-    }
-}
-
 /// The aim waits in the slot for the next snapshot, which takes it once.
 #[test]
 fn the_next_snapshot_carries_the_aim_once() {
@@ -319,42 +198,4 @@ fn the_next_snapshot_carries_the_aim_once() {
         None,
         "a later snapshot does not steal focus again"
     );
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Recorded {
-    Announce,
-    ShutdownHarness,
-    CloseWebview,
-    ExitEventLoop,
-    ExitProcess,
-}
-
-#[derive(Default)]
-struct Recording(Vec<Recorded>);
-
-impl QuitHost for Recording {
-    fn announce(&mut self) {
-        self.0.push(Recorded::Announce);
-    }
-    fn shutdown_harness(&mut self) {
-        self.0.push(Recorded::ShutdownHarness);
-    }
-    fn close_webview(&mut self) {
-        self.0.push(Recorded::CloseWebview);
-    }
-    fn exit_event_loop(&mut self) {
-        self.0.push(Recorded::ExitEventLoop);
-    }
-    fn exit_process(&mut self) {
-        self.0.push(Recorded::ExitProcess);
-    }
-}
-
-fn recorded(orderly: bool, already: bool) -> Vec<Recorded> {
-    let mut host = Recording::default();
-    for action in quit_actions(orderly, already) {
-        perform_quit_action(*action, &mut host);
-    }
-    host.0
 }

@@ -980,3 +980,41 @@ fn an_ambient_turn_superseded_by_another_wake_tells_chat_nothing() {
     assert!(cancelled_caret(false, &Happened::Proactive).is_none());
     assert!(cancelled_caret(false, &Happened::Poke).is_none());
 }
+
+fn link(request: &str, waits: bool) -> harness::ElicitationForm {
+    harness::ElicitationForm {
+        request: request.to_string(),
+        message: "Authenticate with MCP server linear".to_string(),
+        field: String::new(),
+        options: Vec::new(),
+        url: Some("https://example.test/oauth".to_string()),
+        waits,
+    }
+}
+
+fn owners() -> (Owner, Owner) {
+    (
+        Owner::Instance("buddy-a".to_string()),
+        Owner::Instance("buddy-b".to_string()),
+    )
+}
+
+fn ask(request: &str) -> harness::PermissionAsk {
+    harness::PermissionAsk {
+        request: request.to_string(),
+        title: None,
+        kind: None,
+        content: Vec::new(),
+        marks: Vec::new(),
+        input: None,
+        locations: Vec::new(),
+        options: Vec::new(),
+    }
+}
+
+fn said(text: &str) -> Dialogue {
+    Dialogue {
+        text: text.to_string(),
+        source: AnimationSource::AiRequested,
+    }
+}

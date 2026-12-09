@@ -1,7 +1,6 @@
 use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::Ordering;
-use std::sync::mpsc;
-use std::sync::{Arc, Mutex};
+use std::sync::{mpsc, Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -20,30 +19,34 @@ use fidget_core::overlay::{
 use fidget_core::possession::{digit_animations, Intent};
 use fidget_core::quick_message::speaking_for;
 use fidget_core::roster::{InstanceId, Roster};
-use fidget_core::scheduler;
 use fidget_core::sensing::{Activity, DesktopSense, SystemClock};
 use fidget_core::snapshot::SnapshotAssembler;
-use fidget_core::speech;
 use fidget_core::visibility::{fullscreen_displays, Change, Desktop, HideRules};
 use fidget_core::window_source::{Rect, WindowSource};
+use fidget_core::{scheduler, speech};
 use tauri::{Emitter, Manager};
 
+use super::chat::{
+    cancelled_caret, chat_status, close_chat, emit_chat_notice, note_happened, open_chat,
+    push_chat_opening, push_chat_openings, ChatMsg, ChatReply, ChatStatusPush,
+};
 use super::chat_surface::{CHAT_APPEARANCE_EVENT, CHAT_EVENT, CHAT_STATUS_EVENT, CHAT_UI_EVENT};
-use super::session_log;
+use super::instances::{publish_instances, remember_instances, sprite_width, switch_instance};
+use super::menu_action::{
+    apply_menu_action, bring_roster_off_fullscreen, describe_menu, menu_caffeinate, quit_now,
+    set_away, set_do_not_disturb, MenuEffect,
+};
+use super::overlay_window::{
+    apply_keyboard_flips, note_caffeinate_view, overlay_request_focus, place_overlays,
+};
 use super::settings::{ChatAppearance, SettingsOp};
 use super::{
-    apply_keyboard_flips, apply_menu_action, bring_roster_off_fullscreen, cancelled_caret,
-    chat_label, chat_status, close_chat, completer, describe_menu, dev_flags, harness, mcp_http,
-    mcp_resources, menu, menu_caffeinate, model, note_caffeinate_view, note_happened, open_chat,
-    overlay_label, overlay_request_focus, paced, place_overlays, platform, possession,
-    publish_instances, push_chat_opening, push_chat_openings, quit_now, remember_instances,
-    spawn_live, sprite_width, switch_instance, tray, ChatMsg, ChatReply, ChatStatusPush,
-    DirectorRun, Drawn, FrameExtras, InstanceState, MenuChannel, MenuEffect, MenuHold, MenuSignal,
-    Placed, Placement, QuickMessageAside, SpritePlacement, Traced, TrayHandle, WorkArea,
-    ENGINE_TICK, FRAME_EVENT, MENU_HOLD_TIMEOUT, SENSE_INTERVAL,
+    caffeinate_frame, chat_label, completer, dev_flags, harness, mcp_http, mcp_resources, menu,
+    model, overlay_label, paced, platform, possession, session_log, spawn_live, tray, DirectorRun,
+    Drawn, FrameExtras, InstanceState, MenuChannel, MenuHold, MenuSignal, Placed, Placement,
+    QuickMessageAside, SpritePlacement, Traced, TrayHandle, WorkArea, ENGINE_TICK, FRAME_EVENT,
+    MENU_HOLD_TIMEOUT, SENSE_INTERVAL,
 };
-use super::{caffeinate_frame, emit_chat_notice};
-use super::{set_away, set_do_not_disturb};
 
 /// How long an overlay may go without being told anything.
 /// A webview that begins listening mid-silence hears nothing until the sprite
@@ -1210,7 +1213,7 @@ pub(crate) fn run_frame_loop(
                             let _ = app.emit_to(
                                 chat_label(&wake.instance),
                                 CHAT_EVENT,
-                                super::ChatReply {
+                                super::chat::ChatReply {
                                     said: Some(wake.dialogue),
                                     busy: false,
                                     reacting_to: Some(director::unprompted_ai()),
@@ -1943,7 +1946,7 @@ pub(crate) fn run_frame_loop(
                         let _ = app.emit_to(
                             chat_label(&live.id),
                             CHAT_EVENT,
-                            super::ChatReply {
+                            super::chat::ChatReply {
                                 said: Some(line),
                                 busy: false,
                                 reacting_to: None,
@@ -3624,7 +3627,7 @@ fn answer_tool_call<'c>(
             };
             InstanceInfo {
                 app_instructions: director::app_instructions(
-                    super::behavior_names_of(characters, instance),
+                    super::chat::behavior_names_of(characters, instance),
                     blank,
                     // Only a Harness can call this tool, and it has tools.
                     true,
@@ -3632,7 +3635,7 @@ fn answer_tool_call<'c>(
                 ),
                 personality_prompt: match blank {
                     true => String::new(),
-                    false => super::personality_of(characters, instance),
+                    false => super::chat::personality_of(characters, instance),
                 },
                 instance_prompt: instance.prompt().to_string(),
                 id,
