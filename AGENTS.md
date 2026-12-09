@@ -58,9 +58,9 @@ starting. Never edit the lockfile by hand. See `docs/DEVELOPMENT.md#workflow-loc
 
 ## Tests
 
-A Rust test is an integration test in the crate's `tests/` when it runs the
-built binary or shipped data, and a unit test in the deepest module whose
-behavior it checks otherwise. See `docs/agents/tests.md`.
+A Rust test that runs the built binary or checks shipped data is an integration
+test in the crate's `tests/`. Any other is a unit test in the deepest module
+whose behavior it checks. See `docs/agents/tests.md`.
 
 ## Comments
 
