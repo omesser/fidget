@@ -1,4 +1,5 @@
-//! The open Settings window's session: a draft applied to the Settings, the key store and the running Completer.
+//! The open Settings window's session: a draft applied to the Settings, the key
+//! store and the running Completer.
 
 use super::*;
 

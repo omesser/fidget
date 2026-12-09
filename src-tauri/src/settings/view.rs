@@ -1,4 +1,5 @@
-//! What the Settings window shows, read off the Settings and the running Harness.
+//! What the Settings window shows, read off the Settings and the running
+//! Harness.
 
 use super::*;
 
