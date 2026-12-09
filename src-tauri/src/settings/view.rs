@@ -287,7 +287,7 @@ pub struct ByoRegistration {
 }
 
 /// `token` is the raw token. Templates add `Bearer ` themselves.
-pub(super) fn byo_registration(harness: &str, url: &str, token: &str) -> ByoRegistration {
+fn byo_registration(harness: &str, url: &str, token: &str) -> ByoRegistration {
     match harness {
         // Remove first: Claude Code answers a re-add by keeping the old URL and
         // token and exiting 0, and both change every launch. No `-s project`:
@@ -729,3 +729,6 @@ impl SettingsView {
         self.api_key_set || !self.api_key_error.is_empty()
     }
 }
+
+#[cfg(test)]
+mod tests;

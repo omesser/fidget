@@ -1,10 +1,21 @@
 //! Applying a patch: retargets, the key store, reloads and the frame lock.
 use super::*;
 use crate::completer;
+use crate::secrets::MemoryStore;
 use crate::secrets::{SecretStore, DIRECTOR_API_KEY};
-use crate::settings::session::*;
+use crate::settings::patch::AiDraft;
+use crate::settings::patch::SettingsPatch;
+use crate::settings::patch::TextField;
+use crate::settings::tests::*;
+use crate::settings::{
+    apply_with_store, form, ChatAppearance, CompleterPatch, Ordering, Settings, SAVE_STALLING,
+};
+use crate::{dev_flags, model};
 use std::sync::atomic::AtomicUsize;
 use std::sync::mpsc;
+use std::sync::Arc;
+use std::sync::Mutex;
+use std::time::Instant;
 
 #[test]
 fn applying_appearance_sends_the_op_once() {

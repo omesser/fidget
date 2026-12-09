@@ -2,7 +2,14 @@
 use super::*;
 #[cfg(target_os = "macos")]
 use crate::consent;
-use crate::settings::view::*;
+use crate::secrets::MemoryStore;
+use crate::settings::patch::SettingsPatch;
+use crate::settings::patch::TextField;
+use crate::settings::tests::*;
+use crate::settings::{
+    apply_with_store, form, ChatAppearance, Hotkey, ModifierWords, Settings, DEFAULT_HIDE_HOTKEY,
+};
+use crate::{dev_flags, model};
 use std::collections::BTreeMap;
 
 /// The Command row names the same power requests the chat note does.

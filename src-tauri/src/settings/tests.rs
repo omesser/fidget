@@ -1,18 +1,12 @@
-//! Settings, its file and Hotkey, and the fixtures the topic tests share.
+//! Settings, its file and Hotkey, and the fixtures the module tests share.
 use super::*;
-use crate::secrets::MemoryStore;
-use crate::{dev_flags, model};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-mod patch;
-mod session;
-mod view;
-
-static NEXT: AtomicU64 = AtomicU64::new(0);
+pub(super) static NEXT: AtomicU64 = AtomicU64::new(0);
 
 /// The process id too: `NEXT` and the thread id start over in every test
 /// process, so two runs at once, or a process-per-test runner, would share a file.
-fn temp_path() -> PathBuf {
+pub(super) fn temp_path() -> PathBuf {
     let n = NEXT.fetch_add(1, Ordering::Relaxed);
     std::env::temp_dir().join(format!(
         "fidget-settings-{}-{n}-{:?}.json",
@@ -385,7 +379,7 @@ fn unchecking_consent_stops_using_it_without_a_file_grant() {
     }
 }
 
-fn endpoint_settings() -> Settings {
+pub(super) fn endpoint_settings() -> Settings {
     Settings {
         director_base_url: "https://api.openai.com".into(),
         director_model: "gpt-4o-mini".into(),
@@ -393,7 +387,7 @@ fn endpoint_settings() -> Settings {
     }
 }
 
-fn stall_the_save_of(path: &Path) {
+pub(super) fn stall_the_save_of(path: &Path) {
     *SAVE_STALL
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(path.to_path_buf());
@@ -401,7 +395,7 @@ fn stall_the_save_of(path: &Path) {
 
 /// The two save stalls share one slot and one stalling flag. Running them
 /// together would let one replace the stall the other is waiting on.
-fn settings_save_tests() -> std::sync::MutexGuard<'static, ()> {
+pub(super) fn settings_save_tests() -> std::sync::MutexGuard<'static, ()> {
     static ORDER: Mutex<()> = Mutex::new(());
     ORDER
         .lock()
@@ -440,7 +434,7 @@ fn a_later_settings_edit_is_what_the_file_keeps() {
 }
 
 /// The AI tab's live state, with or without a stored key.
-fn director_view(api_key_set: bool) -> SettingsView {
+pub(super) fn director_view(api_key_set: bool) -> SettingsView {
     let fingerprint = if api_key_set {
         "len=12 last=key1".to_string()
     } else {

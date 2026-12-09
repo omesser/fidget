@@ -88,7 +88,7 @@ pub fn director_settings(
 /// The test seam for `director_settings`. `harness::attach` holds its Session
 /// in a process-wide slot for the app's lifetime, so a test that attached
 /// one would decide the answer for every other test in the binary.
-pub(super) fn resolve_director(
+fn resolve_director(
     settings: &Settings,
     secrets: &dyn SecretStore,
     harness_attached: bool,
@@ -114,20 +114,20 @@ fn apply_and_seed(settings: &mut Settings, patch: SettingsPatch) {
 }
 
 #[cfg(test)]
-pub(super) static KEY_STALL: AtomicBool = AtomicBool::new(false);
+static KEY_STALL: AtomicBool = AtomicBool::new(false);
 
 #[cfg(test)]
-pub(super) static KEY_STALLING: AtomicBool = AtomicBool::new(false);
+static KEY_STALLING: AtomicBool = AtomicBool::new(false);
 
 #[cfg(test)]
-pub(super) static RETARGET_STALL: AtomicBool = AtomicBool::new(false);
+static RETARGET_STALL: AtomicBool = AtomicBool::new(false);
 
 #[cfg(test)]
-pub(super) static RETARGET_STALLING: AtomicBool = AtomicBool::new(false);
+static RETARGET_STALLING: AtomicBool = AtomicBool::new(false);
 
 /// Keychain write, after a settings lock that is not held across the store.
 /// A dialog or a slow store must not stall the frame loop.
-pub(super) fn write_key_off_the_settings_lock(
+fn write_key_off_the_settings_lock(
     settings: &Arc<Mutex<Settings>>,
     store: &dyn SecretStore,
     patch: &SettingsPatch,
@@ -144,7 +144,7 @@ pub(super) fn write_key_off_the_settings_lock(
 
 /// Keychain read for Retarget, same rule as the write: look, then let go,
 /// then ask the store.
-pub(super) fn retarget_off_the_settings_lock(
+fn retarget_off_the_settings_lock(
     settings: &Arc<Mutex<Settings>>,
     snapshot: &Settings,
     store: &dyn SecretStore,
@@ -259,7 +259,7 @@ pub(super) fn completer_retargets(settings: &Settings, patch: &SettingsPatch) ->
 /// `Target` (Launch plus resolved cwd), not by the saved row, which
 /// `FIDGET_HARNESS` can own. The `hermes` preset and a custom `hermes acp` are
 /// one `Launch`, so neither respawns the other.
-pub(super) fn harness_retargets(settings: &Settings, patch: &SettingsPatch) -> bool {
+fn harness_retargets(settings: &Settings, patch: &SettingsPatch) -> bool {
     let source_changed = harness_source_changed(settings, patch);
     let cwd_raw_changed = patch
         .completer
@@ -279,7 +279,7 @@ pub(super) fn harness_retargets(settings: &Settings, patch: &SettingsPatch) -> b
 }
 
 /// Whether a saved Language edit changed the language the Director will ask for.
-pub(super) fn language_requires_new_session(
+fn language_requires_new_session(
     language_patched: bool,
     previous: Option<&str>,
     current: Option<&str>,
@@ -291,7 +291,7 @@ pub(super) fn language_requires_new_session(
 /// source change, or any retarget, since the header names model and host. A key
 /// or timeout change re-pushes an identical opening, because one rule is
 /// cheaper than two.
-pub(super) fn chat_surface_reloads(settings: &Settings, patch: &SettingsPatch) -> bool {
+fn chat_surface_reloads(settings: &Settings, patch: &SettingsPatch) -> bool {
     // A new session empties the transcript the surface is showing, and the
     // opening it draws over that is one the window only asked for once.
     patch.new_session
@@ -303,7 +303,7 @@ pub(super) fn chat_surface_reloads(settings: &Settings, patch: &SettingsPatch) -
         || completer_retargets(settings, patch)
 }
 
-pub(super) fn harness_source_changed(settings: &Settings, patch: &SettingsPatch) -> bool {
+fn harness_source_changed(settings: &Settings, patch: &SettingsPatch) -> bool {
     if patch.completer.harness.is_none() && patch.completer.harness_command.is_none() {
         return false;
     }
@@ -314,7 +314,7 @@ pub(super) fn harness_source_changed(settings: &Settings, patch: &SettingsPatch)
 
 /// Fingerprint plus an error string: a get `Err` is not Unset. Log like the
 /// other store call sites so a locked Keychain is visible.
-pub(super) fn stored_key_status(store: &dyn SecretStore) -> (bool, String, String) {
+fn stored_key_status(store: &dyn SecretStore) -> (bool, String, String) {
     match store.get(DIRECTOR_API_KEY) {
         Ok(Some(key)) => (true, model::key_fingerprint(&key), String::new()),
         Ok(None) => (false, String::new(), String::new()),
@@ -326,7 +326,7 @@ pub(super) fn stored_key_status(store: &dyn SecretStore) -> (bool, String, Strin
 }
 
 /// Resolve Director settings on the settings thread. The frame loop only applies them.
-pub(super) fn retarget_payload(
+fn retarget_payload(
     settings: &Settings,
     store: &dyn SecretStore,
     attached: crate::harness::Attached,
@@ -343,7 +343,7 @@ pub(super) fn retarget_payload(
     })
 }
 
-pub(super) fn chat_appearance_op(
+fn chat_appearance_op(
     before: ChatAppearance,
     patch: &SettingsPatch,
 ) -> Option<SettingsOp> {
@@ -611,3 +611,6 @@ fn sync_pi_project_mcp(settings: &Settings) -> Result<(), String> {
     }
     crate::harness::sync_pi_project_mcp(settings.harness_source().as_deref(), &settings.harness_cwd)
 }
+
+#[cfg(test)]
+mod tests;

@@ -259,7 +259,7 @@ impl SettingsPatch {
 /// A custom command line as a log may carry it: the program and the argument
 /// count. A flag can hold a Harness credential, which is never logged or
 /// fingerprinted; the program name is a binary, so it cannot be one.
-pub(super) fn command_line_debug(line: &str) -> String {
+fn command_line_debug(line: &str) -> String {
     let mut words = line.split_whitespace();
     match words.next() {
         None => String::new(),
@@ -381,3 +381,6 @@ impl<'a> AiDraft<'a> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -1,8 +1,11 @@
 //! What a Settings patch writes, and what a Settings draft turns into: patches,
 //! staged keys and frozen rows.
 use super::*;
-use crate::settings::patch::*;
+use crate::model;
 use crate::settings::session::completer_retargets;
+use crate::settings::tests::*;
+use crate::settings::{form, CompleterPatch, Settings};
+use std::fs;
 
 /// The window toggles one field at a time, and the mute has to land
 /// without a restart, so the patch is the whole path.
