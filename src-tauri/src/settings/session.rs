@@ -343,10 +343,7 @@ fn retarget_payload(
     })
 }
 
-fn chat_appearance_op(
-    before: ChatAppearance,
-    patch: &SettingsPatch,
-) -> Option<SettingsOp> {
+fn chat_appearance_op(before: ChatAppearance, patch: &SettingsPatch) -> Option<SettingsOp> {
     patch
         .chat_appearance
         .filter(|&next| next != before)

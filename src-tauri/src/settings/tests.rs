@@ -2,7 +2,7 @@
 use super::*;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-pub(super) static NEXT: AtomicU64 = AtomicU64::new(0);
+static NEXT: AtomicU64 = AtomicU64::new(0);
 
 /// The process id too: `NEXT` and the thread id start over in every test
 /// process, so two runs at once, or a process-per-test runner, would share a file.
