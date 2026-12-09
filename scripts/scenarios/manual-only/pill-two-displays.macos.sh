@@ -321,7 +321,7 @@ echo "ok: the last close restored the remembered app"
 
 # The typed word ends up in TextEdit; read the way the sibling scenario reads.
 text_front() { capped 2 "$tools/ax" value "$(pgrep -x TextEdit | head -1)" 2> /dev/null; }
-textedit_has() { case "$(text_front)" in *"$1"*) ;; *) return 1 ;; esac }
+textedit_has() { case "$(text_front)" in *"$1"*) ;; *) return 1 ;; esac; }
 capped 3 "$tools/ax" type "$pid" wander >> "$out/helpers.log" 2>&1 || fail "could not type"
 wait_until 3 textedit_has wander ||
   fail "\"wander\" did not reach TextEdit after both pills closed (front: $(front_name)); see $log"
