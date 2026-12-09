@@ -2151,3 +2151,65 @@ fn scenario_asking_fixture_asks_for_permission() {
     assert_eq!(fx.count("replied"), 1);
     session.shutdown();
 }
+
+/// Each ask, form and plan row, and the Chats out of A's and B's that
+/// `main.rs` draws it in.
+fn chat_rows(row: &Forwarded) -> Option<(String, Vec<&'static str>)> {
+    let (row, owner) = match row {
+        Forwarded::Ask { owner, ask } => (
+            format!("ask: {}", ask.title.as_deref().unwrap_or("")),
+            owner.clone(),
+        ),
+        Forwarded::Form { owner, form } => (format!("form: {}", form.message), owner.clone()),
+        Forwarded::Plan { instance, steps } => (
+            format!(
+                "plan: {}",
+                steps.first().map_or("", |step| step.content.as_str())
+            ),
+            Owner::Instance(instance.clone()),
+        ),
+        _ => return None,
+    };
+    let chats = ["chat-buddy-a", "chat-buddy-b"]
+        .into_iter()
+        .filter(|label| crate::draws_in(&owner, label))
+        .collect();
+    Some((row, chats))
+}
+
+/// A session Director over this Harness, as the frame loop builds one.
+fn harness_director(
+    session: &Arc<Session>,
+) -> Arc<fidget_core::director::ModelDirector<crate::completer::AnyCompleter>> {
+    Arc::new(fidget_core::director::ModelDirector::new(
+        crate::completer::AnyCompleter::Harness(Arc::clone(session)),
+        ["stroll", "nap"],
+        WOKEN,
+        "bmo",
+        false,
+    ))
+}
+
+/// Poll the slot the way the frame loop does, until an answer lands.
+fn polled(slots: &mut crate::completer::Slots) -> Option<crate::completer::Answered> {
+    let id = WOKEN.to_string();
+    for _ in 0..300 {
+        if let Some(crate::completer::Arrived::Answered(answered)) = slots.take(&id) {
+            return Some(*answered);
+        }
+        thread::sleep(Duration::from_millis(20));
+    }
+    None
+}
+
+const BALANCE_EXHAUSTED: &str =
+    "Internal error: API error (status 402 Payment Required): Grok Build usage balance exhausted";
+
+/// `Empty` means `complete` has not returned. A queued signal means the
+/// caller has already finished.
+fn assert_caller_still_pending(returned: &mpsc::Receiver<()>) {
+    assert!(
+        matches!(returned.try_recv(), Err(mpsc::TryRecvError::Empty)),
+        "the caller returned before shutdown was accepted"
+    );
+}

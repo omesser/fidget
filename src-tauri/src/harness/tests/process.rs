@@ -573,3 +573,57 @@ fn a_bat_stand_in_is_the_program_when_the_fixture_has_only_that_file() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The process group a `/bin/sleep` spawned under
+/// `apply_isolation(isolate)` landed in. The child is reaped before this
+/// returns; only its group is of interest.
+#[cfg(unix)]
+fn sleep_pgid(isolate: bool) -> i32 {
+    let mut command = std::process::Command::new("/bin/sleep");
+    command.arg("8");
+    command.stdout(std::process::Stdio::null());
+    command.stderr(std::process::Stdio::null());
+    apply_isolation(&mut command, isolate);
+    let mut child = command.spawn().expect("sleep");
+    let pgid = pgid_of(child.id()).expect("child pgid");
+    let _ = child.kill();
+    let _ = child.wait();
+    pgid
+}
+
+/// `kill(pid, 0)` is true for a zombie. SIGKILL'd grandchildren show up
+/// that way until init reaps them; they are not still running.
+#[cfg(unix)]
+fn still_running(pid: u32) -> bool {
+    let output = std::process::Command::new("ps")
+        .args(["-o", "state=", "-p", &pid.to_string()])
+        .output()
+        .ok();
+    let Some(output) = output else {
+        return false;
+    };
+    if !output.status.success() {
+        return false;
+    }
+    matches!(
+        String::from_utf8_lossy(&output.stdout)
+            .chars()
+            .find(|c| !c.is_whitespace()),
+        Some(c) if c != 'Z'
+    )
+}
+
+#[cfg(unix)]
+fn wait_for_group_members(pgid: i32, n: usize) -> Vec<u32> {
+    let until = Instant::now() + Duration::from_secs(2);
+    loop {
+        let pids = live_pids_in_group(pgid);
+        if pids.len() >= n {
+            return pids;
+        }
+        if Instant::now() >= until {
+            panic!("group {pgid} never grew to {n}: {pids:?}");
+        }
+        thread::sleep(Duration::from_millis(50));
+    }
+}

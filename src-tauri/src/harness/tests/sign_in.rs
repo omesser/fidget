@@ -1,6 +1,6 @@
 //! Signing in: links, authenticate, and the forms a sign-in must not drop.
 use super::*;
-use crate::harness::stream::not_authenticated;
+use crate::harness::launch::not_authenticated;
 
 /// The Chat button's path: `authenticate`, then a fresh
 /// `session/new`. Ok from `authenticate` is not signed-in, so the landing
@@ -480,4 +480,27 @@ fn a_sign_in_that_ends_during_an_open_retires_its_link() {
         Ok(form.request)
     );
     wire.shutdown();
+}
+
+/// Forms and settles from a fake Wire, each on its own channel.
+#[allow(clippy::type_complexity)]
+fn form_events() -> (
+    crate::acp_wire::OnEvent,
+    mpsc::Receiver<ElicitationForm>,
+    mpsc::Receiver<String>,
+) {
+    let (forms_tx, forms) = mpsc::channel();
+    let (settled_tx, settled) = mpsc::channel();
+    let forms_tx = Mutex::new(forms_tx);
+    let settled_tx = Mutex::new(settled_tx);
+    let on_event: crate::acp_wire::OnEvent = Box::new(move |event| match event {
+        Event::Elicitation { form, .. } => {
+            let _ = forms_tx.lock().unwrap().send(form);
+        }
+        Event::PermissionSettled { request, .. } => {
+            let _ = settled_tx.lock().unwrap().send(request);
+        }
+        _ => {}
+    });
+    (on_event, forms, settled)
 }

@@ -731,3 +731,61 @@ fn a_refused_model_goes_back_to_the_one_that_worked() {
         crate::dev_flags::seed(&crate::settings::Settings::default());
     });
 }
+
+fn model_patch(model: &str) -> crate::settings::CompleterPatch {
+    crate::settings::CompleterPatch {
+        director_model: Some(model.to_string()),
+        ..crate::settings::CompleterPatch::default()
+    }
+}
+
+fn effort_patch(effort: &str) -> crate::settings::CompleterPatch {
+    crate::settings::CompleterPatch {
+        director_reasoning_effort: Some(effort.to_string()),
+        ..crate::settings::CompleterPatch::default()
+    }
+}
+
+/// Three wakes on one Instance with an Apply before the second and the
+/// third. The prompts' session ids, in order.
+fn sessions_across_applies(
+    fx: &Fixture,
+    session: &Session,
+    same: crate::settings::CompleterPatch,
+    changed: crate::settings::CompleterPatch,
+) -> Vec<Value> {
+    for (apply, prompt) in [
+        (None, "hi"),
+        (Some(same), "same"),
+        (Some(changed), "changed"),
+    ] {
+        if let Some(patch) = apply {
+            applied(fx, session, patch);
+        }
+        assert_eq!(
+            session.complete(&asking(prompt), &|_| {}),
+            Ok(Reply::whole("Hello"))
+        );
+    }
+    prompt_sessions(fx)
+}
+
+fn failures(fx: &Fixture) -> Vec<ConfigFailure> {
+    fx.forwarded
+        .try_iter()
+        .filter_map(|forwarded| match forwarded {
+            Forwarded::NotApplied(failures) => Some(failures),
+            _ => None,
+        })
+        .flatten()
+        .collect()
+}
+
+/// Open on the blank defaults, then change a value the way Apply does.
+fn open_then_change(script: &str, set: impl Fn(&std::path::Path)) -> (Fixture, Session) {
+    let (fx, session) = Fixture::new(script);
+    session.attach(Some(&probe_key())).unwrap();
+    set(&fx.dir);
+    session.inputs_applied();
+    (fx, session)
+}

@@ -19,8 +19,6 @@ use serde_json::{json, Value};
 use crate::acp_wire::{Event, Handshake, McpChoice, McpLaunch, OpenError, TurnError, Wire};
 use crate::action_log;
 use crate::harness::probe::{probe_key, ProbeThen};
-#[cfg(unix)]
-use crate::harness::process::apply_isolation;
 use crate::harness::session::CANCELLED;
 
 mod launch;
@@ -1412,31 +1410,6 @@ fn tmp_attach() -> AttachCwd {
     AttachCwd(PathBuf::from("/tmp"))
 }
 
-/// Writes a launcher that records argv the way `npx.cmd` hands it to node.
-fn write_codex_argv_echo_stub(dir: &Path, stub_name: &str) -> PathBuf {
-    let stub = dir.join(stub_name);
-    if cfg!(windows) {
-        std::fs::write(
-            dir.join("argv.js"),
-            "const fs = require('fs');\nfs.writeFileSync(process.env.FIDGET_ARGV_OUT, process.argv.slice(2).join('\\n') + '\\n');\n",
-        )
-        .unwrap();
-        std::fs::write(&stub, "@echo off\r\nnode \"%~dp0argv.js\" %*\r\n").unwrap();
-    } else {
-        std::fs::write(
-            &stub,
-            "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$FIDGET_ARGV_OUT\"\n",
-        )
-        .unwrap();
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755)).unwrap();
-        }
-    }
-    stub
-}
-
 /// Asserted through `reattach` rather than a live retarget, because the
 /// attachment is process-global. A set Harness is the Completer even if
 /// silent. Only Off reaches `Drop`.
@@ -1468,23 +1441,6 @@ fn only_the_source_row_moves_the_attachment_and_only_off_drops_it() {
     assert_eq!(reattach(Some(&hermes), None), Reattach::Drop);
 }
 
-/// The process group a `/bin/sleep` spawned under
-/// `apply_isolation(isolate)` landed in. The child is reaped before this
-/// returns; only its group is of interest.
-#[cfg(unix)]
-fn sleep_pgid(isolate: bool) -> i32 {
-    let mut command = std::process::Command::new("/bin/sleep");
-    command.arg("8");
-    command.stdout(std::process::Stdio::null());
-    command.stderr(std::process::Stdio::null());
-    apply_isolation(&mut command, isolate);
-    let mut child = command.spawn().expect("sleep");
-    let pgid = pgid_of(child.id()).expect("child pgid");
-    let _ = child.kill();
-    let _ = child.wait();
-    pgid
-}
-
 #[cfg(unix)]
 fn pgid_of(pid: u32) -> Option<i32> {
     let n = unsafe { libc::getpgid(pid as libc::pid_t) };
@@ -1494,28 +1450,6 @@ fn pgid_of(pid: u32) -> Option<i32> {
 #[cfg(unix)]
 fn alive(pid: u32) -> bool {
     unsafe { libc::kill(pid as libc::pid_t, 0) == 0 }
-}
-
-/// `kill(pid, 0)` is true for a zombie. SIGKILL'd grandchildren show up
-/// that way until init reaps them; they are not still running.
-#[cfg(unix)]
-fn still_running(pid: u32) -> bool {
-    let output = std::process::Command::new("ps")
-        .args(["-o", "state=", "-p", &pid.to_string()])
-        .output()
-        .ok();
-    let Some(output) = output else {
-        return false;
-    };
-    if !output.status.success() {
-        return false;
-    }
-    matches!(
-        String::from_utf8_lossy(&output.stdout)
-            .chars()
-            .find(|c| !c.is_whitespace()),
-        Some(c) if c != 'Z'
-    )
 }
 
 #[cfg(unix)]
@@ -1533,21 +1467,6 @@ fn live_pids_in_group(pgid: i32) -> Vec<u32> {
             (group == pgid && alive(pid)).then_some(pid)
         })
         .collect()
-}
-
-#[cfg(unix)]
-fn wait_for_group_members(pgid: i32, n: usize) -> Vec<u32> {
-    let until = Instant::now() + Duration::from_secs(2);
-    loop {
-        let pids = live_pids_in_group(pgid);
-        if pids.len() >= n {
-            return pids;
-        }
-        if Instant::now() >= until {
-            panic!("group {pgid} never grew to {n}: {pids:?}");
-        }
-        thread::sleep(Duration::from_millis(50));
-    }
 }
 
 fn write_completer_model(dir: &std::path::Path, model: &str) {
@@ -1595,49 +1514,11 @@ fn applied(fx: &Fixture, session: &Session, completer: crate::settings::Complete
     session.inputs_applied();
 }
 
-fn model_patch(model: &str) -> crate::settings::CompleterPatch {
-    crate::settings::CompleterPatch {
-        director_model: Some(model.to_string()),
-        ..crate::settings::CompleterPatch::default()
-    }
-}
-
-fn effort_patch(effort: &str) -> crate::settings::CompleterPatch {
-    crate::settings::CompleterPatch {
-        director_reasoning_effort: Some(effort.to_string()),
-        ..crate::settings::CompleterPatch::default()
-    }
-}
-
 fn prompt_sessions(fx: &Fixture) -> Vec<Value> {
     fx.events("prompt")
         .into_iter()
         .map(|prompt| prompt["session_id"].clone())
         .collect()
-}
-
-/// Three wakes on one Instance with an Apply before the second and the
-/// third. The prompts' session ids, in order.
-fn sessions_across_applies(
-    fx: &Fixture,
-    session: &Session,
-    same: crate::settings::CompleterPatch,
-    changed: crate::settings::CompleterPatch,
-) -> Vec<Value> {
-    for (apply, prompt) in [
-        (None, "hi"),
-        (Some(same), "same"),
-        (Some(changed), "changed"),
-    ] {
-        if let Some(patch) = apply {
-            applied(fx, session, patch);
-        }
-        assert_eq!(
-            session.complete(&asking(prompt), &|_| {}),
-            Ok(Reply::whole("Hello"))
-        );
-    }
-    prompt_sessions(fx)
 }
 
 /// Instance B's session is open and has never had a turn. While Instance
@@ -1684,65 +1565,15 @@ struct Crosstalk {
     worker: thread::JoinHandle<Result<Reply, String>>,
 }
 
-/// Each ask, form and plan row, and the Chats out of A's and B's that
-/// `main.rs` draws it in.
-fn chat_rows(row: &Forwarded) -> Option<(String, Vec<&'static str>)> {
-    let (row, owner) = match row {
-        Forwarded::Ask { owner, ask } => (
-            format!("ask: {}", ask.title.as_deref().unwrap_or("")),
-            owner.clone(),
-        ),
-        Forwarded::Form { owner, form } => (format!("form: {}", form.message), owner.clone()),
-        Forwarded::Plan { instance, steps } => (
-            format!(
-                "plan: {}",
-                steps.first().map_or("", |step| step.content.as_str())
-            ),
-            Owner::Instance(instance.clone()),
-        ),
-        _ => return None,
-    };
-    let chats = ["chat-buddy-a", "chat-buddy-b"]
-        .into_iter()
-        .filter(|label| crate::draws_in(&owner, label))
-        .collect();
-    Some((row, chats))
-}
-
 /// The Instance every slot test wakes. One character is enough: the rule
 /// under test is per-Instance.
 const WOKEN: &str = "buddy-1";
-
-/// A session Director over this Harness, as the frame loop builds one.
-fn harness_director(
-    session: &Arc<Session>,
-) -> Arc<fidget_core::director::ModelDirector<crate::completer::AnyCompleter>> {
-    Arc::new(fidget_core::director::ModelDirector::new(
-        crate::completer::AnyCompleter::Harness(Arc::clone(session)),
-        ["stroll", "nap"],
-        WOKEN,
-        "bmo",
-        false,
-    ))
-}
 
 fn woken(happened: Happened) -> Context {
     Context {
         happened,
         ..crate::completer::tests::wake_context()
     }
-}
-
-/// Poll the slot the way the frame loop does, until an answer lands.
-fn polled(slots: &mut crate::completer::Slots) -> Option<crate::completer::Answered> {
-    let id = WOKEN.to_string();
-    for _ in 0..300 {
-        if let Some(crate::completer::Arrived::Answered(answered)) = slots.take(&id) {
-            return Some(*answered);
-        }
-        thread::sleep(Duration::from_millis(20));
-    }
-    None
 }
 
 /// The line the Shell would remember, or `None` for a wake that failed.
@@ -1752,9 +1583,6 @@ fn said(answered: &crate::completer::Answered) -> Option<&str> {
         Wake::Failed => None,
     }
 }
-
-const BALANCE_EXHAUSTED: &str =
-    "Internal error: API error (status 402 Payment Required): Grok Build usage balance exhausted";
 
 fn surface_tick(session: &Arc<Session>) -> (Duration, Vec<SignIn>) {
     use fidget_core::character::{
@@ -1825,15 +1653,6 @@ fn surface_tick(session: &Arc<Session>) -> (Duration, Vec<SignIn>) {
     (started.elapsed(), actions)
 }
 
-/// `Empty` means `complete` has not returned. A queued signal means the
-/// caller has already finished.
-fn assert_caller_still_pending(returned: &mpsc::Receiver<()>) {
-    assert!(
-        matches!(returned.try_recv(), Err(mpsc::TryRecvError::Empty)),
-        "the caller returned before shutdown was accepted"
-    );
-}
-
 /// A Wire on the fake running `script`, outside any Session.
 fn fake_wire(fx: &Fixture, script: &str, on_event: crate::acp_wire::OnEvent) -> Arc<Wire> {
     let mut command = Command::new(fake_agent_wrapper());
@@ -1849,29 +1668,6 @@ fn fake_wire(fx: &Fixture, script: &str, on_event: crate::acp_wire::OnEvent) -> 
 
 fn open_fake(wire: &Wire, cwd: &Path) -> Result<crate::acp_wire::Opened, OpenError> {
     wire.open(None, cwd, None, false, Duration::from_secs(10), "", None)
-}
-
-/// Forms and settles from a fake Wire, each on its own channel.
-#[allow(clippy::type_complexity)]
-fn form_events() -> (
-    crate::acp_wire::OnEvent,
-    mpsc::Receiver<ElicitationForm>,
-    mpsc::Receiver<String>,
-) {
-    let (forms_tx, forms) = mpsc::channel();
-    let (settled_tx, settled) = mpsc::channel();
-    let forms_tx = Mutex::new(forms_tx);
-    let settled_tx = Mutex::new(settled_tx);
-    let on_event: crate::acp_wire::OnEvent = Box::new(move |event| match event {
-        Event::Elicitation { form, .. } => {
-            let _ = forms_tx.lock().unwrap().send(form);
-        }
-        Event::PermissionSettled { request, .. } => {
-            let _ = settled_tx.lock().unwrap().send(request);
-        }
-        _ => {}
-    });
-    (on_event, forms, settled)
 }
 
 /// Open on `script`, Apply `then` as Settings would, and attach again:
@@ -1909,17 +1705,6 @@ fn outcomes_of(
     }
 }
 
-fn failures(fx: &Fixture) -> Vec<ConfigFailure> {
-    fx.forwarded
-        .try_iter()
-        .filter_map(|forwarded| match forwarded {
-            Forwarded::NotApplied(failures) => Some(failures),
-            _ => None,
-        })
-        .flatten()
-        .collect()
-}
-
 fn failure(
     field: crate::acp_wire::Field,
     why: NotApplied,
@@ -1950,15 +1735,6 @@ fn opened_on(session: &Session) -> Option<(String, String, Option<String>)> {
         })
 }
 
-/// Open on the blank defaults, then change a value the way Apply does.
-fn open_then_change(script: &str, set: impl Fn(&std::path::Path)) -> (Fixture, Session) {
-    let (fx, session) = Fixture::new(script);
-    session.attach(Some(&probe_key())).unwrap();
-    set(&fx.dir);
-    session.inputs_applied();
-    (fx, session)
-}
-
 fn then(model: &str, effort: &str) -> ProbeThen {
     ProbeThen {
         model: model.to_string(),
@@ -1966,23 +1742,6 @@ fn then(model: &str, effort: &str) -> ProbeThen {
     }
 }
 
-fn mcp_tmp(label: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "fidget-mcp-launch-{label}-{}",
-        uuid::Uuid::new_v4()
-    ));
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
-}
-
 fn touch(path: &Path) {
     std::fs::write(path, []).unwrap();
-}
-
-fn sidecar(dir: &Path) -> PathBuf {
-    dir.join(if cfg!(windows) {
-        "fidget-mcp.exe"
-    } else {
-        "fidget-mcp"
-    })
 }

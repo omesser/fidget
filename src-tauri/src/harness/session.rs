@@ -2,11 +2,12 @@
 //! Completer it serves.
 
 use super::launch::{
-    apply_codex_launch_trust, apply_codex_project_config, login_command, mcp_server, mcp_stdio,
-    takes_cursor_config, AttachCwd, CwdError, Launch, LaunchFailure, SessionDataDir, Target,
+    apply_codex_launch_trust, apply_codex_project_config, exited, login_command, mcp_server,
+    mcp_stdio, not_authenticated, not_installed, takes_cursor_config, AttachCwd, CwdError, Launch,
+    LaunchFailure, SessionDataDir, Target,
 };
 use super::process::{owned_interrupt, probe_launcher, ProbeOutcome};
-use super::stream::{exited, not_authenticated, not_installed, note_event, wake_kind};
+use super::stream::{note_event, wake_kind};
 use super::{turn_timeout, HarnessInspect, AUTH_RETRY, LOST};
 use crate::acp_wire::{
     ElicitationAnswer, ElicitationForm, Handshake, McpChoice, OpenError, PermissionAsk, PlanStep,

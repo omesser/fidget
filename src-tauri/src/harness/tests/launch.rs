@@ -3,7 +3,6 @@
 use super::*;
 use crate::harness::launch::*;
 use crate::harness::session::{BACKOFF_CAP, BACKOFF_FIRST, SESSION_FILE};
-use crate::harness::stream::{exited, not_authenticated, not_installed};
 
 #[test]
 fn the_fake_agent_launcher_sits_beside_the_test_binary() {
@@ -1320,4 +1319,46 @@ fn only_a_cursor_agent_launch_takes_the_cursor_config() {
         &launch(Some("cursor-agent acp --model gpt")).unwrap()
     ));
     assert!(!takes_cursor_config(&launch(Some("hermes")).unwrap()));
+}
+
+/// Writes a launcher that records argv the way `npx.cmd` hands it to node.
+fn write_codex_argv_echo_stub(dir: &Path, stub_name: &str) -> PathBuf {
+    let stub = dir.join(stub_name);
+    if cfg!(windows) {
+        std::fs::write(
+            dir.join("argv.js"),
+            "const fs = require('fs');\nfs.writeFileSync(process.env.FIDGET_ARGV_OUT, process.argv.slice(2).join('\\n') + '\\n');\n",
+        )
+        .unwrap();
+        std::fs::write(&stub, "@echo off\r\nnode \"%~dp0argv.js\" %*\r\n").unwrap();
+    } else {
+        std::fs::write(
+            &stub,
+            "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$FIDGET_ARGV_OUT\"\n",
+        )
+        .unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+    }
+    stub
+}
+
+fn mcp_tmp(label: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!(
+        "fidget-mcp-launch-{label}-{}",
+        uuid::Uuid::new_v4()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn sidecar(dir: &Path) -> PathBuf {
+    dir.join(if cfg!(windows) {
+        "fidget-mcp.exe"
+    } else {
+        "fidget-mcp"
+    })
 }

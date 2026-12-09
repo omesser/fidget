@@ -763,3 +763,35 @@ pub(super) fn mcp_launch(configured: Option<&Path>, current_exe: &Path) -> Optio
         env: Vec::new(),
     })
 }
+
+/// A launcher that ran and was gone before `initialize`. `npx` is Node.js, and
+/// a Node.js that cannot start (a broken Homebrew link) dies exactly here.
+pub(super) fn exited(
+    launch: &Launch,
+    status: Option<std::process::ExitStatus>,
+    output: String,
+) -> LaunchFailure {
+    let status = status
+        .map(|status| format!(", {status}"))
+        .unwrap_or_default();
+    LaunchFailure {
+        command: Some(launch.line()),
+        reason: format!("exited before initialize{status}"),
+        output,
+        node_check: (launch.argv[0] == "npx").then(|| "node --version".to_string()),
+    }
+}
+
+pub(super) fn not_authenticated(command: &str) -> String {
+    format!("harness not authenticated: run `{command}`")
+}
+
+/// A Harness is the user's to install and never ours to ship, so
+/// the only fix is one the user makes outside the app, the same shape as
+/// `not_authenticated` and for the same reason.
+pub(super) fn not_installed(command: &str) -> String {
+    let install_hint = install_page(command)
+        .map(|(product, url)| format!(" Install {product} from {url}."))
+        .unwrap_or_default();
+    format!("`{command}` is not installed; Fidget does not bundle a Harness.{install_hint}")
+}
