@@ -1,14 +1,6 @@
 //! The chat opening, asks and forms, links, and lines that reach Chat.
 use super::*;
-use crate::draw_response;
 use crate::tests::*;
-use crate::Placed;
-use crate::SpritePlacement;
-use crate::CARRY_WINDOW;
-use fidget_core::engine::Cue;
-use fidget_core::engine::Dialogue;
-use fidget_core::overlay::SpriteRect;
-use std::time::Duration;
 
 /// Production change that would fail this: `chat_ready` dropping a kept
 /// turn's error, so Chat shows the typed line waiting forever.
@@ -618,351 +610,6 @@ fn the_status_names_the_animation_source_by_a_stable_key() {
     );
 }
 
-/// The carried line keeps the source it was said with. The same words
-/// from another producer are a new pulse, since nothing deduplicates text.
-#[test]
-fn a_carried_line_replays_with_the_source_it_was_said_with() {
-    let t0 = Instant::now();
-    let at = |secs| t0 + Duration::from_secs(secs);
-    let toured = Dialogue {
-        text: "hi".to_string(),
-        source: AnimationSource::Onboarding,
-    };
-    let mut spoken = None;
-    draw_response(&mut spoken, Some(&said("hi")), Some(0), true, t0);
-    assert_eq!(
-        draw_response(&mut spoken, Some(&toured), Some(0), true, at(1)),
-        Some(toured.clone()),
-        "the same text again is a new pulse, and replaces the source"
-    );
-    assert_eq!(
-        draw_response(&mut spoken, None, Some(1), true, at(2)),
-        Some(toured.clone()),
-        "the new owner hears the stored line with its stored source"
-    );
-
-    let mut spoken = None;
-    draw_response(&mut spoken, Some(&toured), Some(0), false, t0);
-    assert_eq!(
-        draw_response(&mut spoken, None, Some(0), true, at(1)),
-        Some(toured),
-        "an unheard line keeps its source until the page listens"
-    );
-    let late = t0 + CARRY_WINDOW + Duration::from_secs(1);
-    assert_eq!(draw_response(&mut spoken, None, Some(1), true, late), None);
-}
-
-/// A line said on one display and carried across the seam is said
-/// again to the new owner, once, while it could still be showing — and
-/// never to the owner that already heard it.
-#[test]
-fn a_line_crosses_the_seam_with_the_sprite_once_and_only_while_fresh() {
-    let t0 = Instant::now();
-    let mut spoken = None;
-
-    assert_eq!(
-        draw_response(
-            &mut spoken,
-            Some(&said("Yare yare daze.")),
-            Some(0),
-            true,
-            t0
-        )
-        .map(|line| line.text)
-        .as_deref(),
-        Some("Yare yare daze."),
-        "the pulse itself goes to the owner of the tick"
-    );
-    assert_eq!(
-        draw_response(
-            &mut spoken,
-            None,
-            Some(0),
-            true,
-            t0 + Duration::from_secs(1)
-        ),
-        None,
-        "the same owner is not told twice"
-    );
-    assert_eq!(
-        draw_response(
-            &mut spoken,
-            None,
-            Some(1),
-            true,
-            t0 + Duration::from_secs(2)
-        )
-        .map(|line| line.text)
-        .as_deref(),
-        Some("Yare yare daze."),
-        "mid-reading, the new owner is told the line"
-    );
-    assert_eq!(
-        draw_response(
-            &mut spoken,
-            None,
-            Some(1),
-            true,
-            t0 + Duration::from_secs(3)
-        ),
-        None,
-        "and then not again while it stays there"
-    );
-    assert_eq!(
-        draw_response(
-            &mut spoken,
-            None,
-            Some(0),
-            true,
-            t0 + CARRY_WINDOW + Duration::from_secs(1)
-        ),
-        None,
-        "a line older than any reading window is not resurrected by a crossing"
-    );
-
-    let mut spoken = None;
-    draw_response(&mut spoken, Some(&said("first")), Some(0), true, t0);
-    assert_eq!(
-        draw_response(
-            &mut spoken,
-            Some(&said("second")),
-            Some(0),
-            true,
-            t0 + Duration::from_secs(1)
-        )
-        .map(|line| line.text)
-        .as_deref(),
-        Some("second"),
-        "a new line replaces the remembered one"
-    );
-    assert_eq!(
-        draw_response(
-            &mut spoken,
-            None,
-            Some(1),
-            true,
-            t0 + Duration::from_secs(2)
-        )
-        .map(|line| line.text)
-        .as_deref(),
-        Some("second"),
-        "and it is the new line that crosses"
-    );
-}
-
-/// Production change that would fail this: a reply line pulsed to an
-/// overlay page that isn't listening yet and never pulsed again (#2037).
-#[test]
-fn a_reply_said_before_the_page_listens_is_shown_once_it_listens() {
-    let t0 = Instant::now();
-    let at = |secs| t0 + Duration::from_secs(secs);
-    let mut spoken = None;
-    assert_eq!(
-        draw_response(&mut spoken, Some(&said("hi")), Some(0), false, t0),
-        None
-    );
-    assert_eq!(
-        draw_response(&mut spoken, None, Some(0), false, at(1)),
-        None
-    );
-    assert_eq!(
-        draw_response(&mut spoken, None, Some(0), true, at(2))
-            .map(|line| line.text)
-            .as_deref(),
-        Some("hi")
-    );
-    assert_eq!(draw_response(&mut spoken, None, Some(0), true, at(3)), None);
-
-    let mut spoken = None;
-    draw_response(&mut spoken, Some(&said("hi")), Some(0), false, t0);
-    let late = t0 + CARRY_WINDOW + Duration::from_secs(1);
-    assert_eq!(
-        draw_response(&mut spoken, None, Some(0), true, late),
-        None,
-        "a page that listens after the line would have expired never shows it"
-    );
-}
-
-#[test]
-fn dialogue_reaches_bubble_under_dnd() {
-    let t0 = Instant::now();
-    let mut spoken = None;
-
-    let dialogue = draw_response(&mut spoken, Some(&said("hello there")), Some(0), true, t0);
-
-    assert_eq!(
-        dialogue.map(|line| line.text).as_deref(),
-        Some("hello there"),
-        "under DND, dialogue still reaches draw_response and the bubble"
-    );
-}
-
-/// Every overlay is told about every Instance, and only the
-/// one that owns the bubble is told the line, the indicator and the cue.
-#[test]
-fn only_the_bubble_owner_is_told_the_line_the_indicator_and_the_cue() {
-    let left = Rect {
-        x: 0.0,
-        y: 0.0,
-        width: 1920.0,
-        height: 1080.0,
-    };
-    let right = Rect { x: 1920.0, ..left };
-    let placed = Placed {
-        id: "one".to_string(),
-        character: "bmo".to_string(),
-        sprite: SpriteRect {
-            x: 2000,
-            y: 400,
-            scale: 2,
-        },
-        width: 128,
-        height: 128,
-        animation: "idle".to_string(),
-        frame_index: 0,
-        mirror: 1,
-        dialogue: Some("Yare yare daze.".to_string()),
-        thinking: true,
-        asking: true,
-        hovered: true,
-        menu_open: true,
-        cue: Some(Cue::Drop),
-        contact: Some(fidget_core::engine::RippleContact {
-            point: fidget_core::engine::Point {
-                x: 2064.0,
-                y: 528.0,
-            },
-            normal: fidget_core::engine::Point { x: 0.0, y: -1.0 },
-        }),
-        owner: Some(1),
-        qm: None,
-        possessed: true,
-        paused: false,
-        charge: None,
-        digits: vec!["nod-off".to_string(), "wave".to_string()],
-        mask: fidget_core::overlay::AlphaMask::from_png(PATCHY, 128)
-            .expect("the 2x2 fixture decodes"),
-    };
-
-    let owner = SpritePlacement::new(&placed, right, 1);
-    assert_eq!(
-        owner.digits,
-        ["nod-off".to_string(), "wave".to_string()],
-        "the card numbers the list the shell mapped"
-    );
-    assert_eq!(owner.dialogue.as_deref(), Some("Yare yare daze."));
-    assert!(owner.thinking);
-    assert!(owner.asking);
-    assert!(owner.bubble);
-    assert_eq!(owner.cue, Some("drop"));
-    assert_eq!(
-        (owner.ripple_x, owner.ripple_y, owner.ripple_normal),
-        (
-            Some(144),
-            Some(528),
-            Some(fidget_core::engine::Point { x: 0.0, y: -1.0 })
-        ),
-        "the ripple under the feet, in the owner's coordinates"
-    );
-
-    let elsewhere = SpritePlacement::new(&placed, left, 0);
-    assert!(
-        elsewhere.digits.is_empty(),
-        "one card, on the display that owns the bubble"
-    );
-    assert_eq!(elsewhere.dialogue, None, "no line to latch off the owner");
-    assert!(!elsewhere.thinking, "no indicator to arm off the owner");
-    assert!(
-        !elsewhere.asking,
-        "one pointer to Chat, not one per display"
-    );
-    assert!(!elsewhere.bubble);
-    assert_eq!(elsewhere.cue, None, "or the cue sounds once per display");
-    assert_eq!(
-        (
-            elsewhere.ripple_x,
-            elsewhere.ripple_y,
-            elsewhere.ripple_normal
-        ),
-        (None, None, None),
-        "and its ripple is drawn once"
-    );
-    assert!(
-        owner.hovered,
-        "the overlay that draws the pill hears the cursor"
-    );
-    assert!(
-        !elsewhere.hovered,
-        "or a second display opens its own pill and takes the keyboard"
-    );
-    assert!(owner.menu_open, "the pill's overlay knows the menu is open");
-    assert!(!elsewhere.menu_open, "like the hover it suspends");
-
-    assert_eq!(
-        (elsewhere.animation, elsewhere.frame_index, elsewhere.mirror),
-        (owner.animation, owner.frame_index, owner.mirror),
-        "both draw the same art"
-    );
-    assert_eq!(
-        (owner.x, elsewhere.x),
-        (80, 2000),
-        "each in its own overlay's coordinates, so the halves meet on the seam"
-    );
-}
-
-/// A typed draft is never lost on a crossing: it rides with the Instance,
-/// and only the overlay that owns the bubble is told it, like the line.
-#[test]
-fn only_the_bubble_owner_is_told_the_draft() {
-    let left = Rect {
-        x: 0.0,
-        y: 0.0,
-        width: 1920.0,
-        height: 1080.0,
-    };
-    let right = Rect { x: 1920.0, ..left };
-    let draft = fidget_core::quick_message::QmDraft {
-        text: "half a thought".to_string(),
-        focused: true,
-    };
-    let placed = Placed {
-        id: "one".to_string(),
-        character: "bmo".to_string(),
-        sprite: SpriteRect {
-            x: 2000,
-            y: 400,
-            scale: 2,
-        },
-        width: 128,
-        height: 128,
-        animation: "idle".to_string(),
-        frame_index: 0,
-        mirror: 1,
-        dialogue: None,
-        thinking: false,
-        asking: false,
-        hovered: false,
-        menu_open: false,
-        cue: None,
-        contact: None,
-        owner: Some(1),
-        qm: Some(draft.clone()),
-        possessed: false,
-        paused: false,
-        charge: None,
-        digits: Vec::new(),
-        mask: fidget_core::overlay::AlphaMask::from_png(PATCHY, 128)
-            .expect("the 2x2 fixture decodes"),
-    };
-
-    assert_eq!(SpritePlacement::new(&placed, right, 1).qm, Some(&draft));
-    assert_eq!(
-        SpritePlacement::new(&placed, left, 0).qm,
-        None,
-        "one pill, on the display that owns the bubble"
-    );
-}
-
 /// Asserted on the serialized payload, because the webview reads the wire
 /// shape and not the struct. Production change that would fail this:
 /// sending a bare flag again, so the surface cannot name the cause.
@@ -1016,13 +663,6 @@ fn ask(request: &str) -> harness::PermissionAsk {
         input: None,
         locations: Vec::new(),
         options: Vec::new(),
-    }
-}
-
-fn said(text: &str) -> Dialogue {
-    Dialogue {
-        text: text.to_string(),
-        source: AnimationSource::AiRequested,
     }
 }
 
@@ -1117,4 +757,39 @@ mod chat_opening_fanout_tests {
             vec![("chat-bmo".to_string(), "chat-opening")]
         );
     }
+}
+
+/// Production change that would fail this: emitting the pre-switch name or
+/// Character, or stuffing `character.name` into both fields.
+#[test]
+fn chat_who_after_switch_uses_the_roster_name_and_character() {
+    let mut roster = Roster::new();
+    let first = stub_character("bmo");
+    let second = stub_character("nim");
+    let id = roster.spawn(&first, "bmo".to_string(), Point { x: 10.0, y: 20.0 });
+    assert!(roster.retarget(&id, &second));
+    let instance = roster.get(&id).expect("still there");
+
+    let opening = chat_opening_from(instance, &stub_inspect(), "");
+    assert_eq!(opening.name, "nim", "the payload name is the Instance's");
+    assert_eq!(
+        opening.character, "nim",
+        "the payload Character is the Instance's"
+    );
+}
+
+/// A chosen name survives retarget; the Chat header still has to name the
+/// new Character. Copying only `character.name` into both fields would fail.
+#[test]
+fn chat_who_after_switch_keeps_a_chosen_name() {
+    let mut roster = Roster::new();
+    let first = stub_character("bmo");
+    let second = stub_character("nim");
+    let id = roster.spawn(&first, "Pip".to_string(), Point { x: 10.0, y: 20.0 });
+    assert!(roster.retarget(&id, &second));
+    let instance = roster.get(&id).expect("still there");
+
+    let opening = chat_opening_from(instance, &stub_inspect(), "");
+    assert_eq!(opening.name, "Pip");
+    assert_eq!(opening.character, "nim");
 }

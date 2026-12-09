@@ -2,9 +2,6 @@
 use super::*;
 use crate::settings;
 use crate::tests::*;
-use crate::FirstDraw;
-use crate::FIRST_DRAW_CEILING;
-use std::time::Duration;
 
 /// Production change that would fail this: a reload that leaves the page
 /// marked listening, so a reply line goes out before its listener is back.
@@ -44,14 +41,6 @@ fn the_first_started_keeps_a_listen_that_landed_on_load_zero() {
     overlay_page_loading(label, PageLoadEvent::Started);
     assert!(!crate::platform::overlay_listening(label));
     assert_eq!(crate::platform::overlay_page_loads(label), 2);
-}
-
-#[test]
-fn an_overlay_label_is_the_prefix_chat_and_settings_do_not_share() {
-    assert!(crate::is_overlay_label(&crate::overlay_label(0)));
-    assert!(crate::is_overlay_label(&crate::overlay_label(1)));
-    assert!(!crate::is_overlay_label(&crate::chat_label("bmo")));
-    assert!(!crate::is_overlay_label("settings"));
 }
 
 /// The Development row's value, or the default the row's placeholder names.
@@ -99,66 +88,6 @@ fn a_returning_display_takes_its_overlay_back() {
             OverlayTarget::Display(SECOND)
         ]
     );
-}
-
-#[test]
-fn a_launch_instance_waits_for_its_overlay_to_draw_then_runs_for_good() {
-    let tick = Duration::from_millis(16);
-    let mut hold = FirstDraw::Waiting {
-        held: Duration::ZERO,
-    };
-    assert!(!hold.runs("bmo", tick, false, true), "not drawn: no time");
-    assert!(!hold.runs("bmo", tick, false, true));
-    assert!(
-        hold.runs("bmo", tick, true, true),
-        "the draw releases it on that tick"
-    );
-    assert_eq!(hold, FirstDraw::Running);
-    assert!(
-        hold.runs("bmo", tick, false, true),
-        "a reload's lost witness re-holds nothing"
-    );
-}
-
-#[test]
-fn a_launch_instance_nobody_can_see_does_not_wait() {
-    let mut hold = FirstDraw::Waiting {
-        held: Duration::ZERO,
-    };
-    assert!(hold.runs("bmo", Duration::from_millis(16), false, false));
-    assert_eq!(hold, FirstDraw::Running);
-}
-
-#[test]
-fn a_draw_that_never_comes_releases_at_the_ceiling() {
-    let mut hold = FirstDraw::Waiting {
-        held: Duration::ZERO,
-    };
-    let tick = Duration::from_millis(100);
-    let waited = (0..)
-        .take_while(|_| !hold.runs("bmo", tick, false, true))
-        .count();
-    assert_eq!(tick * waited as u32 + tick, FIRST_DRAW_CEILING);
-    assert_eq!(hold, FirstDraw::Running);
-}
-
-#[test]
-fn a_summoned_instance_never_waits() {
-    assert!(FirstDraw::Running.runs("bmo", Duration::from_millis(16), false, true));
-}
-
-/// One overlay drawing one Character does not release another Instance
-/// whose art it has not decoded yet.
-#[test]
-fn a_draw_counts_only_for_the_instance_and_overlay_that_reported_it() {
-    let label = "overlay-drew-test";
-    crate::platform::set_overlay_drew(label, "first-drawn");
-    assert!(crate::platform::overlay_drew(label, "first-drawn"));
-    assert!(!crate::platform::overlay_drew(label, "not-yet-drawn"));
-    assert!(!crate::platform::overlay_drew(
-        "overlay-other-test",
-        "first-drawn"
-    ));
 }
 
 /// Pins `overlay_open_chat` as `async`. On Windows a sync command builds

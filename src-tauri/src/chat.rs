@@ -645,7 +645,7 @@ fn chat_harness(inspect: &model::DirectorInspect) -> Option<ChatHarness> {
 }
 
 #[cfg(test)]
-pub(super) fn chat_opening_from(
+fn chat_opening_from(
     instance: &roster::Instance,
     inspect: &model::DirectorInspect,
     personality: &str,

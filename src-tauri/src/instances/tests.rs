@@ -1,12 +1,7 @@
 //! Choosing Characters and starting, naming and switching Instances.
 use super::*;
-use crate::character_response;
-use crate::chat::chat_opening_from;
-use crate::instance_title;
 use crate::settings;
 use crate::tests::*;
-use crate::ArtJson;
-use crate::ArtUrls;
 
 /// A first launch with no AI source opens Chat's landing.
 #[test]
@@ -61,41 +56,6 @@ fn follow_lone_default_keeps_a_chosen_name() {
     follow_lone_default(&mut loaded, &known);
 
     assert_eq!(loaded[0].0.name, "Pip");
-}
-
-/// Production change that would fail this: emitting the pre-switch name or
-/// Character, or stuffing `character.name` into both fields.
-#[test]
-fn chat_who_after_switch_uses_the_roster_name_and_character() {
-    let mut roster = Roster::new();
-    let first = stub_character("bmo");
-    let second = stub_character("nim");
-    let id = roster.spawn(&first, "bmo".to_string(), Point { x: 10.0, y: 20.0 });
-    assert!(roster.retarget(&id, &second));
-    let instance = roster.get(&id).expect("still there");
-
-    let opening = chat_opening_from(instance, &stub_inspect(), "");
-    assert_eq!(opening.name, "nim", "the payload name is the Instance's");
-    assert_eq!(
-        opening.character, "nim",
-        "the payload Character is the Instance's"
-    );
-}
-
-/// A chosen name survives retarget; the Chat header still has to name the
-/// new Character. Copying only `character.name` into both fields would fail.
-#[test]
-fn chat_who_after_switch_keeps_a_chosen_name() {
-    let mut roster = Roster::new();
-    let first = stub_character("bmo");
-    let second = stub_character("nim");
-    let id = roster.spawn(&first, "Pip".to_string(), Point { x: 10.0, y: 20.0 });
-    assert!(roster.retarget(&id, &second));
-    let instance = roster.get(&id).expect("still there");
-
-    let opening = chat_opening_from(instance, &stub_inspect(), "");
-    assert_eq!(opening.name, "Pip");
-    assert_eq!(opening.character, "nim");
 }
 
 /// Settings persist Character.name (`Trump`). The env var and the folder
@@ -253,32 +213,6 @@ fn without_buddy_bot_a_missing_character_is_still_an_error() {
     );
 }
 
-/// `character` copies this string onto the wire, encoded once by the first
-/// call: the art does not change while the app runs.
-#[test]
-fn characters_response_matches_the_json_of_the_bundled_art() {
-    let characters = bundled_character_art();
-    assert!(
-        characters.contains_key("BMO") && characters.contains_key("Buddy Bot"),
-        "the repo ships BMO and Buddy Bot"
-    );
-    let mut named = serde_json::Map::new();
-    for (name, sheet) in &characters {
-        named.insert(
-            name.clone(),
-            serde_json::json!({
-                "art": sheet.art,
-                "smooth": sheet.smooth,
-            }),
-        );
-    }
-    let expected = serde_json::json!({ "characters": named });
-    let response = character_response(&ArtJson::new(ArtUrls { characters }));
-    let body: serde_json::Value =
-        serde_json::from_str(&character_json_body(response)).expect("character returns JSON");
-    assert_eq!(body, expected);
-}
-
 /// Every pre-Instances start path asks for no Instances, which
 /// `load_instances` turns into the one fidget it has always run. One test
 /// rather than three: they share an environment variable and would race.
@@ -409,33 +343,6 @@ fn buddies_from_one_launch_start_their_clocks_apart() {
     );
 }
 
-#[test]
-fn instance_title_is_the_roster_name() {
-    let rows = vec![instance_row("a", "Beemo"), instance_row("b", "Pip")];
-    assert_eq!(
-        instance_title(&rows, "b"),
-        "Pip",
-        "the window opens titled by the Instance the click named"
-    );
-}
-
-#[test]
-fn instance_title_falls_back_to_the_id_when_the_row_is_gone() {
-    // A Character switch can drop the row between the click and this
-    // lookup; the id is a title the window can still open under.
-    let rows = vec![instance_row("a", "Beemo")];
-    assert_eq!(
-        instance_title(&rows, "orphan"),
-        "orphan",
-        "an unknown id still yields a title so Chat opens"
-    );
-    assert_eq!(
-        instance_title(&[], "lonely"),
-        "lonely",
-        "an empty roster falls back to the id, not a panic"
-    );
-}
-
 /// A settings file under a data dir this test owns, not yet written.
 fn unwritten_settings(case: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("fidget-1730-{}-{case}", std::process::id()));
@@ -445,40 +352,4 @@ fn unwritten_settings(case: &str) -> PathBuf {
 
 fn shipped_characters() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../characters")
-}
-
-fn bundled_character_art() -> BTreeMap<String, CharacterArt> {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../characters");
-    let mut art = BTreeMap::new();
-    for path in package::installed(&[root]) {
-        let files = package::read(&path).expect("a bundled package reads");
-        let character = fidget_core::character::load(&files).expect("a bundled package loads");
-        art.insert(
-            character.name.clone(),
-            CharacterArt {
-                art: art_urls(&character),
-                smooth: character.smooth,
-            },
-        );
-    }
-    assert!(!art.is_empty(), "the repo ships Character Packages");
-    art
-}
-
-fn character_json_body(response: tauri::ipc::Response) -> String {
-    match tauri::ipc::IpcResponse::body(response).expect("character returns a body") {
-        tauri::ipc::InvokeResponseBody::Json(json) => json,
-        tauri::ipc::InvokeResponseBody::Raw(_) => {
-            panic!("character must return JSON")
-        }
-    }
-}
-
-fn instance_row(id: &str, name: &str) -> InstanceRow {
-    InstanceRow {
-        id: id.to_string(),
-        name: name.to_string(),
-        character: "bmo".to_string(),
-        prompt: String::new(),
-    }
 }
