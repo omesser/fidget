@@ -1,12 +1,12 @@
 # Where Rust tests go
 
-A test lives with the module whose behaviour it checks. A module `foo` is `foo.rs` plus a `foo/` folder, as in rust-lang/rust.
+A test lives with the module whose behaviour it checks. A module's tests sit in a `foo/` folder beside `foo.rs`, as in rust-lang/rust.
 
 ## Pick the file
 
-- **One module's behaviour:** `foo/tests.rs`. `foo.rs` ends with `#[cfg(test)] mod tests;`. The test may drive `foo` through the parent's API, as `engine/playback/tests.rs` drives playback through `Engine::tick`.
-- **The parent's own items, or behaviour that spans its modules:** the parent's `tests.rs`. A group of these on one topic goes in `<parent>/tests/<topic>.rs`, declared in `tests.rs` as `mod <topic>;`. A topic file may share a module's name. `engine/tests/playback.rs` holds playback tests that span modules, and `engine/playback/tests.rs` holds playback's own.
-- **The built crate, used from outside:** the crate's `tests/<name>.rs`, a Cargo integration test, like `crates/core/tests/character_packages.rs`. It sees only `pub` items.
+- **Starts through `foo`'s own items:** `foo/tests.rs`. `foo.rs` ends with `#[cfg(test)] mod tests;`. The test may then step the parent, as `engine/playback/tests.rs` starts a chase with playback's `play` and runs it with `Engine::tick`.
+- **Drives only the parent's API:** the parent's `tests.rs`. Tests on one topic go in `<parent>/tests/<topic>.rs`, declared in `tests.rs` as `mod <topic>;`. A topic may share a module's name, like `engine/tests/playback.rs`.
+- **Checks the crate from outside:** the crate's `tests/<name>.rs`, a Cargo integration test. Use it for shipped data and the `pub` contract end to end, like `crates/core/tests/character_packages.rs`.
 
 New tests go in these files. An older file's inline `mod tests { … }` stays where it is until a pull request of its own moves it.
 
@@ -18,8 +18,8 @@ New tests go in these files. An older file's inline `mod tests { … }` stays wh
 ## Fixtures
 
 - A fixture with one user lives in that user's file.
-- A fixture shared within one module tree lives in that tree's top `tests.rs`. It is `pub(super)` when a child's `tests.rs` calls it, and private otherwise.
-- A fixture shared across trees is `pub(crate)` in its module's tests, like `model::tests::with_env`.
+- A fixture the parent's tests share lives in the parent's `tests.rs`. It is `pub(super)` when a child's `tests.rs` calls it, and private otherwise.
+- A fixture other top-level modules call is `pub(crate)`, in a `#[cfg(test)] pub(crate) mod tests;`, like `model::tests::with_env`.
 
 ## Visibility
 
