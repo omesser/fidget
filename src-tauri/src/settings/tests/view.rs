@@ -1,5 +1,7 @@
 //! What the Settings window shows: rows, harness state and BYO snippets.
 use super::*;
+#[cfg(target_os = "macos")]
+use crate::consent;
 
 /// The Command row names the same power requests the chat note does.
 #[cfg(windows)]
