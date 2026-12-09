@@ -1,7 +1,6 @@
 //! The own idle loop: gestures between loops, and when the sprite falls asleep.
 
-use super::playback::Taken;
-use super::{Engine, PlaybackOwner, State, Verb, WorldSnapshot, DWELL_RADIUS, SLEEP_DWELL_MS};
+use super::{Engine, State, Verb, WorldSnapshot, DWELL_RADIUS, SLEEP_DWELL_MS};
 use crate::character::{IdleBeat, Primitive};
 
 /// Where the Engine's own idle is. `Off` for a Behavior's ordinary idle and
@@ -167,51 +166,6 @@ impl Engine {
             return true;
         }
         self.begin_loop();
-        false
-    }
-
-    /// Start a proposal held through a mid-pass. True when it took the screen.
-    fn apply_deferred(&mut self) -> bool {
-        let Some(proposal) = self.deferred.take() else {
-            return false;
-        };
-        match self.take_proposal(&proposal) {
-            Taken::Started(name) => {
-                self.latched_behavior = Some(name);
-                self.animation_ms = 0;
-                true
-            }
-            Taken::Talk => {
-                self.animation_ms = 0;
-                true
-            }
-            Taken::Refused(name) => {
-                self.latched_refusal = Some(name);
-                false
-            }
-            Taken::Ignored => false,
-        }
-    }
-
-    /// Shared completed-pass boundary: deferred Director proposal first, else
-    /// a `then` that `walk` could not flatten. True when something new started.
-    /// The continuation keeps the finished owner's source: it is the same
-    /// decision playing on, not a fresh one.
-    pub(super) fn complete_pass(&mut self, finished: Option<PlaybackOwner>) -> bool {
-        if self.apply_deferred() {
-            return true;
-        }
-        if let Some(PlaybackOwner {
-            source,
-            behavior: Some(name),
-        }) = finished
-        {
-            if let Some((_, Some(next))) = self.walk(&name) {
-                if self.start_behavior(&next, source) == Some(true) {
-                    return true;
-                }
-            }
-        }
         false
     }
 

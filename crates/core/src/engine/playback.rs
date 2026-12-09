@@ -165,7 +165,7 @@ impl Engine {
 
     /// Start `name` through `permitted`. `None` means the Character does not
     /// declare it. `play` clears the Behavior name, so only this puts it back.
-    pub(super) fn start_behavior(&mut self, name: &str, source: AnimationSource) -> Option<bool> {
+    fn start_behavior(&mut self, name: &str, source: AnimationSource) -> Option<bool> {
         let behavior = self.behaviors.get(name)?;
         let started = match behavior.animation.clone() {
             Some(animation) => self.play_animation(&animation, source),
@@ -369,6 +369,51 @@ impl Engine {
             current = next;
         }
         Some((primitives, None))
+    }
+
+    /// Start a proposal held through a mid-pass. True when it took the screen.
+    pub(super) fn apply_deferred(&mut self) -> bool {
+        let Some(proposal) = self.deferred.take() else {
+            return false;
+        };
+        match self.take_proposal(&proposal) {
+            Taken::Started(name) => {
+                self.latched_behavior = Some(name);
+                self.animation_ms = 0;
+                true
+            }
+            Taken::Talk => {
+                self.animation_ms = 0;
+                true
+            }
+            Taken::Refused(name) => {
+                self.latched_refusal = Some(name);
+                false
+            }
+            Taken::Ignored => false,
+        }
+    }
+
+    /// Shared completed-pass boundary: deferred Director proposal first, else
+    /// a `then` that `walk` could not flatten. True when something new started.
+    /// The continuation keeps the finished owner's source: it is the same
+    /// decision playing on, not a fresh one.
+    fn complete_pass(&mut self, finished: Option<PlaybackOwner>) -> bool {
+        if self.apply_deferred() {
+            return true;
+        }
+        if let Some(PlaybackOwner {
+            source,
+            behavior: Some(name),
+        }) = finished
+        {
+            if let Some((_, Some(next))) = self.walk(&name) {
+                if self.start_behavior(&next, source) == Some(true) {
+                    return true;
+                }
+            }
+        }
+        false
     }
 }
 
