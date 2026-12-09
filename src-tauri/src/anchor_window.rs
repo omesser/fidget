@@ -1,14 +1,14 @@
 //! The anchor window: a taskbar button that opens Settings.
 
-use super::*;
+use super::dev_flags;
+use super::menu_action::quit_now;
+use super::settings_window::present_settings;
 
 /// Off-screen park, in pixels. Win32 still carries some positions in a signed
 /// 16-bit, and -32000 stays inside it, so a truncated coordinate cannot wrap
 /// onto the desktop. A 200x200 window there misses a normal virtual screen.
-#[cfg(not(target_os = "macos"))]
-pub(super) const ANCHOR_PARK: (i32, i32) = (-32_000, -32_000);
+const ANCHOR_PARK: (i32, i32) = (-32_000, -32_000);
 
-#[cfg(not(target_os = "macos"))]
 pub(super) fn anchor_origin(requested: (i32, i32), locked: bool) -> (i32, i32) {
     if locked {
         requested
@@ -17,7 +17,7 @@ pub(super) fn anchor_origin(requested: (i32, i32), locked: bool) -> (i32, i32) {
     }
 }
 
-#[cfg(any(all(test, not(target_os = "macos")), target_os = "windows"))]
+#[cfg(any(test, target_os = "windows"))]
 pub(super) fn anchor_position_locked(flags: u32, nomove: u32) -> bool {
     (flags & nomove) != 0
 }
@@ -199,10 +199,10 @@ pub(super) const fn anchor_click_opens_settings(active: u16) -> bool {
 }
 
 #[cfg(target_os = "windows")]
-pub(super) static ANCHOR_APP: std::sync::OnceLock<tauri::AppHandle> = std::sync::OnceLock::new();
+static ANCHOR_APP: std::sync::OnceLock<tauri::AppHandle> = std::sync::OnceLock::new();
 
 #[cfg(target_os = "windows")]
-pub(super) unsafe extern "system" fn anchor_wndproc(
+unsafe extern "system" fn anchor_wndproc(
     hwnd: windows_sys::Win32::Foundation::HWND,
     msg: u32,
     wparam: windows_sys::Win32::Foundation::WPARAM,
@@ -248,7 +248,7 @@ pub(super) unsafe extern "system" fn anchor_wndproc(
 /// The class keeps both handles until process exit, and `DestroyIcon` would
 /// blank the button. A null handle leaves that slot to the system default.
 #[cfg(target_os = "windows")]
-pub(super) fn anchor_icons() -> (
+fn anchor_icons() -> (
     windows_sys::Win32::UI::WindowsAndMessaging::HICON,
     windows_sys::Win32::UI::WindowsAndMessaging::HICON,
 ) {

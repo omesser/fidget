@@ -1,6 +1,6 @@
 #[cfg(not(target_os = "macos"))]
 mod anchor_window;
-mod chat_window;
+mod chat;
 mod instances;
 mod menu_action;
 mod overlay_window;
@@ -25,6 +25,11 @@ fn names() -> BTreeMap<String, Vec<String>> {
 }
 
 use super::*;
+use crate::chat::select_harness;
+use crate::menu_action::{perform_quit_action, quit_actions, QuitHost};
+use crate::settings_window::{settings_event, SettingsEventPayload, SettingsEventResponse};
+use fidget_core::engine::AnimationSource;
+use std::path::Path;
 
 /// A settings file under a data dir this test owns, not yet written.
 fn unwritten_settings(case: &str) -> PathBuf {
@@ -172,7 +177,7 @@ mod windows_anchor_tests {
     }
 
     fn windows_activate_opens_settings(f_active: u16) -> bool {
-        crate::anchor_click_opens_settings(f_active)
+        crate::anchor_window::anchor_click_opens_settings(f_active)
     }
 }
 

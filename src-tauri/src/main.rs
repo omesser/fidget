@@ -31,8 +31,8 @@ mod action_log;
 mod anchor_window;
 mod caffeinate;
 mod character_import;
+mod chat;
 mod chat_surface;
-mod chat_window;
 mod completer;
 mod consent;
 mod content_mark;
@@ -69,22 +69,34 @@ mod tool_content;
 mod tray;
 
 #[cfg(not(target_os = "macos"))]
-use anchor_window::*;
-use chat_surface::{
-    Settled, CHAT_ELICITATION_EVENT, CHAT_EVENT, CHAT_HEARD_EVENT, CHAT_OPENING_EVENT,
-    CHAT_PERMISSION_EVENT, CHAT_PERMISSION_SETTLED_EVENT, CHAT_PLAN_EVENT, CHAT_RESTORED_EVENT,
-    CHAT_THOUGHT_EVENT, CHAT_TOOL_EVENT,
+use anchor_window::build_anchor_window;
+use chat::{
+    behavior_names_of, cancelled_caret, chat_status, close_chat, emit_chat_notice, forward_ask,
+    forward_form, handle_inbound_wake, note_happened, open_chat, personality_of, push_chat_opening,
+    push_chat_openings, restore_history, settle_ask, show_heard, show_more_thought, show_plan,
+    show_thought, show_tool, ChatChannel, ChatMsg, ChatReply, ChatStatus, ChatStatusPush,
+    MinimizedChats, PendingAsks,
 };
-use chat_window::*;
+use chat_surface::Settled;
 use frame_loop::run_frame_loop;
-use instances::*;
-use menu_action::*;
-use overlay_window::*;
-use settings_window::*;
+use instances::{
+    follow_lone_default, load_all_characters, load_instances, opens_first_run_chat,
+    publish_instances, remember_instances, requested_instances, roster_specs, spawn_instances,
+    sprite_width, switch_instance,
+};
+use menu_action::{
+    apply_menu_action, bind_hide_hotkey, bring_roster_off_fullscreen, check_for_update,
+    describe_menu, install_hide_hotkey, menu_caffeinate, quit_harness_on_interrupt, quit_now,
+    set_away, set_do_not_disturb, CaffeinateShown, CaffeinateToggle, MenuEffect,
+};
+use overlay_window::{
+    apply_keyboard_flips, hover_delay_ms, hover_delay_placeholder, note_caffeinate_view,
+    overlay_request_focus, place_overlays, tracing_cadence, HOVER_DELAY_MS_VAR,
+};
+use settings_window::{present_settings, restore_not_applied};
 
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::ffi::OsStr;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
@@ -93,16 +105,12 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine as _;
 use fidget_core::character::{Character, Primitive};
-use fidget_core::director::{
-    app_instructions, happened_cell, Happened, ModelDirector, Pace, Recency, Seeded, StaticDirector,
-};
-use fidget_core::engine::{
-    AnimationSource, Cue, Dialogue, Frame, Point, SpriteFootprint, State, Verb,
-};
+use fidget_core::director::{Happened, ModelDirector, Pace, Recency, StaticDirector};
+use fidget_core::engine::{Cue, Dialogue, Frame, Point, State, Verb};
 use fidget_core::input::Pointer;
-use fidget_core::overlay::{display_index_for, SpriteRect};
+use fidget_core::overlay::SpriteRect;
 use fidget_core::paths;
-use fidget_core::roster::{self, InstanceId, InstanceSpec, Roster};
+use fidget_core::roster::{InstanceId, Roster};
 use fidget_core::snapshot::starting_position;
 use fidget_core::speech::SpeechBubble;
 use fidget_core::visibility::HideRules;
@@ -110,9 +118,8 @@ use fidget_core::window_source::{Rect, WindowSource};
 use harness::Owner;
 use secrets::{KeyringStore, SecretStore};
 use serde::Serialize;
-use settings::{ChatAppearance, InstanceRow, Settings, SettingsOp, SettingsSession};
-use tauri::{Emitter, LogicalPosition, LogicalSize, Manager, WebviewUrl, WebviewWindowBuilder};
-use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
+use settings::{ChatAppearance, InstanceRow, Settings, SettingsOp};
+use tauri::Manager;
 
 /// One turn of the frame loop: 62.5Hz while moving. A poll, not an event stream: a
 /// click-through window receives no mouse events, and the Engine advances on
@@ -1013,18 +1020,18 @@ fn main() {
             overlay_window::caffeinate_view,
             overlay_window::overlay_request_focus,
             overlay_window::overlay_has_foreground,
-            chat_window::chat_opening,
-            chat_window::chat_send,
-            chat_window::chat_prompt,
-            chat_window::chat_ready,
+            chat::chat_opening,
+            chat::chat_send,
+            chat::chat_prompt,
+            chat::chat_ready,
             overlay_window::overlay_listening,
             overlay_window::overlay_drew,
             settings_window::names_hint_act,
-            chat_window::permission_answer,
-            chat_window::elicitation_answer,
-            chat_window::open_link,
-            chat_window::select_harness,
-            chat_window::sign_in,
+            chat::permission_answer,
+            chat::elicitation_answer,
+            chat::open_link,
+            chat::select_harness,
+            chat::sign_in,
             settings_window::show_settings,
             settings_window::show_ai_source,
             settings_window::settings_snapshot,

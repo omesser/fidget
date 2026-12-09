@@ -1,7 +1,14 @@
 //! The overlay window: building it, placing it, and the commands its page
 //! calls.
 
-use super::*;
+use super::chat::open_chat;
+use super::menu_action::{do_not_disturb, CaffeinateShown, CaffeinateToggle};
+use super::{
+    chat_label, chat_surface, dev_flags, instance_title, is_overlay_label, model, overlay_label,
+    pill_focus, platform, possession, CaffeinateFrame, SettingsState,
+};
+use fidget_core::window_source::Rect;
+use tauri::{Emitter, LogicalPosition, LogicalSize, Manager, WebviewUrl, WebviewWindowBuilder};
 
 #[cfg(test)]
 mod page_load_tests {
@@ -164,7 +171,7 @@ pub(crate) const HOVER_DELAY_MS_VAR: &str = "FIDGET_HOVER_DELAY_MS";
 /// How long the pointer rests on the Character before the quick message pill
 /// opens, in ms. The only default: the row's placeholder names it, and every
 /// frame carries the delay in force to the overlay.
-pub(crate) const HOVER_DELAY_MS: u64 = 2500;
+const HOVER_DELAY_MS: u64 = 2500;
 
 /// The hover delay in force: the variable, then the Development row, then the default.
 pub(crate) fn hover_delay_ms() -> u64 {
@@ -406,10 +413,7 @@ pub fn overlay_request_focus(window: tauri::WebviewWindow) -> Result<(), String>
 /// Put the overlay over one display. Size before move: growing a window
 /// anchors bottom-left, so resize-after-place pushes the top edge off the
 /// display it was just put on.
-pub(super) fn cover_display(
-    window: &tauri::WebviewWindow,
-    display: Rect,
-) -> Result<(), tauri::Error> {
+fn cover_display(window: &tauri::WebviewWindow, display: Rect) -> Result<(), tauri::Error> {
     window.set_size(LogicalSize::new(display.width, display.height))?;
     window.set_position(LogicalPosition::new(display.x, display.y))
 }
@@ -429,14 +433,14 @@ pub(super) fn page_loaded_line(
 /// X11: build the overlay refusing focus, or the window manager focuses it at
 /// startup. `focused(false)` alone does not stick, as tao restores accept-focus
 /// after the first draw. macOS refuses key in its panel setup instead.
-pub(super) fn refuses_focus_at_start() -> bool {
+fn refuses_focus_at_start() -> bool {
     cfg!(all(unix, not(target_os = "macos"))) && platform::overlay_focus_follows_pill()
 }
 
 /// Build one overlay, configure it, and put it over its display. The only
 /// place an overlay is made, so click-through, window level, Spaces and hide
 /// rules stay one set. Main thread only: it builds a window and calls AppKit.
-pub(super) fn build_overlay(
+fn build_overlay(
     app: &tauri::AppHandle,
     label: &str,
     display: Rect,

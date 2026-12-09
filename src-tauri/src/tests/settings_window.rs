@@ -1,5 +1,6 @@
 //! Opening, loading and reloading the Settings window.
 use super::*;
+use crate::settings_window::*;
 
 #[test]
 fn settings_and_harness_commands_leave_the_main_thread() {

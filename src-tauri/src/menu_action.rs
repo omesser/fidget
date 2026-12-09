@@ -1,6 +1,23 @@
 //! What a Menu choice, the hide hotkey or a quit does to the running app.
 
-use super::*;
+use super::chat::{open_chat, push_chat_opening};
+use super::instances::{sprite_width, switch_instance};
+use super::settings::{ChatAppearance, Settings};
+use super::settings_window::{persist_settings, present_settings};
+use super::{
+    caffeinate, completer, harness, menu, model, settings, spawn_live, CaffeinateFrame,
+    InstanceState, QuickMessageAside, SettingsState,
+};
+use fidget_core::character::Character;
+use fidget_core::engine::{Point, SpriteFootprint};
+use fidget_core::roster::{InstanceId, Roster};
+use fidget_core::visibility::HideRules;
+use fidget_core::window_source::Rect;
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::sync::{mpsc, Arc, Mutex};
+use tauri::Manager;
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 /// The global shortcut for the configured hide chord.
 pub(super) fn shortcut_from_hotkey(hotkey: &settings::Hotkey) -> Shortcut {
@@ -138,13 +155,13 @@ pub(super) fn bring_roster_off_fullscreen(
     );
 }
 
-pub(super) enum BringTarget<'a> {
+enum BringTarget<'a> {
     Cursor(Point),
     OffFullscreen(&'a fidget_core::visibility::Desktop),
 }
 
 /// Place the selected Instances from one snapshot of their feet and widths.
-pub(super) fn stand_roster(
+fn stand_roster(
     roster: &mut Roster,
     widths: &[(InstanceId, f64)],
     monitors: &[Rect],
@@ -478,7 +495,7 @@ pub(super) fn perform_quit_action(action: QuitAction, host: &mut impl QuitHost) 
     }
 }
 
-pub(super) struct AppQuit<'a>(pub(super) &'a tauri::AppHandle);
+struct AppQuit<'a>(pub(super) &'a tauri::AppHandle);
 
 impl QuitHost for AppQuit<'_> {
     fn announce(&mut self) {
@@ -508,7 +525,7 @@ impl QuitHost for AppQuit<'_> {
 /// Posted before [`tauri::AppHandle::exit`], so the loop runs `Close` on the
 /// UI thread and only then stops. Dropping the WebView calls
 /// `ICoreWebView2Controller::Close` before the parent HWND goes away.
-pub(super) fn close_webviews_for_quit(app: &tauri::AppHandle) {
+fn close_webviews_for_quit(app: &tauri::AppHandle) {
     for (label, window) in app.webview_windows() {
         // `Webview::close`, not the window. The window close destroys the
         // parent HWND first; the webview close runs `Controller::Close` first.

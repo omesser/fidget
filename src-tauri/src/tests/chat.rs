@@ -1,5 +1,7 @@
 //! The chat opening, asks and forms, links, and lines that reach Chat.
 use super::*;
+use crate::chat::*;
+use fidget_core::roster;
 
 /// Production change that would fail this: `chat_ready` dropping a kept
 /// turn's error, so Chat shows the typed line waiting forever.
@@ -16,7 +18,7 @@ fn a_replayed_failed_turn_reaches_chat_with_its_error() {
         },
         UNIX_EPOCH,
     );
-    let reply = crate::replayed_reply(log.replay("buddy-1").remove(0));
+    let reply = replayed_reply(log.replay("buddy-1").remove(0));
     assert_eq!(reply.said, None);
     assert!(!reply.you);
     assert_eq!(reply.error.as_deref(), Some("usage"));

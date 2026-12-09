@@ -1,12 +1,37 @@
-//! The Chat window: building and opening it, the chat opening, asks and
-//! forms, and the commands its page calls.
+//! The Chat surface: building and opening its window, the chat opening, asks
+//! and forms, and the commands its page calls.
 
-use super::*;
+use super::chat_surface::{
+    Settled, CHAT_ELICITATION_EVENT, CHAT_EVENT, CHAT_HEARD_EVENT, CHAT_OPENING_EVENT,
+    CHAT_PERMISSION_EVENT, CHAT_PERMISSION_SETTLED_EVENT, CHAT_PLAN_EVENT, CHAT_RESTORED_EVENT,
+    CHAT_THOUGHT_EVENT, CHAT_TOOL_EVENT,
+};
+use super::harness::Owner;
+use super::menu_action::do_not_disturb;
+use super::overlay_window::page_loaded_line;
+use super::settings::{ChatAppearance, InstanceRow};
+use super::settings_window::settings_session;
+use super::{
+    chat_label, dev_flags, draws_in, glass, harness, i18n, instance_title, millis, model,
+    overlay_label, platform, session_log, settings, Pending, SettingsState,
+};
+use fidget_core::character::{Character, Primitive};
+use fidget_core::director::{app_instructions, happened_cell, Happened};
+use fidget_core::engine::{AnimationSource, Point, State};
+use fidget_core::overlay::display_index_for;
+use fidget_core::roster;
+use fidget_core::roster::{InstanceId, Roster};
+use fidget_core::window_source::Rect;
+use serde::Serialize;
+use std::collections::{BTreeMap, HashSet};
+use std::sync::{mpsc, Arc, Mutex};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use tauri::{Emitter, LogicalPosition, Manager, WebviewUrl, WebviewWindowBuilder};
 
 /// Deliver `chat-opening` to Chat and to each open overlay, in index order.
 /// `emit_to` a Chat label does not reach the overlay, and Chat may not be
 /// open when the harness settles. The first missing overlay ends the scan.
-pub(super) fn fan_out_chat_opening(
+fn fan_out_chat_opening(
     chat: &str,
     mut present: impl FnMut(&str) -> bool,
     mut emit: impl FnMut(&str, &'static str),
@@ -150,7 +175,7 @@ impl MinimizedChats {
 /// Build one Instance's hidden Chat. No overlay flags: click-through would
 /// swallow the caret click; always-on-top would follow the user out of the app.
 /// Stays under the overlay as a Perch; typing reaches it via key focus.
-pub(super) fn build_chat(
+fn build_chat(
     app: &tauri::AppHandle,
     label: &str,
     title: &str,
@@ -533,7 +558,7 @@ pub(super) fn settle_ask(app: &tauri::AppHandle, settled: Settled) {
 /// Put a Chat surface in front of the user for a request with nowhere to be
 /// drawn: the owing Instance's, else a shut one that would draw it, else the
 /// roster's first.
-pub(super) fn show_chat_for_ask(app: &tauri::AppHandle, owner: Owner, shut: Option<String>) {
+fn show_chat_for_ask(app: &tauri::AppHandle, owner: Owner, shut: Option<String>) {
     let rows = app
         .try_state::<SettingsState>()
         .and_then(|state| state.instances.lock().ok().map(|rows| rows.clone()))
@@ -594,7 +619,7 @@ pub(super) struct ChatOpening {
     pub(super) sign_in: Vec<harness::SignIn>,
     /// Which Harness is attached, when one is. Used to name it in the fourth
     /// empty state (needs authentication).
-    pub(super) harness_name: Option<String>,
+    harness_name: Option<String>,
     /// App-level instructions as sent: voice rules, Behavior roster, reply
     /// contract. Empty under Blank AI. The Prompt tab draws this frozen so an
     /// emptied control run is a visible Empty, not a missing block.
@@ -636,7 +661,7 @@ pub(super) struct ChatHarness {
     pub(super) unhealthy: Option<harness::LaunchFailure>,
 }
 
-pub(super) fn chat_harness(inspect: &model::DirectorInspect) -> Option<ChatHarness> {
+fn chat_harness(inspect: &model::DirectorInspect) -> Option<ChatHarness> {
     inspect.harness.as_ref().map(|attached| ChatHarness {
         name: attached.name.clone(),
         login: attached.login.clone(),
@@ -890,7 +915,7 @@ pub async fn select_harness(
 
 /// The session slot a wake from this Instance loads, or `None` for a row
 /// Settings no longer has. A pick with no row still switches the Harness.
-pub(super) fn session_key(instance: &str, state: &SettingsState) -> Option<harness::SessionKey> {
+fn session_key(instance: &str, state: &SettingsState) -> Option<harness::SessionKey> {
     let rows = state.instances.lock().ok()?;
     let row = rows.iter().find(|row| row.id == instance)?;
     Some(harness::SessionKey {
@@ -900,7 +925,7 @@ pub(super) fn session_key(instance: &str, state: &SettingsState) -> Option<harne
     })
 }
 
-pub(super) fn select_harness_blocking(
+fn select_harness_blocking(
     harness: String,
     key: Option<harness::SessionKey>,
     session: settings::SettingsSession,
@@ -1138,7 +1163,7 @@ pub(super) struct ChatStatus {
 
 /// The wire spelling of an Animation source. The core type stays free of a
 /// JSON shape; `chat-status.js` maps these keys to the labels the bar shows.
-pub(super) fn source_key(source: AnimationSource) -> &'static str {
+fn source_key(source: AnimationSource) -> &'static str {
     match source {
         AnimationSource::IdleLoop => "idle_loop",
         AnimationSource::Engine => "engine",

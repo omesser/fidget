@@ -1,11 +1,29 @@
 //! Loading Characters and spawning, switching and remembering Character
 //! Instances.
 
-use super::*;
+use super::settings::{InstanceRow, Settings};
+use super::settings_window::persist_settings;
+use super::{
+    art_urls, completer, frame_loop, model, paced, package, platform, CharacterArt, FirstDraw,
+    InstanceState,
+};
+use fidget_core::character::Character;
+use fidget_core::director::{Happened, ModelDirector, Recency, Seeded, StaticDirector};
+use fidget_core::engine::Point;
+use fidget_core::input::Pointer;
+use fidget_core::roster;
+use fidget_core::roster::{InstanceId, InstanceSpec, Roster};
+use fidget_core::speech::SpeechBubble;
+use std::collections::BTreeMap;
+use std::ffi::OsStr;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use tauri::Manager;
 
 /// Where the shipped Character Packages sit inside the app's resources. Kept in
 /// step with `bundle.resources` in `tauri.conf.json`.
-pub(super) const BUNDLED_CHARACTERS: &str = "characters";
+const BUNDLED_CHARACTERS: &str = "characters";
 
 /// Write the roster to settings, including the Instance id: the prompt hangs
 /// off it, and without it the next launch mints a fresh uuid and loses the
@@ -415,7 +433,7 @@ pub(super) fn names_the_package(path: &Path, character_name: &str, wanted: &OsSt
 }
 
 /// The Character an Instance asked for, or Buddy Bot when that one does not load.
-pub(super) fn load_named(
+fn load_named(
     app: &tauri::AppHandle,
     wanted: Option<std::ffi::OsString>,
 ) -> Result<Character, String> {

@@ -1,7 +1,14 @@
 //! The Settings window: opening it, its snapshot and events, and what an
 //! apply does to the running app.
 
-use super::*;
+use super::chat::chat_ui_now;
+use super::menu_action::bind_hide_hotkey;
+use super::settings::SettingsSession;
+use super::{glass, harness, names_hint, platform, settings, QuickMessageAside, SettingsState};
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 
 /// The Settings window's handle on the running app. `SettingsSession::apply`
 /// is the one path that persists a setting and acts on it; any other writer
@@ -111,6 +118,7 @@ pub(super) struct PickFills {
 #[cfg(test)]
 mod settings_event_tests {
     use super::*;
+    use crate::model;
 
     #[test]
     fn set_bool_deserializes_from_js() {
@@ -665,7 +673,7 @@ pub async fn settings_event(
         .map_err(|why| format!("settings: {why}"))?
 }
 
-pub(super) fn settings_event_blocking(
+fn settings_event_blocking(
     app: tauri::AppHandle,
     payload: SettingsEventPayload,
 ) -> Result<SettingsEventResponse, String> {
@@ -749,7 +757,7 @@ pub(super) fn settings_event_blocking(
 
 /// A pick from the list inside a row that fills that row's field. `current` is
 /// what the field holds now, so a pick of the value already there writes nothing.
-pub(super) fn shortcut_event(
+fn shortcut_event(
     pick: String,
     value: String,
     fills: &PickFills,
@@ -837,7 +845,7 @@ impl Operations for settings::SettingsSession {
 /// Dismiss the Instance a list press names. Not a `RowOperation`: the press
 /// names a list row, and only the roster knows whether that Instance is still
 /// there. A stale press from the page's snapshot does nothing.
-pub(super) fn dismiss_press(
+fn dismiss_press(
     session: &dyn Operations,
     view: &settings::SettingsView,
     row: &str,
@@ -852,7 +860,7 @@ pub(super) fn dismiss_press(
 /// Run the operations Rust keeps, and hand the page only what it owns. The two
 /// clipboard writes cross because WebKit gives `writeText` only the click's own
 /// turn. The page has no case for a `SettingsSession` method handed to it.
-pub(super) fn run_operation(
+fn run_operation(
     session: &dyn Operations,
     op: &settings::form::RowOperation,
     fields: &std::collections::HashMap<String, String>,
@@ -971,29 +979,29 @@ pub(super) fn settings_load_expired(loading_for: Option<Duration>) -> bool {
     loading_for.is_some_and(|elapsed| elapsed >= SETTINGS_LOAD_TIMEOUT)
 }
 
-pub(super) fn settings_loading_for(app: &tauri::AppHandle) -> Option<Duration> {
+fn settings_loading_for(app: &tauri::AppHandle) -> Option<Duration> {
     let state = app.try_state::<SettingsState>()?;
     let since = state.loading_since.lock().ok()?;
     since.map(|started| started.elapsed())
 }
 
-pub(super) fn settings_rebuild_pending(app: &tauri::AppHandle) -> bool {
+fn settings_rebuild_pending(app: &tauri::AppHandle) -> bool {
     app.try_state::<SettingsState>()
         .is_some_and(|state| state.rebuild_after_destroy.load(Ordering::Acquire))
 }
 
-pub(super) fn arm_settings_rebuild(app: &tauri::AppHandle) {
+fn arm_settings_rebuild(app: &tauri::AppHandle) {
     if let Some(state) = app.try_state::<SettingsState>() {
         state.rebuild_after_destroy.store(true, Ordering::Release);
     }
 }
 
-pub(super) fn take_settings_rebuild(app: &tauri::AppHandle) -> bool {
+fn take_settings_rebuild(app: &tauri::AppHandle) -> bool {
     app.try_state::<SettingsState>()
         .is_some_and(|state| state.rebuild_after_destroy.swap(false, Ordering::AcqRel))
 }
 
-pub(super) fn settings_document_ready(app: &tauri::AppHandle) -> bool {
+fn settings_document_ready(app: &tauri::AppHandle) -> bool {
     let Some(state) = app.try_state::<SettingsState>() else {
         return false;
     };
@@ -1003,7 +1011,7 @@ pub(super) fn settings_document_ready(app: &tauri::AppHandle) -> bool {
 
 /// Start a Settings document. The page-load handler passes this generation
 /// back, so a completion from an older window cannot mark the new one ready.
-pub(super) fn begin_settings_document(app: &tauri::AppHandle) -> u64 {
+fn begin_settings_document(app: &tauri::AppHandle) -> u64 {
     let Some(state) = app.try_state::<SettingsState>() else {
         return 0;
     };
@@ -1013,7 +1021,7 @@ pub(super) fn begin_settings_document(app: &tauri::AppHandle) -> u64 {
     state.settings_built.fetch_add(1, Ordering::AcqRel) + 1
 }
 
-pub(super) fn finish_settings_document(app: &tauri::AppHandle, generation: u64) {
+fn finish_settings_document(app: &tauri::AppHandle, generation: u64) {
     let Some(state) = app.try_state::<SettingsState>() else {
         return;
     };
@@ -1080,7 +1088,7 @@ pub(super) fn present_settings(app: tauri::AppHandle) {
 
 /// `reload` asks the open page to pick up a new aim. A window this call
 /// creates is not reloaded: the emit would run before navigation finishes.
-pub(super) fn dispatch_settings(app: tauri::AppHandle, reload: bool) {
+fn dispatch_settings(app: tauri::AppHandle, reload: bool) {
     if app.try_state::<SettingsState>().is_none() {
         eprintln!("settings: opened before the shell was ready");
         return;
@@ -1122,7 +1130,7 @@ pub(super) fn restore_not_applied(app: &tauri::AppHandle, failures: &[harness::C
     let _ = app.run_on_main_thread(move || platform::refresh_settings(&window));
 }
 
-pub(super) fn apply_settings_effects(
+fn apply_settings_effects(
     handle: &tauri::AppHandle,
     mut window: Option<tauri::WebviewWindow>,
     effects: &[SettingsEffect],
@@ -1199,7 +1207,7 @@ pub(super) fn persist_settings(
 
 /// Build the Settings webview window. `generation` is the document this
 /// build started; the load handler records it when navigation finishes.
-pub(super) fn build_settings(
+fn build_settings(
     app: &tauri::AppHandle,
     generation: u64,
 ) -> Result<tauri::WebviewWindow, tauri::Error> {

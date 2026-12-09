@@ -1,7 +1,6 @@
 //! Where the anchor window parks.
-use super::*;
+use crate::anchor_window::*;
 
-#[cfg(not(target_os = "macos"))]
 #[test]
 fn a_move_parks_the_anchor_off_the_virtual_screen() {
     let (x, y) = anchor_origin((540, 260), false);
@@ -15,7 +14,6 @@ fn a_move_parks_the_anchor_off_the_virtual_screen() {
     );
 }
 
-#[cfg(not(target_os = "macos"))]
 #[test]
 fn a_suppressed_move_leaves_the_anchor_where_it_is() {
     assert_eq!(anchor_origin((12, 34), true), (12, 34));

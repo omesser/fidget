@@ -1,5 +1,7 @@
 //! The hide hotkey, bringing Instances to a display, and quitting.
 use super::*;
+use crate::menu_action::*;
+use tauri_plugin_global_shortcut::Code;
 
 /// A rebound hide hotkey must register the letter the user named, not B.
 #[test]

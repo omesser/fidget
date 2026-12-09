@@ -1,5 +1,6 @@
 //! Overlay pages: listening, drawing, hover delay and displays.
 use super::*;
+use crate::overlay_window::*;
 
 /// Production change that would fail this: a reload that leaves the page
 /// marked listening, so a reply line goes out before its listener is back.
@@ -8,15 +9,15 @@ fn a_reloaded_page_is_not_listening_until_it_says_so_again() {
     use tauri::webview::PageLoadEvent;
     let label = "overlay-reload-test";
     // First navigation lands normally: Started, then the page listens.
-    crate::overlay_page_loading(label, PageLoadEvent::Started);
+    overlay_page_loading(label, PageLoadEvent::Started);
     assert!(!crate::platform::overlay_listening(label));
     crate::platform::set_overlay_listening(label, true);
-    crate::overlay_page_loading(label, PageLoadEvent::Finished);
+    overlay_page_loading(label, PageLoadEvent::Finished);
     assert!(crate::platform::overlay_listening(label));
     let loads = crate::platform::overlay_page_loads(label);
     assert!(loads >= 1);
     // Reload: Started clears it until the new page listens.
-    crate::overlay_page_loading(label, PageLoadEvent::Started);
+    overlay_page_loading(label, PageLoadEvent::Started);
     assert!(!crate::platform::overlay_listening(label));
     assert_eq!(crate::platform::overlay_page_loads(label), loads + 1);
     crate::platform::set_overlay_listening(label, true);
@@ -32,11 +33,11 @@ fn the_first_started_keeps_a_listen_that_landed_on_load_zero() {
     let label = "overlay-started-after-listen";
     assert_eq!(crate::platform::overlay_page_loads(label), 0);
     crate::platform::set_overlay_listening(label, true);
-    crate::overlay_page_loading(label, PageLoadEvent::Started);
+    overlay_page_loading(label, PageLoadEvent::Started);
     assert!(crate::platform::overlay_listening(label));
     assert_eq!(crate::platform::overlay_page_loads(label), 1);
     // A later Started is a reload and still clears.
-    crate::overlay_page_loading(label, PageLoadEvent::Started);
+    overlay_page_loading(label, PageLoadEvent::Started);
     assert!(!crate::platform::overlay_listening(label));
     assert_eq!(crate::platform::overlay_page_loads(label), 2);
 }

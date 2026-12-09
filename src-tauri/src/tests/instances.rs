@@ -1,5 +1,10 @@
 //! Choosing Characters and starting, naming and switching Instances.
 use super::*;
+use crate::chat::{chat_opening_from, declared_behaviors};
+use crate::instances::*;
+use fidget_core::director::Seeded;
+use fidget_core::roster::{self, InstanceSpec};
+use std::ffi::OsStr;
 
 #[test]
 fn a_listed_instance_declares_its_characters_behaviors() {
