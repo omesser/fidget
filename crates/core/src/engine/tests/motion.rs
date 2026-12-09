@@ -1313,22 +1313,6 @@ fn a_climber_held_one_step_below_the_top_does_not_let_go_until_the_hold_ends() {
     assert_ne!(released.state, State::Climbing, "{released:?}");
 }
 
-#[test]
-fn a_sprite_left_alone_falls_asleep_and_a_poke_wakes_it() {
-    let mut engine = Engine::new(Point { x: 100.0, y: 0.0 });
-    assert_eq!(settle(&mut engine, &snapshot(100)).state, State::Grounded);
-    engine.set_sleep_after_s((1, 1));
-
-    let asleep = engine.tick(&snapshot(1_000));
-    assert_eq!(asleep.state, State::Asleep);
-
-    let woken = engine.tick(&WorldSnapshot {
-        verbs: vec![Verb::Poke],
-        ..snapshot(100)
-    });
-    assert_eq!(woken.state, State::Grounded, "awake and back on its feet");
-}
-
 /// A walk the caller aims. The heading is set before the first step, so
 /// the ask wins over whichever way the sprite last faced.
 #[test]
@@ -3865,4 +3849,99 @@ fn a_throw() -> Vec<Verb> {
             y: -200.0,
         },
     }]
+}
+
+/// A flick: pressed at (210, 440) with the feet at (180, 500), and the
+/// first Grab tick already sees the cursor at (240, 440). The pressed point
+/// stays under the pointer, so (460, 180) still puts the feet at (430, 240).
+#[test]
+fn a_flick_keeps_the_pressed_point_under_the_cursor() {
+    let mut engine = Engine::new(Point { x: 180.0, y: 500.0 });
+    let pressed_at = Some(Point { x: 210.0, y: 440.0 });
+
+    let grabbed = engine.tick(&WorldSnapshot {
+        cursor: Point { x: 240.0, y: 440.0 },
+        pressed_at,
+        verbs: vec![Verb::Grab],
+        ..snapshot(16)
+    });
+    assert_eq!(grabbed.position, Point { x: 210.0, y: 500.0 });
+
+    let dragged = engine.tick(&WorldSnapshot {
+        cursor: Point { x: 460.0, y: 180.0 },
+        pressed_at,
+        verbs: vec![Verb::Grab],
+        ..snapshot(16)
+    });
+    assert_eq!(dragged.position, Point { x: 430.0, y: 240.0 });
+}
+
+#[test]
+fn a_sprite_over_no_display_is_recovered_onto_the_nearest_one() {
+    // A display was unplugged out from under it: nothing spans its x, so
+    // there is no floor beneath it and nothing to fall towards.
+    let mut engine = Engine::new(Point { x: 2000.0, y: 0.0 });
+
+    let caught = engine.tick(&snapshot(100));
+    assert_eq!(caught.position.x, 1000.0, "hauled back to the nearest edge");
+
+    let landed = settle(&mut engine, &snapshot(100));
+    assert_eq!(
+        landed.state,
+        State::Grounded,
+        "it stops falling: {landed:?}"
+    );
+    assert_eq!(landed.position.y, 800.0, "the display's bottom edge");
+}
+
+/// Displays that touch have no gap, and the sprite must cross freely. A
+/// clamp that treats every display edge as a wall would trap it on one
+/// screen.
+#[test]
+fn a_sprite_crosses_freely_between_displays_that_touch() {
+    let touching = || WorldSnapshot {
+        displays: vec![
+            Rect {
+                x: 0.0,
+                y: 0.0,
+                width: 1000.0,
+                height: 800.0,
+            },
+            Rect {
+                x: 1000.0,
+                y: 0.0,
+                width: 1000.0,
+                height: 800.0,
+            },
+        ],
+        elapsed_ms: 100,
+        ..WorldSnapshot::default()
+    };
+
+    let mut engine = Engine::new(Point { x: 900.0, y: 100.0 });
+    engine.tick(&WorldSnapshot {
+        cursor: Point { x: 900.0, y: 100.0 },
+        verbs: vec![Verb::Grab],
+        ..touching()
+    });
+    // Gently, so it lands on the second display rather than sailing past
+    // it to the outer edge — which is a catch, and a different test.
+    engine.tick(&WorldSnapshot {
+        verbs: vec![Verb::Throw {
+            velocity: Point { x: 400.0, y: 0.0 },
+        }],
+        ..touching()
+    });
+
+    let landed = settle(&mut engine, &touching());
+    assert!(
+        landed.position.x > 1000.0,
+        "it crossed onto the second display: {landed:?}"
+    );
+    assert_eq!(landed.position.y, 800.0, "and stands on its floor");
+    assert_eq!(
+        landed.state,
+        State::Grounded,
+        "rather than climbing an edge"
+    );
 }

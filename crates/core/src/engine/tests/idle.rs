@@ -192,3 +192,19 @@ fn time_spent_in_the_air_is_not_time_spent_idling() {
         "it has only just landed, so it has not been idle a minute"
     );
 }
+
+#[test]
+fn a_sprite_left_alone_falls_asleep_and_a_poke_wakes_it() {
+    let mut engine = Engine::new(Point { x: 100.0, y: 0.0 });
+    assert_eq!(settle(&mut engine, &snapshot(100)).state, State::Grounded);
+    engine.set_sleep_after_s((1, 1));
+
+    let asleep = engine.tick(&snapshot(1_000));
+    assert_eq!(asleep.state, State::Asleep);
+
+    let woken = engine.tick(&WorldSnapshot {
+        verbs: vec![Verb::Poke],
+        ..snapshot(100)
+    });
+    assert_eq!(woken.state, State::Grounded, "awake and back on its feet");
+}
