@@ -26,7 +26,6 @@ fn a_suppressed_move_leaves_the_anchor_where_it_is() {
 /// Production change that would fail this: opening Settings on WA_ACTIVE (1)
 /// or WA_INACTIVE (0) in addition to WA_CLICKACTIVE (2).
 #[cfg(target_os = "windows")]
-#[cfg(target_os = "windows")]
 mod windows_anchor_tests {
     use super::*;
 
