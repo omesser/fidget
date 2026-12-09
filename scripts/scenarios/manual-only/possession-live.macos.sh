@@ -139,7 +139,7 @@ wait_until 1 still_for 5 || fail "the sprite kept walking after focus left; see 
 before=$(frames)
 wait_for_count 2 "$log" '^frame: ' "$((before + 29))" || fail "fewer than 30 frames after the pause; see $log"
 still_for 30 || fail "the sprite moved while paused, a stuck key; see $log"
-! tail -n +"$((paused_at + 1))" <(grep '^frame: ' "$log") | grep -qE '^frame: [0-9]+ Falling' ||
+! grep -qE '^frame: [0-9]+ Falling' < <(tail -n +"$((paused_at + 1))" <(grep '^frame: ' "$log")) ||
   fail "a jump launched into the pause; see $log"
 key $space up
 key $right up

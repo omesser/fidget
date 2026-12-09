@@ -205,11 +205,11 @@ wait_for() { # <ERE>: true once a log line past `heard` matches; moves `heard` t
   local n
   while [ "$(now)" -lt $((record - 3)) ]; do
     # StaticDirector's bubbles look like replies; a take on them is no take.
-    if tail -n +"$((heard + 1))" "$log" | grep -q 'Static fallback'; then
+    if grep -q 'Static fallback' < <(tail -n +"$((heard + 1))" "$log"); then
       kill -INT "$ffpid" 2> /dev/null || true
       fail "the Harness failed a turn and StaticDirector spoke instead; see $log"
     fi
-    n=$(tail -n +"$((heard + 1))" "$log" | grep -n -m1 -E "$1" | cut -d: -f1)
+    n=$(grep -n -m1 -E "$1" < <(tail -n +"$((heard + 1))" "$log") | cut -d: -f1)
     if [ -n "$n" ]; then
       heard=$((heard + n))
       return 0

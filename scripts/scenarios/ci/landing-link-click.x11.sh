@@ -43,7 +43,7 @@ check_landing() { # <dump>: sets x y w h to the link's frame
   local f=$1 row
   landing "$f" || fail "Chat shows no Codex needs npx landing; see $f"
   ! grep -qF '`' "$f" || fail "a backtick is left in the landing copy; see $f"
-  awk -F'|' '$2 == "npx"' "$f" | grep -q . || fail "npx is not drawn as its own element; see $f"
+  grep -q . < <(awk -F'|' '$2 == "npx"' "$f") || fail "npx is not drawn as its own element; see $f"
   row=$(awk -F'|' -v u="$url" '$2 == u' "$f" | head -1)
   [ -n "$row" ] || fail "$url is not drawn as its own element; see $f"
   read -r x y w h <<< "$(tr , ' ' <<< "${row##*|}")"

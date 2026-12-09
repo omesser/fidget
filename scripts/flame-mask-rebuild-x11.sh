@@ -82,7 +82,7 @@ trap 'exit 130' INT TERM
 # Counts lines matching $1 that reach the log after this call, up to $2 of
 # them, for at most $3 seconds. Event-driven: grep returns on the Nth match.
 count_new() {
-  timeout "$3" tail -n 0 -F "$log" 2> /dev/null | grep -m "$2" -c -- "$1" || true
+  grep -m "$2" -c -- "$1" < <(timeout "$3" tail -n 0 -F "$log" 2> /dev/null) || true
 }
 
 env -u FIDGET_DIRECTOR_API_KEY -u XAI_API_KEY -u XDG_DATA_HOME HOME="$out/home" FIDGET_DIRECTOR=0 \
@@ -96,7 +96,7 @@ pids+=("$app")
 # rides the middle of the sprite box wherever the sprite goes. The size
 # comes from the overlay line; the follower runs in its own process group so
 # cleanup stops its tail too.
-ready=$(timeout 60 tail -n +1 -F "$log" 2> /dev/null | grep -m 1 -o 'overlay: [0-9]* display(s); sprite [0-9]*x[0-9]*' || true)
+ready=$(grep -m 1 -o 'overlay: [0-9]* display(s); sprite [0-9]*x[0-9]*' < <(timeout 60 tail -n +1 -F "$log" 2> /dev/null) || true)
 [[ "$ready" =~ sprite\ ([0-9]+)x([0-9]+) ]] || {
   echo "No overlay line within 60s. Log tail:" >&2
   tail -20 "$log" >&2

@@ -149,4 +149,4 @@ case "$scenario" in
 esac
 sample
 [ "$scenario" != walking ] || echo "focus changes, the first included: $(wc -l < "$out/focus.log")"
-[ "$scenario" != pill ] || ! grep 'overlay: draft' "$log" | tail -1 | grep -q closed || fail "the pill closed in the window"
+[ "$scenario" != pill ] || ! grep -q closed < <(grep 'overlay: draft' "$log" | tail -1) || fail "the pill closed in the window"

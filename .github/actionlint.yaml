@@ -1,7 +1,0 @@
-# actionlint runs shellcheck with --norc, so .shellcheckrc does not reach the
-# run: blocks. SC2337 is off there for the same reason it is off in
-# .shellcheckrc.
-paths:
-  .github/workflows/**/*.{yml,yaml}:
-    ignore:
-      - 'SC2337:'

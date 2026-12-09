@@ -239,7 +239,7 @@ if ! wait_until 3 textedit_text_focused; then
   fail "sprite-click: TextEdit's text area is not focused (front: $(front_name), window: $(textedit_window), focused role: ${role:-<none>})"
 fi
 # The Character falls in at startup, so a center read mid-fall misses by the click.
-landed() { grep ' frame: ' "$log" | tail -1 | grep -qv ' Falling '; }
+landed() { grep -qv ' Falling ' < <(grep ' frame: ' "$log" | tail -1); }
 wait_until 5 landed || fail "the Character never landed; see $log"
 sprite_center
 # Wait for the Shell to see the click before typing, not just for the helper to
@@ -348,7 +348,7 @@ capped 3 "$tools/ax" type "$pid" ten >> "$out/helpers.log" 2>&1 || fail "click-a
 caret_moved() { [ "$(text_front)" = tenabc ]; }
 wait_text click-away caret_moved || fail "click-away: the click did not put TextEdit's caret at the click; see $log"
 ! grep -qE "${draft}\"[^\"]*ten\"" "$log" || fail "click-away: the pill took typing back; see $log"
-! tail -n +"$((mark + 1))" "$log" | grep -qE "$closed" || fail "click-away: the pill closed after the click; see $log"
+! grep -qE "$closed" < <(tail -n +"$((mark + 1))" "$log") || fail "click-away: the pill closed after the click; see $log"
 echo "ok: click-away: the caret moved to the click, typing followed, and the pill kept \"nine\""
 
 echo "PASS: evidence in $out ($(($(now_ms) - start_ms))ms)"

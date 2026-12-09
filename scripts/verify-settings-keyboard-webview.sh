@@ -298,7 +298,7 @@ if tab_until "Character"; then
   s=0
   while [ "$s" -lt 24 ]; do
     line=$(focused)
-    echo "$line" | cut -d'|' -f1 | grep -Eq 'AXPopUpButton|AXComboBox' && break
+    grep -Eq 'AXPopUpButton|AXComboBox' < <(cut -d'|' -f1 <<< "$line") && break
     key tab
     s=$((s + 1))
   done

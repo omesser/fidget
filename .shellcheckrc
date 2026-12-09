@@ -1,3 +1,0 @@
-# SC2337 (shellcheck 0.12): `cmd | grep -q` under pipefail can fail by SIGPIPE.
-# Off until the log-tail checks in scripts/scenarios move to `< <(cmd)` (#2327).
-disable=SC2337

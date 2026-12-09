@@ -42,7 +42,7 @@ rect() { # <dump line>: its frame as "x y w h"
 check_dump() { # <width> <file>
   local w=$1 f=$2 x y ww h wx wr sw aw rows label top=-1 bottom=-1
   [ -f "$f" ] || fail "$w: missing dump $f"
-  rows=$(grep -E '^label\|' "$f" | grep -EB2 -m1 "$mind") ||
+  rows=$(grep -EB2 -m1 "$mind" < <(grep -E '^label\|' "$f")) ||
     fail "$w: no mind line naming a session in $f"
   [ "$(wc -l <<< "$rows")" -eq 3 ] || fail "$w: no name and chip before the mind line in $f"
 

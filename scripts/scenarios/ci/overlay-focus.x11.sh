@@ -124,7 +124,7 @@ overlay_window() {
 }
 overlay=$(overlay_window) || fail "no overlay window on $DISPLAY"
 # WM_HINTS input is what a window manager reads to give a window focus.
-accepts_focus() { xprop -id "$overlay" WM_HINTS | grep -q "accepts input or input focus: $1"; }
+accepts_focus() { grep -q "accepts input or input focus: $1" < <(xprop -id "$overlay" WM_HINTS); }
 active_window() { xprop -root _NET_ACTIVE_WINDOW | sed -nE 's/.*window id # (0x[0-9a-f]+).*/\1/p'; }
 overlay_active() { [ "$(active_window)" = "$(printf '0x%x' "$overlay")" ]; }
 
