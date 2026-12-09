@@ -500,29 +500,6 @@ fn chat_opening_empties_personality_under_blank_ai() {
     });
 }
 
-/// Losing a line that is waiting in `happened` would answer a question
-/// the user never asked and drop the one they are waiting on.
-#[test]
-fn a_waiting_typed_line_survives_everything_else_that_happens() {
-    let mut happened = Happened::Chat("what are you standing on?".to_string());
-    note_happened(&mut happened, Happened::Poke);
-    note_happened(&mut happened, Happened::Perch);
-
-    assert_eq!(
-        happened,
-        Happened::Chat("what are you standing on?".to_string())
-    );
-}
-
-#[test]
-fn with_nothing_waiting_the_latest_moment_wins() {
-    let mut happened = Happened::Proactive;
-    note_happened(&mut happened, Happened::Poke);
-    note_happened(&mut happened, Happened::Throw);
-
-    assert_eq!(happened, Happened::Throw);
-}
-
 /// A Summon on the right display opens Chat there, beside the sprite.
 #[test]
 fn chat_opens_on_the_display_the_sprite_stands_on() {

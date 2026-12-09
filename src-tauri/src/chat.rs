@@ -103,7 +103,7 @@ pub(super) struct MinimizedChats(Mutex<HashSet<String>>);
 impl MinimizedChats {
     /// `Some(true)` / `Some(false)` is focus gained / lost. No event says
     /// minimized, so focus and resize re-read it (see `set` on macOS).
-    pub(super) fn note(
+    fn note(
         &self,
         label: &str,
         event: &tauri::WindowEvent,
@@ -126,7 +126,7 @@ impl MinimizedChats {
 
     /// macOS sends no focus or resize for an unfocused minimize, so the
     /// `observe_minimize` callback calls this.
-    pub(super) fn set(&self, label: &str, minimized: bool) {
+    fn set(&self, label: &str, minimized: bool) {
         if let Ok(mut hidden) = self.0.lock() {
             if minimized && hidden.insert(label.to_string()) {
                 eprintln!("chat: {label} is minimized");
@@ -542,15 +542,6 @@ fn show_chat_for_ask(app: &tauri::AppHandle, owner: Owner, shut: Option<String>)
     };
     let title = instance_title(&rows, &id);
     open_chat(app, &id, title, None);
-}
-
-/// Record what just happened, unless a typed line is still waiting.
-/// `happened` is one slot: a Poke between a line arriving and the wake
-/// would replace the question and answer one nobody asked.
-pub(super) fn note_happened(happened: &mut Happened, what: Happened) {
-    if !matches!(happened, Happened::Chat(_)) {
-        *happened = what;
-    }
 }
 
 /// What a Chat surface needs to draw itself before anything is typed.

@@ -413,20 +413,6 @@ impl QuickMessageAside {
     }
 }
 
-#[cfg(test)]
-mod quick_message_aside_slot {
-    use super::QuickMessageAside;
-
-    #[test]
-    fn a_choice_is_told_once() {
-        let slot = QuickMessageAside::default();
-        assert_eq!(slot.take(), None);
-        slot.note("settings");
-        assert_eq!(slot.take(), Some("settings"));
-        assert_eq!(slot.take(), None, "the next frame does not repeat it");
-    }
-}
-
 /// Settings plus the live roster the settings window reads.
 /// Where the next Settings snapshot points, once.
 #[derive(Default)]

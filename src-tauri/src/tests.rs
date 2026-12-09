@@ -657,3 +657,12 @@ fn instance_row(id: &str, name: &str) -> InstanceRow {
         prompt: String::new(),
     }
 }
+
+#[test]
+fn a_choice_is_told_once() {
+    let slot = QuickMessageAside::default();
+    assert_eq!(slot.take(), None);
+    slot.note("settings");
+    assert_eq!(slot.take(), Some("settings"));
+    assert_eq!(slot.take(), None, "the next frame does not repeat it");
+}

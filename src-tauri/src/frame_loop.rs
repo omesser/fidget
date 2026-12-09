@@ -27,8 +27,8 @@ use fidget_core::{scheduler, speech};
 use tauri::{Emitter, Manager};
 
 use super::chat::{
-    cancelled_caret, chat_status, close_chat, emit_chat_notice, note_happened, open_chat,
-    push_chat_opening, push_chat_openings, ChatMsg, ChatReply, ChatStatusPush,
+    behavior_names_of, cancelled_caret, chat_status, close_chat, emit_chat_notice, open_chat,
+    personality_of, push_chat_opening, push_chat_openings, ChatMsg, ChatReply, ChatStatusPush,
 };
 use super::chat_surface::{CHAT_APPEARANCE_EVENT, CHAT_EVENT, CHAT_STATUS_EVENT, CHAT_UI_EVENT};
 use super::instances::{publish_instances, remember_instances, sprite_width, switch_instance};
@@ -1214,7 +1214,7 @@ pub(crate) fn run_frame_loop(
                             let _ = app.emit_to(
                                 chat_label(&wake.instance),
                                 CHAT_EVENT,
-                                super::chat::ChatReply {
+                                ChatReply {
                                     said: Some(wake.dialogue),
                                     busy: false,
                                     reacting_to: Some(director::unprompted_ai()),
@@ -1947,7 +1947,7 @@ pub(crate) fn run_frame_loop(
                         let _ = app.emit_to(
                             chat_label(&live.id),
                             CHAT_EVENT,
-                            super::chat::ChatReply {
+                            ChatReply {
                                 said: Some(line),
                                 busy: false,
                                 reacting_to: None,
@@ -3628,7 +3628,7 @@ fn answer_tool_call<'c>(
             };
             InstanceInfo {
                 app_instructions: director::app_instructions(
-                    super::chat::behavior_names_of(characters, instance),
+                    behavior_names_of(characters, instance),
                     blank,
                     // Only a Harness can call this tool, and it has tools.
                     true,
@@ -3636,7 +3636,7 @@ fn answer_tool_call<'c>(
                 ),
                 personality_prompt: match blank {
                     true => String::new(),
-                    false => super::chat::personality_of(characters, instance),
+                    false => personality_of(characters, instance),
                 },
                 instance_prompt: instance.prompt().to_string(),
                 id,
@@ -3758,6 +3758,15 @@ fn streamed_line(line: String) -> BehaviorProposal {
     }
 }
 
+/// Record what just happened, unless a typed line is still waiting.
+/// `happened` is one slot: a Poke between a line arriving and the wake
+/// would replace the question and answer one nobody asked.
+fn note_happened(happened: &mut Happened, what: Happened) {
+    if !matches!(happened, Happened::Chat(_)) {
+        *happened = what;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3770,6 +3779,29 @@ mod tests {
     use fidget_core::window_source::{Capabilities, WorldGeometry};
     use serde_json::json;
     use std::collections::BTreeMap;
+
+    /// Losing a line that is waiting in `happened` would answer a question
+    /// the user never asked and drop the one they are waiting on.
+    #[test]
+    fn a_waiting_typed_line_survives_everything_else_that_happens() {
+        let mut happened = Happened::Chat("what are you standing on?".to_string());
+        note_happened(&mut happened, Happened::Poke);
+        note_happened(&mut happened, Happened::Perch);
+
+        assert_eq!(
+            happened,
+            Happened::Chat("what are you standing on?".to_string())
+        );
+    }
+
+    #[test]
+    fn with_nothing_waiting_the_latest_moment_wins() {
+        let mut happened = Happened::Proactive;
+        note_happened(&mut happened, Happened::Poke);
+        note_happened(&mut happened, Happened::Throw);
+
+        assert_eq!(happened, Happened::Throw);
+    }
 
     #[test]
     fn the_first_run_tour_is_onboarding_talk_with_no_behavior() {
