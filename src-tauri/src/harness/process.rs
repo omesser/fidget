@@ -3,6 +3,7 @@
 
 use super::launch::{Launch, LaunchFailure};
 use std::ffi::OsString;
+#[cfg(windows)]
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
