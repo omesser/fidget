@@ -347,7 +347,7 @@ impl Engine {
     /// A named Behavior's `then` chain, or `None` when undeclared: the Primitives
     /// that play as one queue, and the first non-flattened Behavior after that
     /// pass. Stops at cycles: ADR-0002 promises no package can hang the frame loop.
-    pub(super) fn walk(&self, behavior: &str) -> Option<(Vec<Primitive>, Option<String>)> {
+    fn walk(&self, behavior: &str) -> Option<(Vec<Primitive>, Option<String>)> {
         let mut primitives = Vec::new();
         let mut walked: BTreeSet<&str> = BTreeSet::new();
         let mut current = self.behaviors.get_key_value(behavior)?;

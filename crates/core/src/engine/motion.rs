@@ -352,7 +352,7 @@ impl Engine {
         self.since_yank_ref_s = 0.0;
     }
 
-    pub(super) fn coasting(&self) -> bool {
+    fn coasting(&self) -> bool {
         self.perch_velocity.x != 0.0
             || self.perch_velocity.y != 0.0
             || self.perch_acceleration.x != 0.0
