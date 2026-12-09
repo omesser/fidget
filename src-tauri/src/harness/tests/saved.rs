@@ -811,6 +811,54 @@ fn a_reopened_session_that_refuses_again_is_a_refusal() {
     session.shutdown();
 }
 
+/// A provider error says nothing about the session, so the loaded id stays
+/// and the next turn goes to the same conversation.
+#[test]
+fn a_provider_failure_on_a_loaded_session_keeps_its_id() {
+    let (fx, session) = Fixture::new("load-transport");
+    std::fs::write(
+        fx.dir.join(SESSION_FILE),
+        r#"{"harness":"fake","sessions":[{"instance":"buddy-1","character":"bmo","session_id":"saved-ok"}]}"#,
+    )
+    .unwrap();
+    let reply = session.complete(&asking("hi"), &|_| {});
+    assert!(
+        reply
+            .as_ref()
+            .is_err_and(|why| why.contains("ECONNREFUSED")),
+        "{reply:?}"
+    );
+    assert_eq!(fx.count("new"), 0, "a transport error dropped the session");
+    let saved = std::fs::read_to_string(fx.dir.join(SESSION_FILE)).unwrap();
+    assert!(saved.contains("saved-ok"), "{saved}");
+    assert_eq!(
+        session.complete(&asking("again"), &|_| {}),
+        Ok(Reply::whole("Hello"))
+    );
+    assert_eq!(fx.count("load"), 1);
+    assert_eq!(fx.count("new"), 0);
+    session.shutdown();
+}
+
+/// An error that names the session as missing is the dead-id case too.
+#[test]
+fn a_session_not_found_on_a_loaded_session_reopens() {
+    let (fx, session) = Fixture::new("load-gone");
+    std::fs::write(
+        fx.dir.join(SESSION_FILE),
+        r#"{"harness":"fake","sessions":[{"instance":"buddy-1","character":"bmo","session_id":"saved-ok"}]}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        session.complete(&asking("hi"), &|_| {}),
+        Ok(Reply::whole("Hello"))
+    );
+    assert_eq!(fx.count("new"), 1);
+    let saved = std::fs::read_to_string(fx.dir.join(SESSION_FILE)).unwrap();
+    assert!(saved.contains("fresh-id"), "{saved}");
+    session.shutdown();
+}
+
 /// `cancelled` is a stop reason, not evidence the load failed. Reopening
 /// would re-send a prompt carrying the Instance Prompt a save just
 /// replaced. A cancel says nothing about the id.
