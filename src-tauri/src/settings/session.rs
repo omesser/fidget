@@ -63,7 +63,7 @@ pub enum SettingsOp {
 /// Write the Director API key to the secret store, never to the settings file.
 /// Empty after the env-key trim is delete, so a quoted blank never becomes a
 /// Bearer of quotes.
-pub fn write_director_key(store: &dyn SecretStore, patch: &SettingsPatch) -> Result<(), String> {
+pub(super) fn write_director_key(store: &dyn SecretStore, patch: &SettingsPatch) -> Result<(), String> {
     match patch.completer.director_api_key.as_deref() {
         None => Ok(()),
         Some(value) => match model::trim_key(value) {

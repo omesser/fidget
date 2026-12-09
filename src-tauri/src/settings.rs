@@ -18,11 +18,7 @@ pub use patch::{BoolField, SettingsPatch, TextField};
 #[cfg(test)]
 pub(crate) use session::apply_with_store;
 pub(crate) use session::restore_failed;
-#[cfg(test)]
-pub use session::write_director_key;
 pub use session::{director_settings, SettingsOp, SettingsSession};
-#[cfg(test)]
-pub use view::ByoRegistration;
 pub use view::{byo_rows, InstanceRow, RowValue, SettingsView};
 
 use std::fmt;
