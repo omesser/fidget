@@ -88,7 +88,7 @@ for attempt in 1 2 3; do
   before=$(line_count "$log" '^click: down ')
   "$tools/click-cursor" "$((sx + sw / 2))" "$((sy + sh / 2))" 1 > "$out/poke.txt" 2>&1 || fail "could not click the sprite; see $out/poke.txt"
   wait_for_count 2 "$log" '^click: down ' "$before" || fail "Fidget saw no click; see $log"
-  grep '^click: down ' "$log" | tail -1 | grep -qF 'hits=[true]' && break
+  grep -qF 'hits=[true]' < <(grep '^click: down ' "$log" | tail -1) && break
   [ "$attempt" -lt 3 ] || fail "three clicks missed the sprite; see $log"
   echo "retry: the click missed the sprite (attempt $((attempt + 1)) of 3)"
 done

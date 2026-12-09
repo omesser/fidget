@@ -141,7 +141,7 @@ sed -E \
   "$root/characters/bmo/character.manifest" > "$still"
 ! grep -qE '^play = .*"walk"' "$still" || fail "BMO still walks in $still"
 ! grep -qE '^(near_reaction) = "speak"' "$still" || fail "BMO still speaks to the cursor in $still"
-! sed -n '/^\[behaviors\.greet\]$/,/^$/p' "$still" | grep -qE '^weight = [1-9]' ||
+! grep -qE '^weight = [1-9]' < <(sed -n '/^\[behaviors\.greet\]$/,/^$/p' "$still") ||
   fail "BMO can still greet in $still"
 
 # Two Instances share one process; the pill focus work runs inside it.

@@ -96,7 +96,7 @@ find_settings_window() {
   local id name
   for id in $(xdotool search --name 'Settings' 2> /dev/null || true); do
     name=$(xprop -id "$id" WM_NAME 2> /dev/null || true)
-    echo "$name" | grep -q 'Settings' && echo "$id" && return 0
+    grep -q 'Settings' <<< "$name" && echo "$id" && return 0
   done
   return 1
 }
@@ -111,7 +111,7 @@ log_info "Waiting for overlay EWMH ABOVE..."
 overlay_state_events() { stdbuf -oL xprop -id "$OVERLAY_ID" -spy _NET_WM_STATE; }
 wait_on_source 20 overlay_state_events grep -qEm1 '_NET_WM_STATE_ABOVE' || true
 OVERLAY_PROPS=$(xprop -id "$OVERLAY_ID" _NET_WM_STATE 2> /dev/null || true)
-echo "$OVERLAY_PROPS" | grep -q "_NET_WM_STATE_ABOVE" ||
+grep -q "_NET_WM_STATE_ABOVE" <<< "$OVERLAY_PROPS" ||
   fail "overlay missing _NET_WM_STATE_ABOVE (${OVERLAY_PROPS:-empty})"
 
 log_info "Waiting for Settings window..."
@@ -124,7 +124,7 @@ log_info "Waiting for Settings _NET_WM_STATE_ABOVE..."
 settings_state_events() { stdbuf -oL xprop -id "$SETTINGS_ID" -spy _NET_WM_STATE; }
 wait_on_source 10 settings_state_events grep -qEm1 '_NET_WM_STATE_ABOVE' || true
 SETTINGS_PROPS=$(xprop -id "$SETTINGS_ID" _NET_WM_STATE 2> /dev/null || true)
-echo "$SETTINGS_PROPS" | grep -q "_NET_WM_STATE_ABOVE" ||
+grep -q "_NET_WM_STATE_ABOVE" <<< "$SETTINGS_PROPS" ||
   fail "Settings missing _NET_WM_STATE_ABOVE (${SETTINGS_PROPS:-empty})"
 log_info "Settings is in the ABOVE band: $SETTINGS_PROPS"
 

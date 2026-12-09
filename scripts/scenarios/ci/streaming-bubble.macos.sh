@@ -74,7 +74,7 @@ capture() {
   fi
   ! grep -qE '^AXStaticText\|[^|]*\|greet' "$out/$1.ax.txt" || fail "$1: the Behavior name showed in the bubble"
   if [ -n "${4:-}" ]; then
-    grep -E '^frame: ' "$log" | tail -1 | grep -qF " $4#" || fail "$1: the sprite is not playing $4; see $log"
+    grep -qF " $4#" < <(grep -E '^frame: ' "$log" | tail -1) || fail "$1: the sprite is not playing $4; see $log"
   fi
   echo "ok: $1"
 }

@@ -88,7 +88,7 @@ test("the countdown changes unit rather than growing", () => {
 });
 
 // The header's line about which mind answers. Branch for branch with
-// `settings::harness_state`, so Settings and Chat cannot disagree about it.
+// `settings::view::harness_state`, so Settings and Chat cannot disagree about it.
 const http = { enabled: true, model: "gpt-4o-mini", host: "localhost:8000", harness: null };
 
 test("with no Harness the header names the model and the host", () => {

@@ -130,12 +130,12 @@ compositor_on_display() {
   local pid
   for pid in $(pgrep -x "$1" 2> /dev/null); do
     if [ -n "${DISPLAY:-}" ]; then
-      tr '\0' '\n' < "/proc/$pid/environ" 2> /dev/null | grep -qx "DISPLAY=$DISPLAY" || continue
+      grep -qx "DISPLAY=$DISPLAY" < <(tr '\0' '\n' < "/proc/$pid/environ" 2> /dev/null) || continue
     else
       # ponytail: a Wayland compositor counts when its command line names the
       # socket (weston --socket=NAME); one on the default socket reads as none.
       # Match the socket owner in /proc/net/unix if a real session needs it.
-      tr '\0' '\n' < "/proc/$pid/cmdline" 2> /dev/null | grep -qxE "(.*=)?${WAYLAND_DISPLAY:-}" || continue
+      grep -qxE "(.*=)?${WAYLAND_DISPLAY:-}" < <(tr '\0' '\n' < "/proc/$pid/cmdline" 2> /dev/null) || continue
     fi
     echo "$pid"
     return 0
@@ -147,7 +147,7 @@ x_server_for_display() {
   local pid
   [ -n "${DISPLAY:-}" ] || return 1
   for pid in $(pgrep -x "$1" 2> /dev/null); do
-    if tr '\0' '\n' < "/proc/$pid/cmdline" 2> /dev/null | grep -qx "${DISPLAY:-}"; then
+    if grep -qx "${DISPLAY:-}" < <(tr '\0' '\n' < "/proc/$pid/cmdline" 2> /dev/null); then
       echo "$pid"
       return 0
     fi
@@ -183,7 +183,7 @@ probe_host() {
     # As of 2026-10, mutter 48 and kwin_x11 6.3 on Xvfb own _NET_WM_CM_S0.
     mutter | gnome-shell | kwin_x11 | kwin_wayland | picom | compton | sway | weston) COMPOSITING=true ;;
     xfwm4)
-      if tr '\0' '\n' < "/proc/$COMP_PID/cmdline" 2> /dev/null | grep -qx -- '--compositor=off'; then
+      if grep -qx -- '--compositor=off' < <(tr '\0' '\n' < "/proc/$COMP_PID/cmdline" 2> /dev/null); then
         COMPOSITING=false
       elif command -v xfconf-query > /dev/null 2>&1; then
         COMPOSITING=$(xfconf-query -c xfwm4 -p /general/use_compositing 2> /dev/null || echo unknown)

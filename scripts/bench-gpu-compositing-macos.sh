@@ -115,7 +115,7 @@ probe_host() {
   ACCEL_MODEL=$(printf '%s\n' "$accel" | sed -n 's/.*"model" = "\([^"]*\)".*/\1/p' | head -1)
   [ -n "$ACCEL_CLASS" ] || ACCEL_CLASS=none
   [ -n "$ACCEL_MODEL" ] || ACCEL_MODEL=unknown
-  if printf '%s\n' "$accel" | grep -q '"Device Utilization %"'; then
+  if grep -q '"Device Utilization %"' <<< "$accel"; then
     IOREG_STATS=present
   else
     IOREG_STATS=absent
@@ -179,7 +179,7 @@ emit() {
 # Samples the first accelerator; a Mac with two GPUs reports the first ioreg lists.
 ioreg_sample() {
   local stats
-  stats=$(ioreg -r -d 1 -c IOAccelerator 2> /dev/null | grep -m1 PerformanceStatistics || true)
+  stats=$(grep -m1 PerformanceStatistics < <(ioreg -r -d 1 -c IOAccelerator 2> /dev/null) || true)
   local util mem
   util=$(printf '%s' "$stats" | sed -n 's/.*"Device Utilization %"=\([0-9]*\).*/\1/p')
   mem=$(printf '%s' "$stats" | sed -n 's/.*"In use system memory"=\([0-9]*\).*/\1/p')

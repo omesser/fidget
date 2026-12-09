@@ -83,7 +83,7 @@ check() { # <width>
   wr=$((wx + got))
 
   # The two texts before the mind line are the Instance name and the chip.
-  rows=$(grep -E '^AXStaticText\|' "$f" | grep -EB2 -m1 "$mind") ||
+  rows=$(grep -EB2 -m1 "$mind" < <(grep -E '^AXStaticText\|' "$f")) ||
     fail "$w: no mind line naming a session in $f"
   [ "$(wc -l <<< "$rows")" -eq 3 ] || fail "$w: no name and chip before the mind line in $f"
   while IFS= read -r row; do

@@ -75,7 +75,7 @@ card_xy() {
   echo "$((x + ${ox:-0})) $((y + ${oy:-0}))"
 }
 card_at() { [ "$(card_xy)" = "$1 $2" ]; }
-paused_now() { grep -E "$card_pattern" "$log" | tail -1 | grep -q "paused=$1"; }
+paused_now() { grep -q "paused=$1" < <(grep -E "$card_pattern" "$log" | tail -1); }
 # A press on the heading, clear of the footer's buttons.
 drag_card() { # <dx>
   local x y
