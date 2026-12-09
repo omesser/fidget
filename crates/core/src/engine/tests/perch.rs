@@ -1304,3 +1304,70 @@ fn a_perched_sprite_may_jump_off_its_edge() {
         "leaves the edge upward: {rising:?}"
     );
 }
+
+fn dock_snapshot(elapsed_ms: u32) -> WorldSnapshot {
+    WorldSnapshot {
+        windows: vec![window(DOCK_PERCH_ID, dock())],
+        ..snapshot(elapsed_ms)
+    }
+}
+
+/// A Dock whose side is less than a sprite from a display edge, either
+/// side, and a sprite in the gap between them.
+fn docks_near_an_edge() -> [(WorldSnapshot, f64, Direction, f64); 2] {
+    let near = |x: f64| WorldSnapshot {
+        windows: vec![window(
+            DOCK_PERCH_ID,
+            Rect {
+                x,
+                y: 740.0,
+                width: 220.0,
+                height: 60.0,
+            },
+        )],
+        ..snapshot(16)
+    };
+    [
+        (near(700.0), 960.0, Direction::Right, 1000.0),
+        (near(80.0), 40.0, Direction::Left, 0.0),
+    ]
+}
+
+fn walked_off(engine: &mut Engine) -> Frame {
+    engine.tick(&WorldSnapshot {
+        proposal: walk(),
+        ..a_long_perch()
+    });
+    (0..200)
+        .map(|_| engine.tick(&a_long_perch()))
+        .last()
+        .expect("two hundred ticks produce two hundred frames")
+}
+
+/// Two windows overlapping in x, the upper one hanging below the usable
+/// floor as a window behind the Dock does.
+fn overlapping_windows() -> WorldSnapshot {
+    WorldSnapshot {
+        windows: vec![
+            window(
+                1,
+                Rect {
+                    x: 0.0,
+                    y: 300.0,
+                    width: 600.0,
+                    height: 600.0,
+                },
+            ),
+            window(
+                2,
+                Rect {
+                    x: 200.0,
+                    y: 500.0,
+                    width: 600.0,
+                    height: 300.0,
+                },
+            ),
+        ],
+        ..snapshot(100)
+    }
+}

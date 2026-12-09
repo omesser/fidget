@@ -3507,3 +3507,118 @@ fn art_taller_than_the_display_still_leaves_somewhere_to_stand() {
     assert_eq!(state, State::Perched, "the clamp caps the ceiling at 400");
     assert_eq!(y, 500.0);
 }
+
+/// A Perch on a second display too short to hold it, `x` points along.
+/// Nothing covers x 1000..2000 outside y 300..500, or past x 2000, so a
+/// window dragged right runs its edge off the displays under the sprite.
+fn strip_perch(x: f64) -> WorldSnapshot {
+    WorldSnapshot {
+        displays: vec![
+            one_display(),
+            Rect {
+                x: 1000.0,
+                y: 300.0,
+                width: 1000.0,
+                height: 200.0,
+            },
+        ],
+        windows: vec![window(
+            1,
+            Rect {
+                x,
+                y: 450.0,
+                width: 600.0,
+                height: 200.0,
+            },
+        )],
+        ..snapshot(100)
+    }
+}
+
+fn wall_ripples(frames: &[Frame]) -> Vec<RippleContact> {
+    frames
+        .iter()
+        .filter_map(|f| f.contact)
+        .filter(|c| c.normal.y == 0.0)
+        .collect()
+}
+
+/// A Throw at the right edge of `one_display`, then one tick up the wall
+/// from y 400.
+fn climbing_engine() -> (Engine, Frame) {
+    let mut engine = Engine::new(Point { x: 900.0, y: 400.0 });
+    engine.tick(&WorldSnapshot {
+        cursor: Point { x: 900.0, y: 400.0 },
+        verbs: vec![Verb::Grab],
+        ..snapshot(100)
+    });
+    engine.tick(&WorldSnapshot {
+        verbs: vec![Verb::Throw {
+            velocity: Point { x: 2000.0, y: 0.0 },
+        }],
+        ..snapshot(100)
+    });
+    let climbing = engine.tick(&snapshot(100));
+    (engine, climbing)
+}
+
+/// Strictly inside: a top edge is a Perch to stand on, not somewhere the
+/// sprite has been swallowed.
+fn inside_a_window(position: Point, snapshot: &WorldSnapshot) -> bool {
+    snapshot.windows.iter().any(|window| {
+        position.x > window.rect.x
+            && position.x < window.rect.x + window.rect.width
+            && position.y > window.rect.y
+            && position.y < window.rect.y + window.rect.height
+    })
+}
+
+fn ticks_to_land(scale: GravityScale) -> usize {
+    let mut engine = Engine::new(Point { x: 100.0, y: 0.0 }).with_gravity_scale(scale);
+    (1..=600)
+        .find(|_| engine.tick(&snapshot(16)).state == State::Grounded)
+        .expect("lands within ten seconds")
+}
+
+fn peak_of_a_throw(scale: GravityScale) -> f64 {
+    let mut engine = Engine::new(Point { x: 500.0, y: 700.0 }).with_gravity_scale(scale);
+    engine.tick(&WorldSnapshot {
+        cursor: Point { x: 500.0, y: 700.0 },
+        verbs: vec![Verb::Grab],
+        ..snapshot(16)
+    });
+    engine.tick(&WorldSnapshot {
+        verbs: vec![Verb::Throw {
+            velocity: Point { x: 0.0, y: -1000.0 },
+        }],
+        ..snapshot(16)
+    });
+    (0..300)
+        .map(|_| engine.tick(&snapshot(16)).position.y)
+        .min_by(f64::total_cmp)
+        .unwrap()
+}
+
+/// Two displays with a gap between them: the union of visible display
+/// frames, not their bounding rectangle. A sprite in the gap is over no
+/// display: nothing holds it up, nothing draws it, nothing brings it back.
+fn displays_with_a_gap() -> WorldSnapshot {
+    WorldSnapshot {
+        displays: vec![
+            Rect {
+                x: 0.0,
+                y: 0.0,
+                width: 1000.0,
+                height: 800.0,
+            },
+            Rect {
+                x: 1500.0,
+                y: 0.0,
+                width: 1000.0,
+                height: 800.0,
+            },
+        ],
+        elapsed_ms: 100,
+        ..WorldSnapshot::default()
+    }
+}

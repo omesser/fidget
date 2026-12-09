@@ -1704,3 +1704,36 @@ fn the_cooldown_ends_on_the_tick_it_says_it_does() {
         "on the tick, taken up"
     );
 }
+
+/// Ticks through the rest of `groom`'s one `grooming` pass (6 frames at
+/// 6 fps), then asserts `behavior` starts on `primitive`, drawn as `drawn`, the
+/// tick it ends.
+fn groom_pass_then(
+    engine: &mut Engine,
+    mut ms: u32,
+    behavior: &str,
+    primitive: Primitive,
+    drawn: &str,
+    proposed: bool,
+) {
+    loop {
+        let frame = engine.tick(&snapshot(100));
+        if frame.playing_gesture.is_some() {
+            ms += 100;
+            assert_eq!(frame.playing_gesture.as_deref(), Some("grooming"));
+            assert_eq!(frame.playing_behavior.as_deref(), Some("groom"));
+            assert_eq!(frame.playing_primitive, None);
+            assert_eq!(frame.art_name(), "grooming");
+            assert_eq!(frame.animation_ms, ms, "one unbroken pass: {frame:?}");
+            assert!(ms < 1_000, "the pass ends at 1000 ms: {frame:?}");
+            continue;
+        }
+        assert_eq!(ms, 900, "the whole pass played first: {frame:?}");
+        assert_eq!(frame.playing_behavior.as_deref(), Some(behavior));
+        assert_eq!(frame.behavior.as_deref(), proposed.then_some(behavior));
+        assert_eq!(frame.playing_primitive, Some(primitive));
+        assert_eq!(frame.art_name(), drawn, "{frame:?}");
+        assert_eq!(frame.animation_ms, 0, "{frame:?}");
+        return;
+    }
+}

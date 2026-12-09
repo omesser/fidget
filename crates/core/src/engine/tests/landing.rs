@@ -615,3 +615,11 @@ fn standing_on_a_display_survives_the_next_tick() {
     let again = engine.tick(&world);
     assert_eq!(again.position, there, "the next tick does not hop");
 }
+
+fn footprints(feet: &[Point], widths: &[f64]) -> Vec<SpriteFootprint> {
+    assert_eq!(feet.len(), widths.len());
+    feet.iter()
+        .zip(widths)
+        .map(|(&feet, &width)| SpriteFootprint { feet, width })
+        .collect()
+}

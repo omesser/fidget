@@ -13,14 +13,6 @@ mod playback;
 mod possession;
 mod source;
 
-fn footprints(feet: &[Point], widths: &[f64]) -> Vec<SpriteFootprint> {
-    assert_eq!(feet.len(), widths.len());
-    feet.iter()
-        .zip(widths)
-        .map(|(&feet, &width)| SpriteFootprint { feet, width })
-        .collect()
-}
-
 fn one_display() -> Rect {
     Rect {
         x: 0.0,
@@ -71,33 +63,6 @@ fn covered(position: Point, snapshot: &WorldSnapshot) -> bool {
     snapshot.displays.iter().any(|display| {
         display.spans_x(position.x) && position.y >= display.y && position.y <= display.bottom()
     })
-}
-
-/// A Perch on a second display too short to hold it, `x` points along.
-/// Nothing covers x 1000..2000 outside y 300..500, or past x 2000, so a
-/// window dragged right runs its edge off the displays under the sprite.
-fn strip_perch(x: f64) -> WorldSnapshot {
-    WorldSnapshot {
-        displays: vec![
-            one_display(),
-            Rect {
-                x: 1000.0,
-                y: 300.0,
-                width: 1000.0,
-                height: 200.0,
-            },
-        ],
-        windows: vec![window(
-            1,
-            Rect {
-                x,
-                y: 450.0,
-                width: 600.0,
-                height: 200.0,
-            },
-        )],
-        ..snapshot(100)
-    }
 }
 
 /// A day in the life, as snapshots: the sprite falls onto a window, the
@@ -267,34 +232,6 @@ fn dock() -> Rect {
     }
 }
 
-fn dock_snapshot(elapsed_ms: u32) -> WorldSnapshot {
-    WorldSnapshot {
-        windows: vec![window(DOCK_PERCH_ID, dock())],
-        ..snapshot(elapsed_ms)
-    }
-}
-
-/// A Dock whose side is less than a sprite from a display edge, either
-/// side, and a sprite in the gap between them.
-fn docks_near_an_edge() -> [(WorldSnapshot, f64, Direction, f64); 2] {
-    let near = |x: f64| WorldSnapshot {
-        windows: vec![window(
-            DOCK_PERCH_ID,
-            Rect {
-                x,
-                y: 740.0,
-                width: 220.0,
-                height: 60.0,
-            },
-        )],
-        ..snapshot(16)
-    };
-    [
-        (near(700.0), 960.0, Direction::Right, 1000.0),
-        (near(80.0), 40.0, Direction::Left, 0.0),
-    ]
-}
-
 fn a_resting_sprite() -> Engine {
     let mut engine = a_character_at(Point { x: 100.0, y: 0.0 });
     settle(&mut engine, &snapshot(100));
@@ -380,14 +317,6 @@ fn released_from(
     (released, cues)
 }
 
-fn wall_ripples(frames: &[Frame]) -> Vec<RippleContact> {
-    frames
-        .iter()
-        .filter_map(|f| f.contact)
-        .filter(|c| c.normal.y == 0.0)
-        .collect()
-}
-
 fn a_throw() -> Vec<Verb> {
     vec![Verb::Throw {
         velocity: Point {
@@ -395,25 +324,6 @@ fn a_throw() -> Vec<Verb> {
             y: -200.0,
         },
     }]
-}
-
-/// A Throw at the right edge of `one_display`, then one tick up the wall
-/// from y 400.
-fn climbing_engine() -> (Engine, Frame) {
-    let mut engine = Engine::new(Point { x: 900.0, y: 400.0 });
-    engine.tick(&WorldSnapshot {
-        cursor: Point { x: 900.0, y: 400.0 },
-        verbs: vec![Verb::Grab],
-        ..snapshot(100)
-    });
-    engine.tick(&WorldSnapshot {
-        verbs: vec![Verb::Throw {
-            velocity: Point { x: 2000.0, y: 0.0 },
-        }],
-        ..snapshot(100)
-    });
-    let climbing = engine.tick(&snapshot(100));
-    (engine, climbing)
 }
 
 fn perch_at_height(y: f64) -> WorldSnapshot {
@@ -467,17 +377,6 @@ fn walk() -> Option<BehaviorProposal> {
     })
 }
 
-fn walked_off(engine: &mut Engine) -> Frame {
-    engine.tick(&WorldSnapshot {
-        proposal: walk(),
-        ..a_long_perch()
-    });
-    (0..200)
-        .map(|_| engine.tick(&a_long_perch()))
-        .last()
-        .expect("two hundred ticks produce two hundred frames")
-}
-
 /// A window the sprite can stand on, moved without changing size.
 fn perch(x: f64, y: f64) -> WorldSnapshot {
     WorldSnapshot {
@@ -491,128 +390,6 @@ fn perch(x: f64, y: f64) -> WorldSnapshot {
             },
         )],
         ..snapshot(100)
-    }
-}
-
-/// Ticks through the rest of `groom`'s one `grooming` pass (6 frames at
-/// 6 fps), then asserts `behavior` starts on `primitive`, drawn as `drawn`, the
-/// tick it ends.
-fn groom_pass_then(
-    engine: &mut Engine,
-    mut ms: u32,
-    behavior: &str,
-    primitive: Primitive,
-    drawn: &str,
-    proposed: bool,
-) {
-    loop {
-        let frame = engine.tick(&snapshot(100));
-        if frame.playing_gesture.is_some() {
-            ms += 100;
-            assert_eq!(frame.playing_gesture.as_deref(), Some("grooming"));
-            assert_eq!(frame.playing_behavior.as_deref(), Some("groom"));
-            assert_eq!(frame.playing_primitive, None);
-            assert_eq!(frame.art_name(), "grooming");
-            assert_eq!(frame.animation_ms, ms, "one unbroken pass: {frame:?}");
-            assert!(ms < 1_000, "the pass ends at 1000 ms: {frame:?}");
-            continue;
-        }
-        assert_eq!(ms, 900, "the whole pass played first: {frame:?}");
-        assert_eq!(frame.playing_behavior.as_deref(), Some(behavior));
-        assert_eq!(frame.behavior.as_deref(), proposed.then_some(behavior));
-        assert_eq!(frame.playing_primitive, Some(primitive));
-        assert_eq!(frame.art_name(), drawn, "{frame:?}");
-        assert_eq!(frame.animation_ms, 0, "{frame:?}");
-        return;
-    }
-}
-
-/// Strictly inside: a top edge is a Perch to stand on, not somewhere the
-/// sprite has been swallowed.
-fn inside_a_window(position: Point, snapshot: &WorldSnapshot) -> bool {
-    snapshot.windows.iter().any(|window| {
-        position.x > window.rect.x
-            && position.x < window.rect.x + window.rect.width
-            && position.y > window.rect.y
-            && position.y < window.rect.y + window.rect.height
-    })
-}
-
-/// Two windows overlapping in x, the upper one hanging below the usable
-/// floor as a window behind the Dock does.
-fn overlapping_windows() -> WorldSnapshot {
-    WorldSnapshot {
-        windows: vec![
-            window(
-                1,
-                Rect {
-                    x: 0.0,
-                    y: 300.0,
-                    width: 600.0,
-                    height: 600.0,
-                },
-            ),
-            window(
-                2,
-                Rect {
-                    x: 200.0,
-                    y: 500.0,
-                    width: 600.0,
-                    height: 300.0,
-                },
-            ),
-        ],
-        ..snapshot(100)
-    }
-}
-
-fn ticks_to_land(scale: GravityScale) -> usize {
-    let mut engine = Engine::new(Point { x: 100.0, y: 0.0 }).with_gravity_scale(scale);
-    (1..=600)
-        .find(|_| engine.tick(&snapshot(16)).state == State::Grounded)
-        .expect("lands within ten seconds")
-}
-
-fn peak_of_a_throw(scale: GravityScale) -> f64 {
-    let mut engine = Engine::new(Point { x: 500.0, y: 700.0 }).with_gravity_scale(scale);
-    engine.tick(&WorldSnapshot {
-        cursor: Point { x: 500.0, y: 700.0 },
-        verbs: vec![Verb::Grab],
-        ..snapshot(16)
-    });
-    engine.tick(&WorldSnapshot {
-        verbs: vec![Verb::Throw {
-            velocity: Point { x: 0.0, y: -1000.0 },
-        }],
-        ..snapshot(16)
-    });
-    (0..300)
-        .map(|_| engine.tick(&snapshot(16)).position.y)
-        .min_by(f64::total_cmp)
-        .unwrap()
-}
-
-/// Two displays with a gap between them: the union of visible display
-/// frames, not their bounding rectangle. A sprite in the gap is over no
-/// display: nothing holds it up, nothing draws it, nothing brings it back.
-fn displays_with_a_gap() -> WorldSnapshot {
-    WorldSnapshot {
-        displays: vec![
-            Rect {
-                x: 0.0,
-                y: 0.0,
-                width: 1000.0,
-                height: 800.0,
-            },
-            Rect {
-                x: 1500.0,
-                y: 0.0,
-                width: 1000.0,
-                height: 800.0,
-            },
-        ],
-        elapsed_ms: 100,
-        ..WorldSnapshot::default()
     }
 }
 
