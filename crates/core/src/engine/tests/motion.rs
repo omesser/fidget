@@ -3257,3 +3257,44 @@ fn a_sprite_crosses_freely_between_displays_that_touch() {
         "rather than climbing an edge"
     );
 }
+
+/// A fall in progress is dropped. The next ticks stay on the point,
+/// including when a window on that display could be mistaken for a perch.
+#[test]
+fn standing_on_a_display_survives_the_next_tick() {
+    let mut engine = Engine::new(Point { x: 100.0, y: 0.0 });
+    let there = Point {
+        x: 2500.0,
+        y: 800.0,
+    };
+    engine.stand_at(there);
+    let world = WorldSnapshot {
+        displays: vec![
+            one_display(),
+            Rect {
+                x: 2000.0,
+                y: 0.0,
+                width: 1000.0,
+                height: 800.0,
+            },
+        ],
+        windows: vec![window(
+            1,
+            Rect {
+                x: 2200.0,
+                y: 400.0,
+                width: 400.0,
+                height: 300.0,
+            },
+        )],
+        elapsed_ms: 16,
+        ..WorldSnapshot::default()
+    };
+
+    let frame = engine.tick(&world);
+    assert_eq!(frame.position, there);
+    assert_eq!(frame.state, State::Grounded);
+    assert_eq!(frame.velocity, Point::default());
+    let again = engine.tick(&world);
+    assert_eq!(again.position, there, "the next tick does not hop");
+}

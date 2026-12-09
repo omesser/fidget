@@ -10,7 +10,7 @@ mod playback;
 mod possession;
 mod source;
 
-pub(super) fn one_display() -> Rect {
+fn one_display() -> Rect {
     Rect {
         x: 0.0,
         y: 0.0,
@@ -21,7 +21,7 @@ pub(super) fn one_display() -> Rect {
 
 /// A window in a snapshot. Ids only have to differ, except in the tests
 /// that are about identity, which say so.
-pub(super) fn window(id: WindowId, rect: Rect) -> Window {
+fn window(id: WindowId, rect: Rect) -> Window {
     Window { id, rect }
 }
 
