@@ -1,5 +1,9 @@
 //! What a Settings draft turns into: patches, staged keys and frozen rows.
 use super::*;
+use crate::settings::patch::*;
+use crate::settings::session::{
+    chat_surface_reloads, completer_retargets, harness_retargets, language_requires_new_session,
+};
 
 /// The window toggles one field at a time, and the mute has to land
 /// without a restart, so the patch is the whole path.
@@ -544,4 +548,27 @@ fn a_harness_source_patch_tells_an_open_chat_surface_the_inspect_mode() {
         chat_surface_reloads(&settings, &patch),
         "an already-open surface must hear the opening"
     );
+}
+
+/// A Harness credential is not logged or fingerprinted. A flag on a
+/// custom command line is somewhere a token can sit, and the key beside
+/// it is already fingerprinted.
+#[test]
+fn a_custom_command_line_is_not_logged_verbatim() {
+    let mut patch = SettingsPatch::default();
+    patch.set_text(
+        TextField::HarnessCommand,
+        "my-agent acp --token sk-live-abcdef",
+    );
+    let printed = format!("{patch:?}");
+    assert!(
+        !printed.contains("sk-live-abcdef"),
+        "a token on the command line reached the log: {printed}"
+    );
+    assert!(
+        printed.contains("my-agent"),
+        "the program name is still worth reading: {printed}"
+    );
+    assert_eq!(command_line_debug("my-agent acp"), "my-agent +1 arg(s)");
+    assert_eq!(command_line_debug("   "), "");
 }

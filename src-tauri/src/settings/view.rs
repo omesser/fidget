@@ -4,10 +4,8 @@
 use super::{caffeinate_flags, form, ChatAppearance, ModifierWords, Settings};
 use crate::consent::ConsentRow;
 use crate::{consent, dev_flags, model};
-use serde::Deserialize;
-use serde::Serialize;
-use std::collections::BTreeMap;
-use std::collections::HashMap;
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 
 /// One running character, as settings lists it.

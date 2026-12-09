@@ -1,5 +1,6 @@
 //! Applying a patch: retargets, the key store, reloads and the frame lock.
 use super::*;
+use crate::settings::session::*;
 
 #[test]
 fn applying_appearance_sends_the_op_once() {

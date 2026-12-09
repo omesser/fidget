@@ -11,13 +11,10 @@ use crate::model::{DirectorInspect, DirectorSettings};
 use crate::secrets::{SecretStore, DIRECTOR_API_KEY};
 use crate::{consent, dev_flags, model};
 use fidget_core::visibility::HideRules;
-use std::path::Path;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 #[cfg(test)]
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc;
-use std::sync::Arc;
-use std::sync::Mutex;
+use std::sync::{mpsc, Arc, Mutex};
 #[cfg(test)]
 use std::thread;
 #[cfg(test)]

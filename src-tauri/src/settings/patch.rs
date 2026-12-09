@@ -3,8 +3,7 @@
 use super::view::{RowValue, SettingsView};
 use super::{form, ChatAppearance, Hotkey};
 use crate::model;
-use serde::Deserialize;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fmt;
 

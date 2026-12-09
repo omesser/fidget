@@ -472,7 +472,7 @@ An attached Harness needs no setup. A Harness you launch yourself gets nothing f
 3. Copy the generated command (or JSON fragment, for Harnesses with no `mcp add`) and run or paste it as the instructions say. Hermes prompts for the token, so its row has a separate Copy for it.
 4. Reload or restart the Harness session. Claude Code and OpenCode read MCP config only at session start.
 
-The port is OS-assigned and the token is minted in memory at every launch (ADR-0018), so no document can carry the command, and a stale entry is a dead one. The generator (`byo_registration` in `src-tauri/src/settings.rs`) always hands out the loopback URL and token; the stdio relay plays no part here. The box is empty when the loopback bind failed.
+The port is OS-assigned and the token is minted in memory at every launch (ADR-0018), so no document can carry the command, and a stale entry is a dead one. The generator (`byo_registration` in `src-tauri/src/settings/view.rs`) always hands out the loopback URL and token; the stdio relay plays no part here. The box is empty when the loopback bind failed.
 
 | Harness | What the generator emits | Where the entry lands | Standing |
 |---|---|---|---|

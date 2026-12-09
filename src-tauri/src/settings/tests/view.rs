@@ -2,6 +2,8 @@
 use super::*;
 #[cfg(target_os = "macos")]
 use crate::consent;
+use crate::settings::session::{completer_retargets, harness_retargets, harness_source_changed};
+use crate::settings::view::*;
 
 /// The Command row names the same power requests the chat note does.
 #[cfg(windows)]
@@ -829,29 +831,6 @@ fn picking_the_custom_entry_already_shown_keeps_the_command_line() {
         );
         assert_eq!(view.popup_value("nothing_like_it"), None);
     });
-}
-
-/// A Harness credential is not logged or fingerprinted. A flag on a
-/// custom command line is somewhere a token can sit, and the key beside
-/// it is already fingerprinted.
-#[test]
-fn a_custom_command_line_is_not_logged_verbatim() {
-    let mut patch = SettingsPatch::default();
-    patch.set_text(
-        TextField::HarnessCommand,
-        "my-agent acp --token sk-live-abcdef",
-    );
-    let printed = format!("{patch:?}");
-    assert!(
-        !printed.contains("sk-live-abcdef"),
-        "a token on the command line reached the log: {printed}"
-    );
-    assert!(
-        printed.contains("my-agent"),
-        "the program name is still worth reading: {printed}"
-    );
-    assert_eq!(command_line_debug("my-agent acp"), "my-agent +1 arg(s)");
-    assert_eq!(command_line_debug("   "), "");
 }
 
 /// Every snippet carries the URL, and Copilot removes before it adds. Codex
