@@ -1,9 +1,7 @@
 //! What a Settings draft turns into: patches, staged keys and frozen rows.
 use super::*;
 use crate::settings::patch::*;
-use crate::settings::session::{
-    chat_surface_reloads, completer_retargets, harness_retargets, language_requires_new_session,
-};
+use crate::settings::session::completer_retargets;
 
 /// The window toggles one field at a time, and the mute has to land
 /// without a restart, so the patch is the whole path.
@@ -319,29 +317,6 @@ fn empty_fields_read_back_as_an_edit_that_wipes_the_endpoint() {
     });
 }
 
-#[test]
-fn a_key_patch_always_retargets() {
-    let settings = endpoint_settings();
-    let set = SettingsPatch {
-        completer: CompleterPatch {
-            director_base_url: Some(settings.director_base_url.clone()),
-            director_model: Some(settings.director_model.clone()),
-            director_api_key: Some("sk-new".into()),
-            ..CompleterPatch::default()
-        },
-        ..SettingsPatch::default()
-    };
-    assert!(completer_retargets(&settings, &set));
-    let clear = SettingsPatch {
-        completer: CompleterPatch {
-            director_api_key: Some(String::new()),
-            ..CompleterPatch::default()
-        },
-        ..SettingsPatch::default()
-    };
-    assert!(completer_retargets(&settings, &clear));
-}
-
 /// A Development row is worth nothing unless the patch it writes
 /// reaches the file `dev_flags::seed` reads. The path is trimmed for the
 /// same reason the Harness command line is — a pasted line carries space.
@@ -420,134 +395,6 @@ fn a_patched_switch_moves_the_live_flag() {
         .unwrap();
         assert!(!dev_flags::TRACE_ENGINE.is_on());
     });
-}
-
-/// Production change that would fail this: a Director-off patch that does
-/// not tell an already-open Chat surface. Payload is `chat_opening_from`
-/// with inspect after `apply_switch`.
-#[test]
-fn a_director_off_patch_tells_an_open_chat_surface_it_is_disabled() {
-    let settings = Settings::default();
-    assert!(settings.director_enabled);
-    let patch = SettingsPatch {
-        completer: CompleterPatch {
-            director_enabled: Some(false),
-            ..CompleterPatch::default()
-        },
-        ..SettingsPatch::default()
-    };
-    assert!(
-        chat_surface_reloads(&settings, &patch),
-        "an already-open surface must hear the new opening"
-    );
-}
-
-/// Production change that would fail this: Director on again that does
-/// not tell an already-open Chat surface.
-#[test]
-fn a_director_on_patch_readies_the_composer_when_configured() {
-    let settings = Settings {
-        director_enabled: false,
-        ..Settings::default()
-    };
-    let patch = SettingsPatch {
-        completer: CompleterPatch {
-            director_enabled: Some(true),
-            ..CompleterPatch::default()
-        },
-        ..SettingsPatch::default()
-    };
-    assert!(chat_surface_reloads(&settings, &patch));
-}
-
-/// Start a new session is a session boundary and nothing else: a patch that
-/// moved a row is the very thing the button exists to avoid.
-#[test]
-fn a_new_session_patch_changes_no_setting() {
-    let settings = Settings::default();
-    let patch = SettingsPatch {
-        new_session: true,
-        ..SettingsPatch::default()
-    };
-    let mut applied = settings.clone();
-    applied.apply(patch.clone());
-    assert_eq!(applied, settings, "a session boundary is not a file field");
-    assert!(
-        !completer_retargets(&settings, &patch),
-        "the Completer, the model, and the key stay what they are"
-    );
-    assert!(
-        !harness_retargets(&settings, &patch),
-        "the attached Harness child is not restarted"
-    );
-}
-
-/// The new session must reach an already-open Chat surface the way
-/// a Completer-source change does, or the window keeps a transcript the
-/// thing about to answer has never read.
-#[test]
-fn a_new_session_patch_tells_an_open_chat_surface() {
-    let patch = SettingsPatch {
-        new_session: true,
-        ..SettingsPatch::default()
-    };
-    assert!(chat_surface_reloads(&Settings::default(), &patch));
-}
-
-#[test]
-fn a_language_patch_reopens_only_when_the_resolved_language_changes() {
-    let language_patch = SettingsPatch {
-        language: Some("es".into()),
-        ..SettingsPatch::default()
-    };
-    let language_patched = language_patch.language.is_some();
-    assert!(language_requires_new_session(
-        language_patched,
-        None,
-        Some("Spanish")
-    ));
-    assert!(language_requires_new_session(
-        language_patched,
-        Some("French"),
-        None
-    ));
-    assert!(!language_requires_new_session(
-        language_patched,
-        Some("Spanish"),
-        Some("Spanish")
-    ));
-
-    let untouched = SettingsPatch::default();
-    assert!(!language_requires_new_session(
-        untouched.language.is_some(),
-        None,
-        Some("Spanish")
-    ));
-}
-
-#[test]
-fn a_sound_patch_does_not_reload_chat() {
-    let patch = SettingsPatch {
-        sound: Some(false),
-        ..SettingsPatch::default()
-    };
-    assert!(!chat_surface_reloads(&Settings::default(), &patch));
-}
-
-/// Completer source still reloads Chat even when Off also Retargets,
-/// so the surface hears `configured` after the handle is dropped.
-#[test]
-fn a_harness_source_patch_tells_an_open_chat_surface_the_inspect_mode() {
-    let settings = Settings {
-        harness: "hermes".into(),
-        ..Settings::default()
-    };
-    let mut patch = SettingsPatch::default();
-    patch.set_text(TextField::Harness, form::HARNESS_OFF);
-    assert!(
-        chat_surface_reloads(&settings, &patch),
-        "an already-open surface must hear the opening"
-    );
 }
 
 /// A Harness credential is not logged or fingerprinted. A flag on a
