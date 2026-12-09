@@ -187,7 +187,7 @@ pub fn overlay_drew(window: tauri::Window, id: String) {
 }
 
 /// A page that starts loading again no longer hears frames until it says so.
-pub(super) fn overlay_page_loading(label: &str, event: tauri::webview::PageLoadEvent) {
+fn overlay_page_loading(label: &str, event: tauri::webview::PageLoadEvent) {
     if event == tauri::webview::PageLoadEvent::Started {
         platform::overlay_page_load_started(label);
     }
@@ -530,14 +530,14 @@ fn build_overlay(
 /// outlived its display and stays hidden, not closed: closing a webview during
 /// reconfiguration throws an Objective-C exception across `extern "C"`, aborting.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) enum OverlayTarget {
+enum OverlayTarget {
     Display(Rect),
     Inactive,
 }
 
 /// One target per label in use, which is one per display plus every overlay
 /// left over from a larger arrangement.
-pub(super) fn overlay_targets(displays: &[Rect], existing: usize) -> Vec<OverlayTarget> {
+fn overlay_targets(displays: &[Rect], existing: usize) -> Vec<OverlayTarget> {
     (0..displays.len().max(existing))
         .map(|index| {
             displays
@@ -592,3 +592,6 @@ pub(super) fn place_overlays(app: &tauri::AppHandle, displays: &[Rect]) -> Resul
 /// The Caffeinate state Chat was last shown. The frame loop writes it and
 /// `caffeinate_view` reads it.
 pub(super) struct CaffeinateShown(pub(super) Mutex<Option<CaffeinateFrame>>);
+
+#[cfg(test)]
+mod tests;

@@ -1,22 +1,12 @@
-//! Fixtures the topic tests share, and tests of the crate root's own items.
-#[cfg(not(target_os = "macos"))]
-mod anchor_window;
-mod chat;
-mod instances;
-mod menu_action;
-mod overlay_window;
-mod settings_window;
-
+//! Fixtures the module tests share, and tests of the crate root's own items.
 use super::*;
 use fidget_core::character::{
     Character, CursorReaction, GravityScale, PackageBytes, CHARACTER_MANIFEST_FILE,
     DEFAULT_IDLE_GESTURE_EVERY_S, DEFAULT_MODEL_BASE, DEFAULT_MODEL_POWER, DEFAULT_SLEEP_AFTER_S,
     DEFAULT_SLEEP_FOR_S, REQUIRED_ANIMATIONS,
 };
-use fidget_core::engine::AnimationSource;
-use std::path::Path;
 
-fn stub_character(name: &str) -> Character {
+pub(super) fn stub_character(name: &str) -> Character {
     Character {
         name: name.to_string(),
         personality: String::new(),
@@ -38,21 +28,21 @@ fn stub_character(name: &str) -> Character {
 }
 
 /// A two-display Mac.
-const PRIMARY: Rect = Rect {
+pub(super) const PRIMARY: Rect = Rect {
     x: 0.0,
     y: 0.0,
     width: 1920.0,
     height: 1080.0,
 };
 
-const SECOND: Rect = Rect {
+pub(super) const SECOND: Rect = Rect {
     x: 1920.0,
     y: 0.0,
     width: 1512.0,
     height: 982.0,
 };
 
-fn stub_inspect() -> model::DirectorInspect {
+pub(super) fn stub_inspect() -> model::DirectorInspect {
     model::DirectorInspect {
         enabled: true,
         configured: true,
@@ -66,7 +56,7 @@ fn stub_inspect() -> model::DirectorInspect {
 }
 
 /// A 2x2 RGBA frame whose top-left pixel is transparent.
-const PATCHY: &[u8] = include_bytes!("../../crates/core/tests/fixtures/alpha-2x2.png");
+pub(super) const PATCHY: &[u8] = include_bytes!("../../crates/core/tests/fixtures/alpha-2x2.png");
 
 /// A 2x2 RGBA frame with every pixel drawn, so its URL is told apart from
 /// `PATCHY`'s.
@@ -74,7 +64,7 @@ const SOLID: &[u8] = include_bytes!("../../crates/core/tests/fixtures/opaque-2x2
 
 /// One Animation as these tests declare it: its name, then each frame as a
 /// file name and the bytes behind it.
-type Declared<'a> = (&'a str, &'a [(&'a str, &'a [u8])]);
+pub(super) type Declared<'a> = (&'a str, &'a [(&'a str, &'a [u8])]);
 
 /// A Character whose Animations are `animations`, plus one frame each for
 /// every required Animation they do not name.
@@ -106,7 +96,7 @@ fn character_declaring(animations: &[Declared<'_>]) -> Character {
     fidget_core::character::load(&files).expect("the package is valid")
 }
 
-fn url(bytes: &[u8]) -> String {
+pub(super) fn url(bytes: &[u8]) -> String {
     format!("data:image/png;base64,{}", STANDARD.encode(bytes))
 }
 

@@ -1,6 +1,10 @@
 //! Overlay pages: listening, drawing, hover delay and displays.
 use super::*;
-use crate::overlay_window::*;
+use crate::settings;
+use crate::tests::*;
+use crate::FirstDraw;
+use crate::FIRST_DRAW_CEILING;
+use std::time::Duration;
 
 /// Production change that would fail this: a reload that leaves the page
 /// marked listening, so a reply line goes out before its listener is back.

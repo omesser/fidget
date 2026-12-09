@@ -1,10 +1,12 @@
 //! Choosing Characters and starting, naming and switching Instances.
 use super::*;
+use crate::character_response;
 use crate::chat::chat_opening_from;
-use crate::instances::*;
-use fidget_core::director::Seeded;
-use fidget_core::roster::{self, InstanceSpec};
-use std::ffi::OsStr;
+use crate::instance_title;
+use crate::settings;
+use crate::tests::*;
+use crate::ArtJson;
+use crate::ArtUrls;
 
 /// A first launch with no AI source opens Chat's landing.
 #[test]

@@ -365,8 +365,7 @@ jobs:
             src-tauri/src/anchor_window.rs
             src-tauri/src/menu_action.rs
             src-tauri/src/overlay_window.rs
-            src-tauri/src/tests.rs
-            src-tauri/src/tests/anchor_window.rs
+            src-tauri/src/anchor_window/tests.rs
             src-tauri/src/harness.rs
             src-tauri/src/platform.rs
             src-tauri/src/platform/windows/**

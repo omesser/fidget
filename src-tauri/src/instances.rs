@@ -132,7 +132,7 @@ pub(super) fn opens_first_run_chat(first_launch: bool, source_configured: bool) 
 /// The environment variable naming the Instances to run. An env var rather
 /// than a flag because that is how fidget is already configured, and a
 /// second mechanism for the same kind of answer is a second place to look it up.
-pub(super) const INSTANCES_VAR: &str = "FIDGET_INSTANCES";
+const INSTANCES_VAR: &str = "FIDGET_INSTANCES";
 
 /// Which Instances the launch configuration asks for. The environment wins
 /// when a developer set it; otherwise settings. Empty is still first-run:
@@ -159,7 +159,7 @@ pub(super) fn load_all_characters(
     characters_in(&package::search_paths(bundled))
 }
 
-pub(super) fn characters_in(
+fn characters_in(
     search_paths: &[PathBuf],
 ) -> (
     BTreeMap<String, CharacterArt>,
@@ -394,7 +394,7 @@ pub(super) fn spawn_instances(
 /// How far through the wake interval an Instance's clock starts. A draw
 /// each, never an even spread (that is its own mechanical lockstep), and
 /// never the whole interval. Randomness is injected so the arithmetic is testable.
-pub(super) fn phase_of(interval: Duration, draw: u64) -> Duration {
+fn phase_of(interval: Duration, draw: u64) -> Duration {
     let millis = u64::try_from(interval.as_millis()).unwrap_or(u64::MAX);
     if millis == 0 {
         return Duration::ZERO;
@@ -415,7 +415,7 @@ pub(super) fn sprite_width(character: &Character) -> f64 {
 /// Where each Instance comes into the world. Several dropped on one point
 /// would land in a stack; each is placed the previous sprite's width past
 /// it. Nothing clamps here; far enough out, the Engine's walls stop them.
-pub(super) fn starting_positions(start: Point, widths: &[f64]) -> Vec<Point> {
+fn starting_positions(start: Point, widths: &[f64]) -> Vec<Point> {
     let mut x = start.x;
     widths
         .iter()
@@ -428,7 +428,7 @@ pub(super) fn starting_positions(start: Point, widths: &[f64]) -> Vec<Point> {
 }
 
 /// The folder stem (`trump`) or the Character name (`Trump`) both name a package.
-pub(super) fn names_the_package(path: &Path, character_name: &str, wanted: &OsStr) -> bool {
+fn names_the_package(path: &Path, character_name: &str, wanted: &OsStr) -> bool {
     path.file_stem() == Some(wanted) || OsStr::new(character_name) == wanted
 }
 
@@ -459,15 +459,15 @@ fn load_named(
 }
 
 /// The Character that starts, and why it is the default instead of the one asked for.
-pub(super) struct Chosen {
+struct Chosen {
     pub(super) character: Character,
     pub(super) from: PathBuf,
-    pub(super) fell_back_from: Option<String>,
+    fell_back_from: Option<String>,
 }
 
 /// A stale setting or a mistyped name still starts a fidget. Only a missing
 /// default stops startup, with the error about the name that was asked for.
-pub(super) fn choose_character(
+fn choose_character(
     search_paths: &[PathBuf],
     wanted: Option<&OsStr>,
 ) -> Result<Chosen, String> {
@@ -495,7 +495,7 @@ pub(super) fn choose_character(
 
 /// The first package in `search_paths` that loads and answers to `wanted`.
 /// Every rejection is reported, and finding none names every directory searched.
-pub(super) fn load_from(
+fn load_from(
     search_paths: &[PathBuf],
     wanted: Option<&OsStr>,
 ) -> Result<(Character, PathBuf), String> {
@@ -560,3 +560,6 @@ pub(super) fn load_from(
         None => format!("no Character Package loaded. Fidget looked in: {looked_in}"),
     })
 }
+
+#[cfg(test)]
+mod tests;

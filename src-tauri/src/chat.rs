@@ -48,44 +48,9 @@ fn fan_out_chat_opening(
     }
 }
 
-#[cfg(test)]
-mod chat_opening_fanout_tests {
-    use super::fan_out_chat_opening;
-
-    fn deliver(open: &[&str]) -> Vec<(String, &'static str)> {
-        let mut got = Vec::new();
-        fan_out_chat_opening(
-            "chat-bmo",
-            |label| open.contains(&label),
-            |label, event| got.push((label.to_string(), event)),
-        );
-        got
-    }
-
-    #[test]
-    fn every_open_overlay_receives_chat_opening() {
-        assert_eq!(
-            deliver(&["overlay-0", "overlay-1"]),
-            vec![
-                ("chat-bmo".to_string(), "chat-opening"),
-                ("overlay-0".to_string(), "chat-opening"),
-                ("overlay-1".to_string(), "chat-opening"),
-            ]
-        );
-    }
-
-    #[test]
-    fn a_missing_overlay_stops_the_scan() {
-        assert_eq!(
-            deliver(&["overlay-1"]),
-            vec![("chat-bmo".to_string(), "chat-opening")]
-        );
-    }
-}
-
 /// Hold always so `chat_ready` can replay when a window existed but was not listening.
 /// Return the text to emit now when a Chat window is already open.
-pub(super) fn route_attach_notice(
+fn route_attach_notice(
     pending: &mut Pending,
     instance: &str,
     text: String,
@@ -274,12 +239,12 @@ fn build_chat(
 }
 
 /// A new Chat window's inner size, in points.
-pub(super) const CHAT_SIZE: (f64, f64) = (420.0, 560.0);
+const CHAT_SIZE: (f64, f64) = (420.0, 560.0);
 
 /// Where a Chat opens for the sprite whose feet are at `feet`: beside it, on
 /// the display it stands on, and inside that display. `None` leaves the
 /// placement to the windowing layer, which centres on the main display.
-pub(super) fn chat_origin(feet: Point, displays: &[Rect], size: (f64, f64)) -> Option<(f64, f64)> {
+fn chat_origin(feet: Point, displays: &[Rect], size: (f64, f64)) -> Option<(f64, f64)> {
     // Clears the half-width of a scale-2 sprite, so Chat does not cover it.
     const GAP: f64 = 96.0;
     let display = displays[display_index_for((feet.x, feet.y), displays)?];
@@ -477,7 +442,7 @@ pub(super) fn handle_inbound_wake(app: &tauri::AppHandle, wake: harness::Inbound
 
 /// The Behaviors the Character of `instance` declares, as Settings lists
 /// them. Empty for an Instance no row lists and a Character that declares none.
-pub(super) fn declared_behaviors(
+fn declared_behaviors(
     rows: &[InstanceRow],
     names: &BTreeMap<String, Vec<String>>,
     instance: &str,
@@ -633,7 +598,7 @@ pub(super) struct ChatOpening {
     pub(super) instance_prompt: String,
     /// What the tab may not exceed, so the box can say so before the save
     /// surface has to.
-    pub(super) prompt_limit: usize,
+    prompt_limit: usize,
 }
 
 /// The Harness half of an opening. Facts and not a sentence: the wording is
@@ -1233,7 +1198,7 @@ pub fn chat_send(
 }
 
 /// A kept turn as Chat hears it on opening, with the error of a turn that failed.
-pub(super) fn replayed_reply(turn: session_log::Turn) -> ChatReply {
+fn replayed_reply(turn: session_log::Turn) -> ChatReply {
     ChatReply {
         said: turn.said,
         busy: false,
@@ -1319,3 +1284,6 @@ pub fn chat_ready(
     }
     let _ = chat.0.send(ChatMsg::Listening(instance));
 }
+
+#[cfg(test)]
+mod tests;

@@ -1,7 +1,14 @@
 //! The chat opening, asks and forms, links, and lines that reach Chat.
 use super::*;
-use crate::chat::*;
-use fidget_core::roster;
+use crate::draw_response;
+use crate::tests::*;
+use crate::Placed;
+use crate::SpritePlacement;
+use crate::CARRY_WINDOW;
+use fidget_core::engine::Cue;
+use fidget_core::engine::Dialogue;
+use fidget_core::overlay::SpriteRect;
+use std::time::Duration;
 
 /// Production change that would fail this: `chat_ready` dropping a kept
 /// turn's error, so Chat shows the typed line waiting forever.
@@ -1076,4 +1083,38 @@ fn a_character_without_behaviors_declares_none() {
 #[test]
 fn the_harness_selection_command_leaves_the_main_thread() {
     let _ = select_harness_returns_a_future as fn(_, _, _, _);
+}
+
+mod chat_opening_fanout_tests {
+    use super::fan_out_chat_opening;
+
+    fn deliver(open: &[&str]) -> Vec<(String, &'static str)> {
+        let mut got = Vec::new();
+        fan_out_chat_opening(
+            "chat-bmo",
+            |label| open.contains(&label),
+            |label, event| got.push((label.to_string(), event)),
+        );
+        got
+    }
+
+    #[test]
+    fn every_open_overlay_receives_chat_opening() {
+        assert_eq!(
+            deliver(&["overlay-0", "overlay-1"]),
+            vec![
+                ("chat-bmo".to_string(), "chat-opening"),
+                ("overlay-0".to_string(), "chat-opening"),
+                ("overlay-1".to_string(), "chat-opening"),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_missing_overlay_stops_the_scan() {
+        assert_eq!(
+            deliver(&["overlay-1"]),
+            vec![("chat-bmo".to_string(), "chat-opening")]
+        );
+    }
 }

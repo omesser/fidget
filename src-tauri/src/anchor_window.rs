@@ -11,7 +11,7 @@ use super::settings_window::present_settings;
 /// onto the desktop. A 200x200 window there misses a normal virtual screen.
 const ANCHOR_PARK: (i32, i32) = (-32_000, -32_000);
 
-pub(super) fn anchor_origin(requested: (i32, i32), locked: bool) -> (i32, i32) {
+fn anchor_origin(requested: (i32, i32), locked: bool) -> (i32, i32) {
     if locked {
         requested
     } else {
@@ -20,7 +20,7 @@ pub(super) fn anchor_origin(requested: (i32, i32), locked: bool) -> (i32, i32) {
 }
 
 #[cfg(any(test, target_os = "windows"))]
-pub(super) fn anchor_position_locked(flags: u32, nomove: u32) -> bool {
+fn anchor_position_locked(flags: u32, nomove: u32) -> bool {
     (flags & nomove) != 0
 }
 
@@ -196,7 +196,7 @@ pub(super) fn build_anchor_window(
 /// Low word of `WM_ACTIVATE`. A click is `WA_CLICKACTIVE`. A show is `WA_ACTIVE`,
 /// and a launch must not open Settings.
 #[cfg(target_os = "windows")]
-pub(super) const fn anchor_click_opens_settings(active: u16) -> bool {
+const fn anchor_click_opens_settings(active: u16) -> bool {
     active == windows_sys::Win32::UI::WindowsAndMessaging::WA_CLICKACTIVE as u16
 }
 
@@ -288,38 +288,5 @@ fn anchor_icons() -> (
     (load(JUMBO, JUMBO), load(small_width, small_height))
 }
 
-#[cfg(all(test, target_os = "windows"))]
-mod anchor_icon_tests {
-    use windows_sys::Win32::Graphics::Gdi::{DeleteObject, GetObjectW, BITMAP};
-    use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GetIconInfo, GetSystemMetrics, HICON, ICONINFO, SM_CXSMICON, SM_CYSMICON,
-    };
-
-    fn icon_size(icon: HICON) -> (i32, i32) {
-        let mut info: ICONINFO = unsafe { std::mem::zeroed() };
-        assert_ne!(unsafe { GetIconInfo(icon, &mut info) }, 0, "GetIconInfo");
-        let mut bitmap: BITMAP = unsafe { std::mem::zeroed() };
-        let read = unsafe {
-            GetObjectW(
-                info.hbmColor,
-                std::mem::size_of::<BITMAP>() as i32,
-                (&raw mut bitmap).cast(),
-            )
-        };
-        unsafe {
-            DeleteObject(info.hbmColor);
-            DeleteObject(info.hbmMask);
-        }
-        assert_ne!(read, 0, "GetObjectW");
-        (bitmap.bmWidth, bitmap.bmHeight)
-    }
-
-    #[test]
-    fn the_taskbar_gets_a_256px_icon_and_a_small_icon_sized_for_the_shell() {
-        let (big, small) = super::anchor_icons();
-        assert!(!big.is_null() && !small.is_null());
-        assert_eq!(icon_size(big), (256, 256));
-        let small_size = unsafe { (GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON)) };
-        assert_eq!(icon_size(small), small_size);
-    }
-}
+#[cfg(test)]
+mod tests;

@@ -20,7 +20,7 @@ use tauri::Manager;
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 /// The global shortcut for the configured hide chord.
-pub(super) fn shortcut_from_hotkey(hotkey: &settings::Hotkey) -> Shortcut {
+fn shortcut_from_hotkey(hotkey: &settings::Hotkey) -> Shortcut {
     let hotkey = hotkey.in_force();
     let code: Code = settings::key_code_name(hotkey.key)
         .expect("effective hotkeys always use supported letters")
@@ -122,7 +122,7 @@ pub(super) fn check_for_update(app: tauri::AppHandle) {
 }
 
 /// Move every Instance onto the display under `cursor`. One already there stays.
-pub(super) fn bring_roster_to_display(
+fn bring_roster_to_display(
     roster: &mut Roster,
     widths: &[(InstanceId, f64)],
     monitors: &[Rect],
@@ -430,7 +430,7 @@ pub(super) fn quit_now() -> ! {
 /// One step of a console interrupt. The order is the behavior: WebView
 /// `Close` has to run on the UI thread before that thread calls `exit`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum QuitAction {
+enum QuitAction {
     Announce,
     ShutdownHarness,
     CloseWebviews,
@@ -441,7 +441,7 @@ pub(super) enum QuitAction {
 /// What a console interrupt does, in order. Windows closes each WebView on
 /// the UI thread before the event loop ends. `process::exit` from the
 /// console handler kills that thread first, so `Chrome_WidgetWin_0` unregisters as 1411.
-pub(super) fn quit_actions(
+fn quit_actions(
     orderly_platform: bool,
     already_quitting: bool,
 ) -> &'static [QuitAction] {
@@ -477,7 +477,7 @@ pub(super) fn quit_harness_on_interrupt(app: tauri::AppHandle) {
 
 /// What [`perform_quit_action`] asks the host to do. Tests record the calls.
 /// `close_webview` is `Webview::close`.
-pub(super) trait QuitHost {
+trait QuitHost {
     fn announce(&mut self);
     fn shutdown_harness(&mut self);
     fn close_webview(&mut self);
@@ -485,7 +485,7 @@ pub(super) trait QuitHost {
     fn exit_process(&mut self);
 }
 
-pub(super) fn perform_quit_action(action: QuitAction, host: &mut impl QuitHost) {
+fn perform_quit_action(action: QuitAction, host: &mut impl QuitHost) {
     match action {
         QuitAction::Announce => host.announce(),
         QuitAction::ShutdownHarness => host.shutdown_harness(),
@@ -584,3 +584,6 @@ pub(super) fn describe_menu(
         caffeinate,
     })
 }
+
+#[cfg(test)]
+mod tests;

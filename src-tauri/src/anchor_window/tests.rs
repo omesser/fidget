@@ -1,5 +1,5 @@
 //! Where the anchor window parks.
-use crate::anchor_window::*;
+use super::*;
 
 #[test]
 fn a_move_parks_the_anchor_off_the_virtual_screen() {
@@ -54,5 +54,41 @@ mod windows_anchor_tests {
             !anchor_click_opens_settings(WA_INACTIVE),
             "WA_INACTIVE (0) should not open Settings"
         );
+    }
+}
+
+#[cfg(target_os = "windows")]
+mod anchor_icon_tests {
+    use windows_sys::Win32::Graphics::Gdi::{DeleteObject, GetObjectW, BITMAP};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetIconInfo, GetSystemMetrics, HICON, ICONINFO, SM_CXSMICON, SM_CYSMICON,
+    };
+
+    fn icon_size(icon: HICON) -> (i32, i32) {
+        let mut info: ICONINFO = unsafe { std::mem::zeroed() };
+        assert_ne!(unsafe { GetIconInfo(icon, &mut info) }, 0, "GetIconInfo");
+        let mut bitmap: BITMAP = unsafe { std::mem::zeroed() };
+        let read = unsafe {
+            GetObjectW(
+                info.hbmColor,
+                std::mem::size_of::<BITMAP>() as i32,
+                (&raw mut bitmap).cast(),
+            )
+        };
+        unsafe {
+            DeleteObject(info.hbmColor);
+            DeleteObject(info.hbmMask);
+        }
+        assert_ne!(read, 0, "GetObjectW");
+        (bitmap.bmWidth, bitmap.bmHeight)
+    }
+
+    #[test]
+    fn the_taskbar_gets_a_256px_icon_and_a_small_icon_sized_for_the_shell() {
+        let (big, small) = super::anchor_icons();
+        assert!(!big.is_null() && !small.is_null());
+        assert_eq!(icon_size(big), (256, 256));
+        let small_size = unsafe { (GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON)) };
+        assert_eq!(icon_size(small), small_size);
     }
 }
