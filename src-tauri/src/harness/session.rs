@@ -451,7 +451,7 @@ pub(super) struct State {
     pub(super) handshake: Handshake,
     pub(super) login: Option<String>,
     auth_tried: Option<Instant>,
-    pub(super) spawn_failures: u32,
+    spawn_failures: u32,
     pub(super) spawn_wait_until: Option<Instant>,
     /// Per Instance, bumped when its conversation is dropped. An open that
     /// started earlier must not store its id afterwards.
@@ -719,7 +719,7 @@ impl Session {
     /// Say that the turn in flight is being taken for `winner`'s wake, or that
     /// no turn was taken after all. Written before the cancel goes out. The
     /// loser holds the lock until it has written its log line.
-    pub(super) fn note_withdrawal(&self, winner: Option<String>) {
+    fn note_withdrawal(&self, winner: Option<String>) {
         if let Ok(mut slot) = self.withdrawing.lock() {
             *slot = winner;
         }
@@ -727,7 +727,7 @@ impl Session {
 
     /// The Instance a turn of `loser`'s was withdrawn for, named by the turn
     /// itself and kept for the `parsed` line the Shell writes for that wake.
-    pub(super) fn claim_withdrawn_turn(&self, loser: &str, reason: &str) -> Option<String> {
+    fn claim_withdrawn_turn(&self, loser: &str, reason: &str) -> Option<String> {
         if reason != CANCELLED {
             return None;
         }
@@ -1972,10 +1972,13 @@ impl Asker {
 }
 
 #[cfg(test)]
-pub(super) static SESSION_SAVE_STALL: AtomicBool = AtomicBool::new(false);
+static SESSION_SAVE_STALL: AtomicBool = AtomicBool::new(false);
 
 #[cfg(test)]
-pub(super) static SESSION_SAVE_STALLING: AtomicBool = AtomicBool::new(false);
+static SESSION_SAVE_STALLING: AtomicBool = AtomicBool::new(false);
 
 #[cfg(test)]
 const SESSION_SAVE_STALL_FOR: Duration = Duration::from_secs(2);
+
+#[cfg(test)]
+mod tests;

@@ -230,7 +230,7 @@ impl Launch {
     }
 }
 
-pub(super) fn codex_fidget_config(
+fn codex_fidget_config(
     existing: Option<&str>,
     endpoint: &crate::mcp_http::Endpoint,
 ) -> Option<String> {
@@ -259,7 +259,7 @@ pub(super) fn codex_fidget_config(
 /// Sets `features.memories`, which Codex ships off. An inherited `CODEX_CONFIG`
 /// that is not a JSON object is the user's to fix, so it stays as it is for
 /// codex-acp to report rather than being replaced by one that drops it.
-pub(super) fn codex_memory_config(existing: Option<&str>, memory: bool) -> Result<String, String> {
+fn codex_memory_config(existing: Option<&str>, memory: bool) -> Result<String, String> {
     let unreadable = || {
         "CODEX_CONFIG is not a JSON object with a `features` table; \
          passed on as it is, so \"Use harness memory\" does not reach Codex"
@@ -331,7 +331,7 @@ impl MemorySwitch {
 }
 
 /// `<data_dir>/.codex/config.toml` — Codex project layer when attach cwd is the data dir.
-pub(super) fn codex_project_config_path(data_dir: &Path) -> PathBuf {
+fn codex_project_config_path(data_dir: &Path) -> PathBuf {
     data_dir.join(".codex").join("config.toml")
 }
 
@@ -342,7 +342,7 @@ fn codex_project_config_lock() -> &'static Mutex<()> {
 
 /// Write or clear Fidget-owned top-level keys; leave every other key alone.
 /// An unparsable file is left untouched so a typo cannot wipe user keys.
-pub(super) fn sync_codex_project_config(
+fn sync_codex_project_config(
     data_dir: &Path,
     model: Option<&str>,
     effort: Option<&str>,
@@ -397,7 +397,7 @@ pub(super) fn apply_codex_project_config(
 /// Launch `-c` so Codex trusts the data dir and loads its project layer.
 /// Inline table only: dotted `projects."<path>"` splits on dots in the path.
 /// Prefer TOML literal strings so Windows `.cmd` spawn does not double `"`.
-pub(super) fn codex_trust_override(data_dir: &Path) -> String {
+fn codex_trust_override(data_dir: &Path) -> String {
     let path = data_dir.to_string_lossy();
     if path.contains('\'') {
         let escaped = path.replace('\\', "\\\\").replace('"', "\\\"");
@@ -733,7 +733,7 @@ pub(super) fn mcp_stdio() -> Option<McpLaunch> {
     )
 }
 
-pub(super) fn mcp_launch(configured: Option<&Path>, current_exe: &Path) -> Option<McpLaunch> {
+fn mcp_launch(configured: Option<&Path>, current_exe: &Path) -> Option<McpLaunch> {
     if let Some(path) = configured.filter(|path| path.is_file()) {
         return Some(McpLaunch {
             path: path.to_path_buf(),
@@ -795,3 +795,6 @@ pub(super) fn not_installed(command: &str) -> String {
         .unwrap_or_default();
     format!("`{command}` is not installed; Fidget does not bundle a Harness.{install_hint}")
 }
+
+#[cfg(test)]
+mod tests;

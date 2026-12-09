@@ -1,9 +1,17 @@
 //! Turns: wakes, asks and answers, cancels, timeouts, deaths, retargets and
 //! shutdown.
 use super::*;
-use crate::harness::launch::CwdError;
-use crate::harness::session::*;
+use crate::acp_wire::Event;
 use crate::harness::stream::parsed_fields;
+use crate::harness::tests::*;
+use crate::harness::{
+    attached, attachment, attachment_test_hold, retarget, FAIL_SWITCH_SPAWN, TURN_TIMEOUT,
+};
+use fidget_core::director::{Happened, ModelDirector, Wake};
+use fidget_core::engine::BehaviorProposal;
+use serde_json::Value;
+use std::path::PathBuf;
+use std::sync::mpsc;
 
 #[test]
 fn an_unset_timeout_gives_a_harness_turn_minutes_not_the_http_hop() {

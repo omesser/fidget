@@ -1,10 +1,8 @@
-//! The fixture Harness (`fake_acp_agent`) and the helpers the topic tests share.
+//! The fixture Harness (`fake_acp_agent`) and the helpers the module and topic tests share.
 use super::*;
-use std::collections::HashMap;
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::atomic::Ordering;
 use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -13,31 +11,25 @@ use std::time::{Duration, Instant};
 use fidget_core::director::{
     Completer, Context, Happened, ModelDirector, Reply, Wake, WakeRequest,
 };
-use fidget_core::engine::BehaviorProposal;
 use serde_json::{json, Value};
 
-use crate::acp_wire::{Event, Handshake, McpChoice, McpLaunch, OpenError, TurnError, Wire};
+use crate::acp_wire::{Event, OpenError, Wire};
 use crate::action_log;
 use crate::harness::probe::{probe_key, ProbeThen};
 use crate::harness::session::CANCELLED;
 
-mod launch;
 mod live_set;
-mod probe;
-mod process;
 mod saved;
-mod session;
 mod sign_in;
-mod stream;
 
 /// How long the `permission-after-work` Harness works before it asks, and
 /// again after the answer. A test that sets the turn budget between one
 /// and two of these can tell a fresh budget from a resumed one.
-const ASK_WORK: Duration = Duration::from_millis(600);
+pub(super) const ASK_WORK: Duration = Duration::from_millis(600);
 
 /// Longer than a responsive surface tick, shorter than an attach timeout.
 /// A handshake that holds the frame loop or Chat open blocks for this long.
-const SURFACE_STALL: Duration = Duration::from_secs(2);
+pub(super) const SURFACE_STALL: Duration = Duration::from_secs(2);
 
 /// The fake ACP agent. This test binary re-executed with `script=<name>`
 /// among its filters, speaking newline JSON-RPC on stdio. Returns at once
@@ -56,7 +48,7 @@ fn fake_acp_agent() {
     std::process::exit(0);
 }
 
-fn record(count: Option<&Path>, what: &str) {
+pub(super) fn record(count: Option<&Path>, what: &str) {
     if let Some(path) = count {
         let mut file = std::fs::OpenOptions::new()
             .create(true)
@@ -84,7 +76,7 @@ fn open_stall_released() -> bool {
 /// Whether a leaf opened `fifo` before `bound`. Opening a FIFO's read end
 /// blocks until a writer opens it; on a timeout that open stays blocked in
 /// its thread, which the fixture's exit ends.
-fn hold(fifo: &Path, bound: Duration) -> bool {
+pub(super) fn hold(fifo: &Path, bound: Duration) -> bool {
     let (tx, rx) = mpsc::channel();
     let fifo = fifo.to_owned();
     thread::spawn(move || {
@@ -116,13 +108,13 @@ fn record_open(count: Option<&Path>, message: &Value) {
     }
 }
 
-fn recorded(count: Option<&Path>, what: &str) -> usize {
+pub(super) fn recorded(count: Option<&Path>, what: &str) -> usize {
     count
         .and_then(|path| std::fs::read_to_string(path).ok())
         .map_or(0, |text| text.lines().filter(|line| *line == what).count())
 }
 
-fn say(value: Value) {
+pub(super) fn say(value: Value) {
     // Authenticate can answer from another thread while this loop writes
     // the next reply. One line at a time, or the two JSON objects join.
     static OUT: Mutex<()> = Mutex::new(());
@@ -130,7 +122,7 @@ fn say(value: Value) {
     println!("{value}");
 }
 
-fn chunk(session: &str, text: &str) {
+pub(super) fn chunk(session: &str, text: &str) {
     say(
         json!({"jsonrpc": "2.0", "method": "session/update", "params": {
             "sessionId": session,
@@ -153,7 +145,7 @@ fn spec_link() -> Value {
     json!({"type": "resource_link", "name": "spec", "uri": "https://example.com/spec.md"})
 }
 
-fn screenshot() -> Value {
+pub(super) fn screenshot() -> Value {
     json!({"type": "image", "data": "AAAA", "mimeType": "image/png"})
 }
 
@@ -166,7 +158,7 @@ fn user_chunk(session: &str, text: &str) {
     );
 }
 
-fn thought(session: &str, text: &str) {
+pub(super) fn thought(session: &str, text: &str) {
     say(
         json!({"jsonrpc": "2.0", "method": "session/update", "params": {
             "sessionId": session,
@@ -240,7 +232,7 @@ fn tool_calls_with_content(session: &str) {
     }));
 }
 
-fn tool_call(session: &str, title: &str) {
+pub(super) fn tool_call(session: &str, title: &str) {
     say(
         json!({"jsonrpc": "2.0", "method": "session/update", "params": {
             "sessionId": session,
@@ -300,7 +292,7 @@ fn strategy_form(session: &str) {
     );
 }
 
-fn stop(id: &Value, reason: &str) {
+pub(super) fn stop(id: &Value, reason: &str) {
     say(json!({"jsonrpc": "2.0", "id": id, "result": {"stopReason": reason}}));
 }
 
@@ -1106,7 +1098,7 @@ fn fake_main(script: &str, count: Option<&Path>) {
 /// One launcher per test binary, beside it, so no run leaves one in the temp
 /// dir. macOS vets each new executable's first exec serially, so a script per
 /// Fixture queues parallel tests past the probe's 3 s. New text lands by rename.
-fn fake_agent_wrapper() -> &'static Path {
+pub(super) fn fake_agent_wrapper() -> &'static Path {
     static WRAPPER: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
     WRAPPER.get_or_init(|| {
         let exe = std::env::current_exe().unwrap();
@@ -1153,25 +1145,25 @@ fn fake_agent_wrapper() -> &'static Path {
     })
 }
 
-struct Fixture {
-    dir: PathBuf,
-    cwd: PathBuf,
-    count: PathBuf,
-    forwarded: Receiver<Forwarded>,
+pub(super) struct Fixture {
+    pub(super) dir: PathBuf,
+    pub(super) cwd: PathBuf,
+    pub(super) count: PathBuf,
+    pub(super) forwarded: Receiver<Forwarded>,
     /// Accepts one byte that lets a `stall-open` child answer `session/new`.
-    release: Option<std::net::TcpListener>,
+    pub(super) release: Option<std::net::TcpListener>,
 }
 
 impl Fixture {
-    fn new(script: &str) -> (Self, Session) {
+    pub(super) fn new(script: &str) -> (Self, Session) {
         Self::build(script, false)
     }
 
-    fn split(script: &str) -> (Self, Session) {
+    pub(super) fn split(script: &str) -> (Self, Session) {
         Self::build(script, true)
     }
 
-    fn build(script: &str, split: bool) -> (Self, Session) {
+    pub(super) fn build(script: &str, split: bool) -> (Self, Session) {
         let dir = std::env::temp_dir().join(format!("fidget-harness-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         let cwd = if split {
@@ -1227,7 +1219,7 @@ impl Fixture {
     }
 
     /// The next forwarded ask. Surface updates on the way are not it.
-    fn ask(&self) -> PermissionAsk {
+    pub(super) fn ask(&self) -> PermissionAsk {
         loop {
             match self.forwarded.recv_timeout(Duration::from_secs(5)) {
                 Ok(Forwarded::Ask { ask, .. }) => return ask,
@@ -1246,7 +1238,7 @@ impl Fixture {
         }
     }
 
-    fn form(&self) -> ElicitationForm {
+    pub(super) fn form(&self) -> ElicitationForm {
         loop {
             match self.forwarded.recv_timeout(Duration::from_secs(5)) {
                 Ok(Forwarded::Form { form, .. }) => return form,
@@ -1258,7 +1250,7 @@ impl Fixture {
         }
     }
 
-    fn initialize_params(&self) -> Value {
+    pub(super) fn initialize_params(&self) -> Value {
         let path = self.dir.join("initialize.json");
         let until = Instant::now() + Duration::from_secs(5);
         while Instant::now() < until {
@@ -1271,7 +1263,7 @@ impl Fixture {
     }
 
     /// The next forwarded settlement, the request and what won it.
-    fn settled(&self) -> (String, Option<String>) {
+    pub(super) fn settled(&self) -> (String, Option<String>) {
         loop {
             match self.forwarded.recv_timeout(Duration::from_secs(5)) {
                 Ok(Forwarded::Settled { request, option }) => return (request, option),
@@ -1284,7 +1276,7 @@ impl Fixture {
     }
 
     /// The next Chat reload. Surface updates on the way are not it.
-    fn attach_settled(&self) {
+    pub(super) fn attach_settled(&self) {
         loop {
             match self.forwarded.recv_timeout(Duration::from_secs(5)) {
                 Ok(Forwarded::AttachSettled) => return,
@@ -1301,12 +1293,12 @@ impl Fixture {
         }
     }
 
-    fn count(&self, what: &str) -> usize {
+    pub(super) fn count(&self, what: &str) -> usize {
         recorded(Some(&self.count), what)
     }
 
     /// Every Action Log line of one kind, oldest first.
-    fn events(&self, event: &str) -> Vec<Value> {
+    pub(super) fn events(&self, event: &str) -> Vec<Value> {
         let text = std::fs::read_to_string(self.dir.join(action_log::FILE)).unwrap_or_default();
         text.lines()
             .filter_map(|line| serde_json::from_str::<Value>(line).ok())
@@ -1314,7 +1306,7 @@ impl Fixture {
             .collect()
     }
 
-    fn wait_for(&self, what: &str, n: usize) -> bool {
+    pub(super) fn wait_for(&self, what: &str, n: usize) -> bool {
         let until = Instant::now() + Duration::from_secs(5);
         while Instant::now() < until {
             if self.count(what) >= n {
@@ -1326,7 +1318,7 @@ impl Fixture {
     }
 
     /// Let the stalled `session/new` answer. One release, the first open only.
-    fn release_open_stall(&mut self) {
+    pub(super) fn release_open_stall(&mut self) {
         let listener = self.release.take().expect("no open stall is waiting");
         // A blocking accept turns a fake that died before connecting into a hang.
         listener.set_nonblocking(true).expect("nonblocking accept");
@@ -1350,17 +1342,17 @@ impl Fixture {
 }
 
 /// A Session for a test that never reaches a permission request.
-fn silent() -> Arc<Forward> {
+pub(super) fn silent() -> Arc<Forward> {
     Arc::new(Box::new(|_| {}) as Forward)
 }
 
 /// One reactive wake for `buddy-1` as BMO, which is every turn a test
 /// sends unless it is naming another identity.
-fn asking(prompt: &str) -> WakeRequest {
+pub(super) fn asking(prompt: &str) -> WakeRequest {
     asking_as("buddy-1", "bmo", prompt)
 }
 
-fn asking_as(instance: &str, character: &str, prompt: &str) -> WakeRequest {
+pub(super) fn asking_as(instance: &str, character: &str, prompt: &str) -> WakeRequest {
     WakeRequest {
         prompt: prompt.to_string(),
         layers: String::new(),
@@ -1374,7 +1366,7 @@ fn asking_as(instance: &str, character: &str, prompt: &str) -> WakeRequest {
 
 /// The same wake, arriving on the Director's own backoff rather than
 /// because the user did something.
-fn proactive(prompt: &str) -> WakeRequest {
+pub(super) fn proactive(prompt: &str) -> WakeRequest {
     WakeRequest {
         reactive: false,
         ..asking(prompt)
@@ -1390,7 +1382,7 @@ impl Drop for Fixture {
     }
 }
 
-fn isolated_session(launch: Launch, dir: PathBuf, forward: Arc<Forward>) -> Session {
+pub(super) fn isolated_session(launch: Launch, dir: PathBuf, forward: Arc<Forward>) -> Session {
     Session::new(
         launch,
         Ok(AttachCwd(dir.clone())),
@@ -1399,14 +1391,14 @@ fn isolated_session(launch: Launch, dir: PathBuf, forward: Arc<Forward>) -> Sess
     )
 }
 
-fn launched(source: &str) -> Target {
+pub(super) fn launched(source: &str) -> Target {
     Target {
         launch: launch(Some(source)).unwrap(),
         cwd: Ok(AttachCwd::resolve("").expect("data_dir is always a path")),
     }
 }
 
-fn tmp_attach() -> AttachCwd {
+pub(super) fn tmp_attach() -> AttachCwd {
     AttachCwd(PathBuf::from("/tmp"))
 }
 
@@ -1442,18 +1434,18 @@ fn only_the_source_row_moves_the_attachment_and_only_off_drops_it() {
 }
 
 #[cfg(unix)]
-fn pgid_of(pid: u32) -> Option<i32> {
+pub(super) fn pgid_of(pid: u32) -> Option<i32> {
     let n = unsafe { libc::getpgid(pid as libc::pid_t) };
     (n >= 0).then_some(n)
 }
 
 #[cfg(unix)]
-fn alive(pid: u32) -> bool {
+pub(super) fn alive(pid: u32) -> bool {
     unsafe { libc::kill(pid as libc::pid_t, 0) == 0 }
 }
 
 #[cfg(unix)]
-fn live_pids_in_group(pgid: i32) -> Vec<u32> {
+pub(super) fn live_pids_in_group(pgid: i32) -> Vec<u32> {
     let output = std::process::Command::new("ps")
         .args(["-axo", "pid=,pgid="])
         .output()
@@ -1469,7 +1461,7 @@ fn live_pids_in_group(pgid: i32) -> Vec<u32> {
         .collect()
 }
 
-fn write_completer_model(dir: &std::path::Path, model: &str) {
+pub(super) fn write_completer_model(dir: &std::path::Path, model: &str) {
     let settings = crate::settings::Settings {
         director_model: model.to_string(),
         ..crate::settings::Settings::default()
@@ -1480,14 +1472,14 @@ fn write_completer_model(dir: &std::path::Path, model: &str) {
 }
 
 /// The effort as Apply leaves it in the settings file a Harness reads.
-fn write_effort(dir: &std::path::Path, effort: &str) {
+pub(super) fn write_effort(dir: &std::path::Path, effort: &str) {
     let path = crate::settings::settings_path(dir);
     let mut settings = crate::settings::Settings::load(&path);
     settings.director_reasoning_effort = effort.to_string();
     settings.save(&path).expect("settings");
 }
 
-fn config_lines(fx: &Fixture) -> Vec<String> {
+pub(super) fn config_lines(fx: &Fixture) -> Vec<String> {
     std::fs::read_to_string(&fx.count)
         .unwrap_or_default()
         .lines()
@@ -1498,7 +1490,7 @@ fn config_lines(fx: &Fixture) -> Vec<String> {
 
 /// Apply in `SettingsSession::apply`'s order: fold and seed, save the file a
 /// Harness reads at open, then tell the attached Harness.
-fn applied(fx: &Fixture, session: &Session, completer: crate::settings::CompleterPatch) {
+pub(super) fn applied(fx: &Fixture, session: &Session, completer: crate::settings::CompleterPatch) {
     let path = crate::settings::settings_path(&fx.dir);
     let mut settings = crate::settings::Settings::load(&path);
     crate::settings::apply_with_store(
@@ -1514,7 +1506,7 @@ fn applied(fx: &Fixture, session: &Session, completer: crate::settings::Complete
     session.inputs_applied();
 }
 
-fn prompt_sessions(fx: &Fixture) -> Vec<Value> {
+pub(super) fn prompt_sessions(fx: &Fixture) -> Vec<Value> {
     fx.events("prompt")
         .into_iter()
         .map(|prompt| prompt["session_id"].clone())
@@ -1524,7 +1516,7 @@ fn prompt_sessions(fx: &Fixture) -> Vec<Value> {
 /// Instance B's session is open and has never had a turn. While Instance
 /// A's turn runs, B's session speaks and asks. Returns the ask once it
 /// reached Chat, every inbound wake forwarded before it, and A's turn.
-fn crosstalk() -> Crosstalk {
+pub(super) fn crosstalk() -> Crosstalk {
     let (fx, session) = Fixture::new("crosstalk");
     let session = Arc::new(session);
     let b = SessionKey {
@@ -1556,20 +1548,20 @@ fn crosstalk() -> Crosstalk {
     }
 }
 
-struct Crosstalk {
-    fx: Fixture,
-    session: Arc<Session>,
-    ask: PermissionAsk,
+pub(super) struct Crosstalk {
+    pub(super) fx: Fixture,
+    pub(super) session: Arc<Session>,
+    pub(super) ask: PermissionAsk,
     /// Instance and dialogue of each inbound wake before the ask.
-    wakes: Vec<(String, String)>,
-    worker: thread::JoinHandle<Result<Reply, String>>,
+    pub(super) wakes: Vec<(String, String)>,
+    pub(super) worker: thread::JoinHandle<Result<Reply, String>>,
 }
 
 /// The Instance every slot test wakes. One character is enough: the rule
 /// under test is per-Instance.
-const WOKEN: &str = "buddy-1";
+pub(super) const WOKEN: &str = "buddy-1";
 
-fn woken(happened: Happened) -> Context {
+pub(super) fn woken(happened: Happened) -> Context {
     Context {
         happened,
         ..crate::completer::tests::wake_context()
@@ -1577,14 +1569,14 @@ fn woken(happened: Happened) -> Context {
 }
 
 /// The line the Shell would remember, or `None` for a wake that failed.
-fn said(answered: &crate::completer::Answered) -> Option<&str> {
+pub(super) fn said(answered: &crate::completer::Answered) -> Option<&str> {
     match &answered.wake {
         Wake::Proposed(parsed) => parsed.dialogue.as_deref(),
         Wake::Failed => None,
     }
 }
 
-fn surface_tick(session: &Arc<Session>) -> (Duration, Vec<SignIn>) {
+pub(super) fn surface_tick(session: &Arc<Session>) -> (Duration, Vec<SignIn>) {
     use fidget_core::character::{
         Character, CursorReaction, GravityScale, DEFAULT_IDLE_GESTURE_EVERY_S, DEFAULT_MODEL_BASE,
         DEFAULT_MODEL_POWER, DEFAULT_SLEEP_AFTER_S, DEFAULT_SLEEP_FOR_S,
@@ -1654,7 +1646,11 @@ fn surface_tick(session: &Arc<Session>) -> (Duration, Vec<SignIn>) {
 }
 
 /// A Wire on the fake running `script`, outside any Session.
-fn fake_wire(fx: &Fixture, script: &str, on_event: crate::acp_wire::OnEvent) -> Arc<Wire> {
+pub(super) fn fake_wire(
+    fx: &Fixture,
+    script: &str,
+    on_event: crate::acp_wire::OnEvent,
+) -> Arc<Wire> {
     let mut command = Command::new(fake_agent_wrapper());
     command
         .arg(format!("script={script}"))
@@ -1666,13 +1662,13 @@ fn fake_wire(fx: &Fixture, script: &str, on_event: crate::acp_wire::OnEvent) -> 
     Arc::new(Wire::spawn(command, Duration::from_secs(10), on_event).unwrap())
 }
 
-fn open_fake(wire: &Wire, cwd: &Path) -> Result<crate::acp_wire::Opened, OpenError> {
+pub(super) fn open_fake(wire: &Wire, cwd: &Path) -> Result<crate::acp_wire::Opened, OpenError> {
     wire.open(None, cwd, None, false, Duration::from_secs(10), "", None)
 }
 
 /// Open on `script`, Apply `then` as Settings would, and attach again:
 /// what that second attach did on the wire.
-fn apply_on(script: &str, then: &str) -> (Fixture, crate::acp_wire::Applied) {
+pub(super) fn apply_on(script: &str, then: &str) -> (Fixture, crate::acp_wire::Applied) {
     use crate::acp_wire::Applied;
     let (fx, session) = Fixture::new(script);
     let mut applied = Applied::default();
@@ -1697,7 +1693,7 @@ fn apply_on(script: &str, then: &str) -> (Fixture, crate::acp_wire::Applied) {
     (fx, applied)
 }
 
-fn outcomes_of(
+pub(super) fn outcomes_of(
     outcomes: &[(crate::acp_wire::Field, crate::acp_wire::Outcome)],
 ) -> crate::acp_wire::Applied {
     crate::acp_wire::Applied {
@@ -1705,7 +1701,7 @@ fn outcomes_of(
     }
 }
 
-fn failure(
+pub(super) fn failure(
     field: crate::acp_wire::Field,
     why: NotApplied,
     tried: &str,
@@ -1719,7 +1715,7 @@ fn failure(
     }
 }
 
-fn opened_on(session: &Session) -> Option<(String, String, Option<String>)> {
+pub(super) fn opened_on(session: &Session) -> Option<(String, String, Option<String>)> {
     session
         .state
         .lock()
@@ -1735,13 +1731,13 @@ fn opened_on(session: &Session) -> Option<(String, String, Option<String>)> {
         })
 }
 
-fn then(model: &str, effort: &str) -> ProbeThen {
+pub(super) fn then(model: &str, effort: &str) -> ProbeThen {
     ProbeThen {
         model: model.to_string(),
         effort: effort.to_string(),
     }
 }
 
-fn touch(path: &Path) {
+pub(super) fn touch(path: &Path) {
     std::fs::write(path, []).unwrap();
 }

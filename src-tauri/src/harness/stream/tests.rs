@@ -1,6 +1,10 @@
 //! What the session stream forwards to the Chat surface and the Action Log.
 use super::*;
-use crate::harness::stream::*;
+use crate::acp_wire::{ElicitationForm, PlanStep};
+use crate::harness::tests::*;
+use fidget_core::director::{Completer, Reply, WakeRequest};
+use fidget_core::engine::BehaviorProposal;
+use std::sync::mpsc;
 
 /// A thought is forwarded to the Chat surface of the Instance whose session
 /// thought it, and written nowhere. The Action Log points at the Harness's

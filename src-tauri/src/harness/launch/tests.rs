@@ -1,8 +1,14 @@
 //! Launch argv, per-Harness config, working directories, logins and the MCP
 //! server.
 use super::*;
-use crate::harness::launch::*;
-use crate::harness::session::{BACKOFF_CAP, BACKOFF_FIRST, SESSION_FILE};
+use crate::action_log;
+use crate::harness::process::without_console_window;
+use crate::harness::session::{Forward, Session, BACKOFF_CAP, BACKOFF_FIRST, SESSION_FILE};
+use crate::harness::tests::*;
+use crate::harness::{reattach, Reattach};
+use fidget_core::director::{Completer, Reply};
+use std::sync::{mpsc, Arc};
+use std::time::Duration;
 
 #[test]
 fn the_fake_agent_launcher_sits_beside_the_test_binary() {

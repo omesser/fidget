@@ -220,3 +220,6 @@ pub(super) fn wake_kind(reactive: bool) -> &'static str {
         "proactive"
     }
 }
+
+#[cfg(test)]
+mod tests;

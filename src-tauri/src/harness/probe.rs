@@ -83,7 +83,7 @@ pub fn run_probe() -> i32 {
 /// Deletes the settings an Apply step left here, so the probe starts from the
 /// shipped defaults. Then writes one back if `memory` is off, because with no
 /// file at all "Use harness memory" reads as on.
-pub(super) fn reset_probe_settings(data: &Path, memory: bool) {
+fn reset_probe_settings(data: &Path, memory: bool) {
     let path = crate::settings::settings_path(data);
     let _ = std::fs::remove_file(&path);
     if !memory {
@@ -334,7 +334,7 @@ fn probe_live_set(session: &Session, first: &str, then: &ProbeThen) -> i32 {
 /// The `session` value of the apply block: whether the conversation kept its id
 /// and what reached the wire. "Set" means a successful `session/set_config_option`
 /// response, never the Apply request.
-pub(super) fn session_verdict(
+fn session_verdict(
     first: &str,
     now: &str,
     applied: &crate::acp_wire::Applied,
@@ -409,3 +409,6 @@ fn answer_probe_calls(calls: std::sync::mpsc::Receiver<crate::mcp_http::Call>) {
             .send(dispatch(&call.tool, call.arguments, &mut context));
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -1,6 +1,10 @@
 //! `--probe-harness`: its exit codes, header lines and the settings it applies.
 use super::*;
-use crate::harness::probe::*;
+use crate::harness::tests::*;
+use crate::harness::{launch, Launch};
+use fidget_core::director::{Completer, Reply};
+use serde_json::json;
+use std::time::Duration;
 
 /// Each shape's source is in docs/harness.md#memory.
 #[test]
