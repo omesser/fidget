@@ -370,6 +370,7 @@ jobs:
             src-tauri/src/harness/session/tests.rs
             src-tauri/src/platform.rs
             src-tauri/src/platform/windows/**
+            src-tauri/src/platform/windows.rs
             src-tauri/src/platform/windows_perch.rs
             src-tauri/src/platform/windows_hand_back.rs
             src-tauri/src/platform/press_origin.rs
@@ -378,7 +379,7 @@ jobs:
             src-tauri/src/consent.rs
             src-tauri/src/login_item.rs
             src-tauri/src/acp_wire.rs
-            src-tauri/src/caffeinate/mod.rs
+            src-tauri/src/caffeinate.rs
             src-tauri/src/caffeinate/windows.rs
             src-tauri/src/cursor_mcp.rs
             src-tauri/src/dev_flags.rs
@@ -392,7 +393,7 @@ jobs:
             src-tauri/src/settings/tests.rs
             src-tauri/src/settings/view/tests.rs
             src-tauri/src/settings/form.rs
-            crates/core/src/caffeinate/mod.rs
+            crates/core/src/caffeinate.rs
             crates/core/src/sensing.rs
             crates/verify/src/cleanup.rs
             crates/verify/src/doctor.rs
