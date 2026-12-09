@@ -64,7 +64,7 @@ login1_changes() {
   dbus-monitor --system \
     "type='signal',path='/org/freedesktop/login1',interface='org.freedesktop.DBus.Properties',member='PropertiesChanged'"
 }
-listed() { systemd-inhibit --list --no-pager | grep -qE "^Fidget +.* Caffeinate +block"; }
+listed() { grep -qE "^Fidget +.* Caffeinate +block" < <(systemd-inhibit --list --no-pager); }
 not_listed() { ! listed; }
 wait_for_inhibitors() { # <listed|not_listed>
   wait_on_source 5 login1_changes probe_each_line "$1"

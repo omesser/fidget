@@ -74,8 +74,8 @@ dump_has() { # <name> <text>...: true when the dump holds any of them
   return 1
 }
 shot() { screencapture -x -o -l "$("$tools/window-id" "$pid" BMO)" "$out/$1.png"; }
-rect() { tr , ' ' <<< "${1##*|}"; }                          # <dump line>: its frame as "x y w h"
-box() { grep -E '^AXStaticText\|' "$2" | grep -m1 -F "$1"; } # <text> <dump>
+rect() { tr , ' ' <<< "${1##*|}"; }                             # <dump line>: its frame as "x y w h"
+box() { grep -m1 -F "$1" < <(grep -E '^AXStaticText\|' "$2"); } # <text> <dump>
 
 reflowed() { # <width>
   local aw

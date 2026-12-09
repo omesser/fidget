@@ -23,7 +23,7 @@ fi
 # Identities, not certificates: one whose private key never arrived cannot sign.
 # `-v` filters to trusted identities, and this one is trusted by nothing, which
 # codesign does not mind.
-if ! security find-identity "$KEYCHAIN" | grep -q "\"$IDENTITY\""; then
+if ! grep -q "\"$IDENTITY\"" < <(security find-identity "$KEYCHAIN"); then
   echo "dev-sign: creating the '$IDENTITY' certificate in the login keychain"
   tmp="$(mktemp -d)"
   trap 'rm -rf "$tmp"' EXIT

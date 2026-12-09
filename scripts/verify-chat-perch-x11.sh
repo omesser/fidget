@@ -96,8 +96,8 @@ find_chat_window() {
   local id name w h
   for id in $(xdotool search --class 'Fidget' 2> /dev/null || true); do
     name=$(xprop -id "$id" WM_NAME 2> /dev/null || true)
-    echo "$name" | grep -q 'Settings' && continue
-    echo "$name" | grep -qF "$CHAT_TITLE" || continue
+    grep -q 'Settings' <<< "$name" && continue
+    grep -qF "$CHAT_TITLE" <<< "$name" || continue
     w=$(xwininfo -id "$id" 2> /dev/null | awk '/^  Width:/ {print $2; exit}')
     h=$(xwininfo -id "$id" 2> /dev/null | awk '/^  Height:/ {print $2; exit}')
     # Chat is ~420x560; skip the display-sized overlay and GDK placeholders.
@@ -126,7 +126,7 @@ xprop -id "$CHAT_ID" WM_NAME _NET_WM_STATE WM_CLASS > "$OUT/chat-xprop.txt" || t
 log_info "Asserting Chat has no _NET_WM_STATE_ABOVE..."
 CHAT_PROPS=$(xprop -id "$CHAT_ID" _NET_WM_STATE 2> /dev/null || true)
 echo "$CHAT_PROPS" > "$OUT/chat-net-wm-state.txt"
-if echo "$CHAT_PROPS" | grep -q "_NET_WM_STATE_ABOVE"; then
+if grep -q "_NET_WM_STATE_ABOVE" <<< "$CHAT_PROPS"; then
   fail "Chat has _NET_WM_STATE_ABOVE (${CHAT_PROPS:-empty}); not perch-eligible"
 fi
 log_info "Chat _NET_WM_STATE has no ABOVE: ${CHAT_PROPS:-not set}"
@@ -141,7 +141,7 @@ xdotool windowactivate --sync "$CHAT_ID" 2> /dev/null || true
 # handler a fixed half second to set it, then read.
 sleep 0.5
 CHAT_PROPS=$(xprop -id "$CHAT_ID" _NET_WM_STATE 2> /dev/null || true)
-if echo "$CHAT_PROPS" | grep -q "_NET_WM_STATE_ABOVE"; then
+if grep -q "_NET_WM_STATE_ABOVE" <<< "$CHAT_PROPS"; then
   fail "focused Chat gained _NET_WM_STATE_ABOVE (${CHAT_PROPS})"
 fi
 log_info "Focused Chat still has no ABOVE"
@@ -170,9 +170,9 @@ WIN_TYPE=$(xprop -id "$CHAT_ID" _NET_WM_WINDOW_TYPE 2> /dev/null || true)
   xprop -id "$CHAT_ID" WM_NAME _NET_WM_WINDOW_TYPE _NET_WM_STATE _NET_FRAME_EXTENTS
   xprop -root _NET_CLIENT_LIST
 } > "$OUT/chat-perch-seam.txt"
-echo "$WIN_TYPE" | grep -q "_NET_WM_WINDOW_TYPE_NORMAL" ||
+grep -q "_NET_WM_WINDOW_TYPE_NORMAL" <<< "$WIN_TYPE" ||
   fail "Chat is not _NET_WM_WINDOW_TYPE_NORMAL (${WIN_TYPE:-empty})"
-xprop -root _NET_CLIENT_LIST 2> /dev/null | grep -qi "$(printf '0x%x' "$CHAT_ID")" ||
+grep -qi "$(printf '0x%x' "$CHAT_ID")" < <(xprop -root _NET_CLIENT_LIST 2> /dev/null) ||
   fail "Chat $CHAT_ID missing from _NET_CLIENT_LIST"
 echo "client_list=pass" >> "$RESULT_LOG"
 echo "window_type_normal=pass" >> "$RESULT_LOG"
@@ -204,7 +204,7 @@ debug_place() { # <x> <y>
     fail "debug place to ($1, $2) timed out (is FIDGET_DEBUG_IPC on?)"
   PLACE_REPLY=$(cat "$RES_PATH")
   echo "$PLACE_REPLY" > "$OUT/place-reply.txt"
-  echo "$PLACE_REPLY" | grep -q '^placed:' || fail "debug place failed: $PLACE_REPLY"
+  grep -q '^placed:' <<< "$PLACE_REPLY" || fail "debug place failed: $PLACE_REPLY"
 }
 debug_place "$PLACE_X" "$PLACE_Y"
 log_info "Placed: $(cat "$OUT/place-reply.txt")"
@@ -244,7 +244,7 @@ if [ "$COMPOSER_Y" -le "$CHAT_Y" ]; then
 fi
 log_info "Clicking composer at ($COMPOSER_X, $COMPOSER_Y) with Character beside..."
 chat_active() {
-  xprop -root _NET_ACTIVE_WINDOW 2> /dev/null | grep -qiE "$(printf '0x%x' "$CHAT_ID")([^0-9a-f]|$)"
+  grep -qiE "$(printf '0x%x' "$CHAT_ID")([^0-9a-f]|$)" < <(xprop -root _NET_ACTIVE_WINDOW 2> /dev/null)
 }
 chat_inactive() { ! chat_active; }
 # Defocus Chat so a no-op click cannot inherit prior focus.
@@ -269,7 +269,7 @@ CLICK_OK=0
 if [ -n "$FOCUS_ID" ] && [ "$FOCUS_ID" = "$CHAT_ID" ]; then
   CLICK_OK=1
 fi
-if echo "$ACTIVE_RAW" | grep -qi "$CHAT_HEX"; then
+if grep -qi "$CHAT_HEX" <<< "$ACTIVE_RAW"; then
   CLICK_OK=1
 fi
 

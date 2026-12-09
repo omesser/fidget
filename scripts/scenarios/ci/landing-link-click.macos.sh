@@ -86,7 +86,7 @@ f=$out/landing.ax.txt
 # span as an AXCodeStyleGroup, so three spans are what say all three were code.
 spans=$(grep -c 'AXCodeStyleGroup' "$f" || true)
 [ "$spans" = 3 ] || fail "the landing drew $spans code spans, not the 3 for npx; see $f"
-awk -F'|' '$3 ~ /npx is not installed/' "$f" | grep -q . || fail "npx is not in the landing copy; see $f"
+grep -q . < <(awk -F'|' '$3 ~ /npx is not installed/' "$f") || fail "npx is not in the landing copy; see $f"
 row=$(awk -F'|' -v u="$url" '$3 == u' "$f" | head -1)
 [ -n "$row" ] || fail "$url is not drawn as its own element; see $f"
 read -r x y w h <<< "$(tr , ' ' <<< "${row##*|}")"

@@ -64,7 +64,7 @@ case "$OS" in
       echo "  WARN  xterm missing (verify-overlay-x11 perch prop) — unit proof still OK"
     fi
     if [ -n "${DISPLAY:-}" ]; then
-      if xprop -root _NET_SUPPORTING_WM_CHECK 2> /dev/null | grep -q 'window id'; then
+      if grep -q 'window id' < <(xprop -root _NET_SUPPORTING_WM_CHECK 2> /dev/null); then
         pass "supporting WM published"
       elif command -v openbox > /dev/null; then
         echo "  WARN  no supporting WM yet; openbox is installed (script can start it)"
@@ -72,7 +72,7 @@ case "$OS" in
         echo "  WARN  no supporting WM and openbox not installed (Xvfb needs openbox) — overlay drive blocked"
       fi
     fi
-    if ldconfig -p 2> /dev/null | grep -q ayatana-appindicator3 || [ -e /usr/lib/x86_64-linux-gnu/libayatana-appindicator3.so.1 ]; then
+    if grep -q ayatana-appindicator3 < <(ldconfig -p 2> /dev/null) || [ -e /usr/lib/x86_64-linux-gnu/libayatana-appindicator3.so.1 ]; then
       pass "libayatana-appindicator3 present"
     else
       echo "  WARN  libayatana-appindicator3 missing — overlay panics on tray init (apt install libayatana-appindicator3-1)"

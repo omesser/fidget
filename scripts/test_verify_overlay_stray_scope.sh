@@ -46,7 +46,7 @@ echo
 echo "Test: the EXIT/INT/TERM trap kills its own recorded pid, not a path pattern"
 TRAP_LINE=$(grep -A2 "^trap 'pkill -f perch-window.swift" scripts/verify-overlay.sh | tr '\n' ' ')
 # shellcheck disable=SC2016  # literal text to grep for, not an expansion
-if echo "$TRAP_LINE" | grep -q 'kill "\$APP_PID"'; then
+if grep -q 'kill "\$APP_PID"' <<< "$TRAP_LINE"; then
   echo "  PASS  trap kills \$APP_PID"
 else
   echo "  FAIL  trap does not target \$APP_PID: $TRAP_LINE"
