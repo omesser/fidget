@@ -2,7 +2,6 @@
 use super::*;
 #[cfg(target_os = "macos")]
 use crate::consent;
-use crate::settings::session::{completer_retargets, harness_retargets, harness_source_changed};
 use crate::settings::view::*;
 
 /// The Command row names the same power requests the chat note does.
@@ -532,42 +531,6 @@ fn the_source_row_reads_the_three_attachment_states() {
         !line.to_lowercase().contains("api key") && !line.to_lowercase().contains("password"),
         "a credential is never asked for, got {line:?}"
     );
-}
-
-/// Two rows can name one Harness: the `hermes` preset and a custom
-/// `hermes acp` join to the same `Launch`. Retargeting on that would kill
-/// a child and open an identical one, throwing away the session with it.
-#[test]
-fn a_row_that_names_the_attached_harness_another_way_does_not_retarget() {
-    crate::model::tests::with_harness(None, || {
-        let settings = Settings {
-            harness: "hermes".into(),
-            ..Settings::default()
-        };
-        let mut patch = SettingsPatch::default();
-        patch.set_text(TextField::Harness, form::HARNESS_CUSTOM);
-        patch.set_text(TextField::HarnessCommand, "hermes acp");
-        assert!(harness_source_changed(&settings, &patch), "the row moved");
-        assert!(
-            !harness_retargets(&settings, &patch),
-            "the Harness behind it did not"
-        );
-    });
-}
-
-/// `FIDGET_HARNESS` owns the row. Clearing the file cannot drop a
-/// Harness the export is still spawning.
-#[test]
-fn an_exported_harness_does_not_retarget_when_the_row_says_off() {
-    crate::model::tests::with_harness(Some("claude"), || {
-        let settings = Settings {
-            harness: "claude".into(),
-            ..Settings::default()
-        };
-        let mut patch = SettingsPatch::default();
-        patch.set_text(TextField::Harness, form::HARNESS_OFF);
-        assert!(!completer_retargets(&settings, &patch));
-    });
 }
 
 /// The bug that mattered most: a source row naming a Harness this machine

@@ -587,15 +587,6 @@ fn the_completer_source_round_trips_through_the_file() {
     });
 }
 
-fn refused(field: crate::acp_wire::Field, restored: &str) -> crate::harness::ConfigFailure {
-    crate::harness::ConfigFailure {
-        field,
-        why: crate::harness::NotApplied::Refused("no".to_string()),
-        tried: "tried".to_string(),
-        restored: restored.to_string(),
-    }
-}
-
 #[test]
 fn a_bad_chat_appearance_token_loads_as_system_and_keeps_a_sibling() {
     for json in [

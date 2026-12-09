@@ -1027,3 +1027,48 @@ fn a_new_endpoint_reloads_chat() {
         "both windows commit on blur, so an untouched row is not a change"
     );
 }
+
+/// Two rows can name one Harness: the `hermes` preset and a custom
+/// `hermes acp` join to the same `Launch`. Retargeting on that would kill
+/// a child and open an identical one, throwing away the session with it.
+#[test]
+fn a_row_that_names_the_attached_harness_another_way_does_not_retarget() {
+    crate::model::tests::with_harness(None, || {
+        let settings = Settings {
+            harness: "hermes".into(),
+            ..Settings::default()
+        };
+        let mut patch = SettingsPatch::default();
+        patch.set_text(TextField::Harness, form::HARNESS_CUSTOM);
+        patch.set_text(TextField::HarnessCommand, "hermes acp");
+        assert!(harness_source_changed(&settings, &patch), "the row moved");
+        assert!(
+            !harness_retargets(&settings, &patch),
+            "the Harness behind it did not"
+        );
+    });
+}
+
+/// `FIDGET_HARNESS` owns the row. Clearing the file cannot drop a
+/// Harness the export is still spawning.
+#[test]
+fn an_exported_harness_does_not_retarget_when_the_row_says_off() {
+    crate::model::tests::with_harness(Some("claude"), || {
+        let settings = Settings {
+            harness: "claude".into(),
+            ..Settings::default()
+        };
+        let mut patch = SettingsPatch::default();
+        patch.set_text(TextField::Harness, form::HARNESS_OFF);
+        assert!(!completer_retargets(&settings, &patch));
+    });
+}
+
+fn refused(field: crate::acp_wire::Field, restored: &str) -> crate::harness::ConfigFailure {
+    crate::harness::ConfigFailure {
+        field,
+        why: crate::harness::NotApplied::Refused("no".to_string()),
+        tried: "tried".to_string(),
+        restored: restored.to_string(),
+    }
+}
