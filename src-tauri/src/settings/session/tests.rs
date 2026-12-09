@@ -2,19 +2,10 @@
 use super::*;
 use crate::completer;
 use crate::secrets::MemoryStore;
-use crate::secrets::{SecretStore, DIRECTOR_API_KEY};
-use crate::settings::patch::AiDraft;
-use crate::settings::patch::SettingsPatch;
-use crate::settings::patch::TextField;
+use crate::settings::patch::{AiDraft, TextField};
 use crate::settings::tests::*;
-use crate::settings::{
-    apply_with_store, form, ChatAppearance, CompleterPatch, Ordering, Settings, SAVE_STALLING,
-};
-use crate::{dev_flags, model};
-use std::sync::atomic::AtomicUsize;
-use std::sync::mpsc;
-use std::sync::Arc;
-use std::sync::Mutex;
+use crate::settings::{form, CompleterPatch, SAVE_STALLING};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
 #[test]
@@ -1229,4 +1220,31 @@ impl SecretStore for CountingStore {
     fn delete(&self, account: &str) -> Result<(), String> {
         self.inner.delete(account)
     }
+}
+
+/// A source pick is the same batch as the endpoint. Apply is the
+/// one patch, and Cancel is a draft that matches live state again.
+#[test]
+fn a_picked_source_is_one_apply_patch() {
+    crate::model::tests::with_harness(None, || {
+        let view = director_view(false);
+        let description = form::describe();
+        let draft = AiDraft::drawn(
+            &description,
+            serde_json::json!({ "harness": "Harness · opencode" }),
+        );
+        let patch = draft.patch(&view).expect("a pick is dirty");
+        assert_eq!(patch.completer.harness.as_deref(), Some("opencode"));
+        assert!(patch.completer.director_base_url.is_none());
+        assert!(
+            completer_retargets(&endpoint_settings(), &patch),
+            "Apply has to retarget once, not the pick"
+        );
+        let cancelled = AiDraft::live(&description);
+        assert!(cancelled.patch(&view).is_none());
+        assert!(!completer_retargets(
+            &endpoint_settings(),
+            &SettingsPatch::default()
+        ));
+    });
 }

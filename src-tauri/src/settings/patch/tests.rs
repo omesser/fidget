@@ -1,10 +1,8 @@
 //! What a Settings patch writes, and what a Settings draft turns into: patches,
 //! staged keys and frozen rows.
 use super::*;
-use crate::model;
-use crate::settings::session::completer_retargets;
 use crate::settings::tests::*;
-use crate::settings::{form, CompleterPatch, Settings};
+use crate::settings::Settings;
 use std::fs;
 
 /// The window toggles one field at a time, and the mute has to land
@@ -247,33 +245,6 @@ fn a_clean_tab_has_nothing_to_apply() {
             draft.patch(&view).is_none(),
             "a clean tab is what disables both buttons"
         );
-    });
-}
-
-/// A source pick is the same batch as the endpoint. Apply is the
-/// one patch, and Cancel is a draft that matches live state again.
-#[test]
-fn a_picked_source_is_one_apply_patch() {
-    crate::model::tests::with_harness(None, || {
-        let view = director_view(false);
-        let description = form::describe();
-        let draft = AiDraft::drawn(
-            &description,
-            serde_json::json!({ "harness": "Harness · opencode" }),
-        );
-        let patch = draft.patch(&view).expect("a pick is dirty");
-        assert_eq!(patch.completer.harness.as_deref(), Some("opencode"));
-        assert!(patch.completer.director_base_url.is_none());
-        assert!(
-            completer_retargets(&endpoint_settings(), &patch),
-            "Apply has to retarget once, not the pick"
-        );
-        let cancelled = AiDraft::live(&description);
-        assert!(cancelled.patch(&view).is_none());
-        assert!(!completer_retargets(
-            &endpoint_settings(),
-            &SettingsPatch::default()
-        ));
     });
 }
 

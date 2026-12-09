@@ -31,7 +31,7 @@ use std::sync::{Arc, Mutex};
 #[cfg(test)]
 use std::thread;
 #[cfg(test)]
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use fidget_core::roster::InstanceSpec;
 use fidget_core::visibility::HideRules;

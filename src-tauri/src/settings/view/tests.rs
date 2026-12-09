@@ -1,16 +1,9 @@
 //! What the Settings window shows: rows, harness state and BYO snippets.
 use super::*;
-#[cfg(target_os = "macos")]
-use crate::consent;
 use crate::secrets::MemoryStore;
-use crate::settings::patch::SettingsPatch;
-use crate::settings::patch::TextField;
+use crate::settings::patch::{SettingsPatch, TextField};
 use crate::settings::tests::*;
-use crate::settings::{
-    apply_with_store, form, ChatAppearance, Hotkey, ModifierWords, Settings, DEFAULT_HIDE_HOTKEY,
-};
-use crate::{dev_flags, model};
-use std::collections::BTreeMap;
+use crate::settings::{apply_with_store, Hotkey, DEFAULT_HIDE_HOTKEY};
 
 /// The Command row names the same power requests the chat note does.
 #[cfg(windows)]

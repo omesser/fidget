@@ -1,6 +1,7 @@
 //! Settings, its file and Hotkey, and the fixtures the module tests share.
 use super::*;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Instant;
 
 static NEXT: AtomicU64 = AtomicU64::new(0);
 

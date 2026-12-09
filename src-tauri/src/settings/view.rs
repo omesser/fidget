@@ -98,7 +98,7 @@ pub enum RowValue {
 /// The Development switches, by row id, as the window must draw them. Through
 /// `dev_flags`, the one place that decides what an exported variable does to a
 /// switch.
-pub(super) fn development_switches(settings: &Settings) -> HashMap<String, bool> {
+fn development_switches(settings: &Settings) -> HashMap<String, bool> {
     HashMap::from([
         (
             form::TRACE_FRAMES_ID.to_string(),
@@ -130,7 +130,7 @@ pub(super) fn development_switches(settings: &Settings) -> HashMap<String, bool>
 
 /// Every text row a variable can own, by row id, with the same precedence. Both
 /// windows fill a row from this map by id, whichever tab the row sits on.
-pub(super) fn variable_texts(settings: &Settings) -> HashMap<String, String> {
+fn variable_texts(settings: &Settings) -> HashMap<String, String> {
     HashMap::from([
         (
             form::HARNESS_COMMAND_ID.to_string(),
@@ -214,7 +214,7 @@ fn harness_in_force(settings: &Settings) -> (String, String) {
 /// What the Completer source row says about the attachment. Not signed in names
 /// the login command for the user's own terminal: fidget holds no credential
 /// (ADR-0018), asks for none, and runs no login.
-pub(super) fn harness_state(harness: Option<&crate::harness::HarnessInspect>) -> String {
+fn harness_state(harness: Option<&crate::harness::HarnessInspect>) -> String {
     match harness {
         None => "Not attached. The HTTP endpoint below is the AI brain.".to_string(),
         Some(attached) => match &attached.login {

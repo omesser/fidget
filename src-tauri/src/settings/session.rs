@@ -61,10 +61,7 @@ pub enum SettingsOp {
 /// Write the Director API key to the secret store, never to the settings file.
 /// Empty after the env-key trim is delete, so a quoted blank never becomes a
 /// Bearer of quotes.
-pub(super) fn write_director_key(
-    store: &dyn SecretStore,
-    patch: &SettingsPatch,
-) -> Result<(), String> {
+fn write_director_key(store: &dyn SecretStore, patch: &SettingsPatch) -> Result<(), String> {
     match patch.completer.director_api_key.as_deref() {
         None => Ok(()),
         Some(value) => match model::trim_key(value) {
@@ -198,7 +195,7 @@ pub(crate) fn apply_with_store(
 /// `Some` on the key always retargets: we cannot compare a secret to the
 /// file. URL and model retarget only when the value actually changed — both
 /// windows commit on every blur, an untouched field included.
-pub(super) fn completer_retargets(settings: &Settings, patch: &SettingsPatch) -> bool {
+fn completer_retargets(settings: &Settings, patch: &SettingsPatch) -> bool {
     patch.completer.director_api_key.is_some()
         || patch
             .completer
