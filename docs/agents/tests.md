@@ -4,13 +4,15 @@ A test lives in the deepest module whose behavior it checks. A module's tests si
 
 ## Pick the file
 
-- **Checks one module:** `foo/tests.rs`. `foo.rs` ends with `#[cfg(test)] mod tests;`. The test may use the parent's or a sibling's API to set up or run `foo`, as `engine/playback/tests.rs` starts a chase with playback's `play` and runs it with `Engine::tick`.
-- **Checks how sibling modules work together, or the parent's own items:** the parent's `tests.rs`. Tests on one topic go in `<parent>/tests/<topic>.rs`, declared in `tests.rs` as `mod <topic>;`. A topic may share a module's name, like `engine/tests/playback.rs`.
-- **Runs the built binary, or checks shipped data through the crate's `pub` API:** the crate's `tests/<name>.rs`, a Cargo integration test, like `crates/verify/tests/cli.rs` or `crates/core/tests/character_packages.rs`.
+- **`foo/tests.rs`:** when the test checks one module, `foo`. `foo.rs` ends with `#[cfg(test)] mod tests;`. Setup may go through the parent's or a sibling's API: `engine/playback/tests.rs` starts a chase with playback's `play` and runs it with `Engine::tick`.
+- **The parent's `tests.rs`:** when the test checks how sibling modules work together, or the parent's own items. Tests on one topic go in `<parent>/tests/<topic>.rs`, declared in `tests.rs` as `mod <topic>;`. A topic may share a module's name, like `engine/tests/playback.rs`.
+- **The crate's `tests/<name>.rs`:** when the test runs the built binary, or checks shipped data through the crate's `pub` API. This is a Cargo integration test, like `crates/verify/tests/cli.rs` or `crates/core/tests/character_packages.rs`.
 
-When two rules fit, take the parent's tests.
+When two rules fit, use the parent's tests.
 
-A file that still has an inline `mod tests { … }` takes its new tests there. Moving an inline module to `foo/tests.rs` is a pull request of its own.
+## Inline tests
+
+An inline `mod tests { … }` inside `foo.rs` is the older layout. A new module starts with `foo/tests.rs`. A module that still has an inline block takes its new tests there, until a pull request of its own moves the block to `foo/tests.rs`.
 
 ## Imports
 
