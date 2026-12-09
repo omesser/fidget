@@ -1,6 +1,8 @@
 //! The anchor window: a taskbar button that opens Settings.
 
+#[cfg(target_os = "windows")]
 use super::dev_flags;
+#[cfg(target_os = "windows")]
 use super::menu_action::quit_now;
 use super::settings_window::present_settings;
 
