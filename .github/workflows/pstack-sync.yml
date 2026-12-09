@@ -27,7 +27,7 @@ jobs:
       - name: Set up Node
         # The tests run here because a pull request opened with GITHUB_TOKEN
         # does not trigger PR Tests; the dispatched run reports on the branch.
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: 'lts/*'
 
