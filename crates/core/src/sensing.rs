@@ -39,41 +39,17 @@ impl Clock for SystemClock {
     }
 
     fn local_time(&self) -> (u8, u8, u8) {
-        system_local_time()
+        clock_parts(&jiff::ZonedDateTime::now())
     }
 }
 
-/// Local weekday, hour and minute on this machine. `std` has no civil clock,
-/// so libc `localtime_r` is the OS answer; the non-unix build reports UTC
-/// until a local clock exists there.
-#[cfg(unix)]
-fn system_local_time() -> (u8, u8, u8) {
-    // SAFETY: `time` and `localtime_r` write through pointers to locals that
-    // outlive the call, and both returns are checked before `tm` is read. Every
-    // field of `libc::tm` is an integer or a raw pointer, so all-zero is valid.
-    unsafe {
-        let mut t: libc::time_t = 0;
-        if libc::time(&mut t) == -1 {
-            return (0, 0, 0);
-        }
-        let mut tm = std::mem::zeroed::<libc::tm>();
-        if libc::localtime_r(&t, &mut tm).is_null() {
-            return (0, 0, 0);
-        }
-        (tm.tm_wday as u8, tm.tm_hour as u8, tm.tm_min as u8)
-    }
-}
-
-#[cfg(not(unix))]
-fn system_local_time() -> (u8, u8, u8) {
-    let secs = SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_secs();
-    let minutes = (secs / 60) % (24 * 60);
-    // 1970-01-01 was a Thursday.
-    let weekday = (secs / 86_400 + 4) % 7;
-    (weekday as u8, (minutes / 60) as u8, (minutes % 60) as u8)
+/// The `Clock::local_time` parts of `at`, in its own zone.
+fn clock_parts(at: &jiff::ZonedDateTime) -> (u8, u8, u8) {
+    (
+        at.weekday().to_sunday_zero_offset() as u8,
+        at.hour() as u8,
+        at.minute() as u8,
+    )
 }
 
 /// One read of desktop sensing.
@@ -224,6 +200,26 @@ impl Clock for FakeClock {
 mod tests {
     use super::*;
     use std::time::UNIX_EPOCH;
+
+    #[test]
+    fn the_clock_reads_the_local_weekday_hour_and_minute_not_utc() {
+        let utc_plus_two = jiff::tz::TimeZone::fixed(jiff::tz::offset(2));
+        let at = |utc: &str| {
+            utc.parse::<jiff::Timestamp>()
+                .unwrap()
+                .to_zoned_datetime(utc_plus_two.clone())
+        };
+        assert_eq!(
+            clock_parts(&at("2026-12-08T13:05:00Z")),
+            (2, 15, 5),
+            "13:05 UTC on a Tuesday is 15:05 at UTC+2"
+        );
+        assert_eq!(
+            clock_parts(&at("2026-12-05T23:30:00Z")),
+            (0, 1, 30),
+            "late Saturday in UTC is already Sunday, day 0, at UTC+2"
+        );
+    }
 
     fn source(frontmost: &str) -> FakeActivitySource {
         FakeActivitySource {
