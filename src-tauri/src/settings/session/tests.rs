@@ -4,7 +4,7 @@ use crate::completer;
 use crate::secrets::MemoryStore;
 use crate::settings::patch::{AiDraft, TextField};
 use crate::settings::tests::*;
-use crate::settings::{form, CompleterPatch, SAVE_STALLING};
+use crate::settings::{form, CompleterPatch};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
@@ -237,36 +237,6 @@ fn a_store_get_error_is_not_presented_as_unset() {
     assert!(!unset);
     assert!(empty.is_empty());
     assert!(no_error.is_empty());
-}
-
-#[test]
-fn a_slow_settings_save_does_not_block_the_frame_lock() {
-    let _order = settings_save_tests();
-    let settings = Arc::new(Mutex::new(Settings::default()));
-    let path = temp_path();
-    stall_the_save_of(&path);
-    let (tx, rx) = mpsc::channel();
-    let shared = Arc::clone(&settings);
-    let file = path.clone();
-    thread::spawn(move || {
-        let _ = tx.send(save_after_release(&shared, &file));
-    });
-    let until = Instant::now() + Duration::from_secs(5);
-    while !SAVE_STALLING.load(Ordering::SeqCst) {
-        assert!(Instant::now() < until, "the settings save never stalled");
-        thread::sleep(Duration::from_millis(10));
-    }
-    let started = Instant::now();
-    let guard = settings.lock().expect("settings");
-    let elapsed = started.elapsed();
-    drop(guard);
-    assert!(
-        elapsed < Duration::from_millis(500),
-        "the frame loop waited {:?} on the settings file",
-        elapsed
-    );
-    assert!(rx.recv_timeout(Duration::from_secs(4)).unwrap().is_ok());
-    let _ = std::fs::remove_file(&path);
 }
 
 #[test]

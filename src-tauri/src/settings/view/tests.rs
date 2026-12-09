@@ -1,9 +1,8 @@
 //! What the Settings window shows: rows, harness state and BYO snippets.
 use super::*;
-use crate::secrets::MemoryStore;
 use crate::settings::patch::{SettingsPatch, TextField};
 use crate::settings::tests::*;
-use crate::settings::{apply_with_store, Hotkey, DEFAULT_HIDE_HOTKEY};
+use crate::settings::{Hotkey, DEFAULT_HIDE_HOTKEY};
 
 /// The Command row names the same power requests the chat note does.
 #[cfg(windows)]
@@ -342,33 +341,6 @@ fn an_unusable_limit_shows_as_blank_so_the_placeholder_names_the_default() {
             );
         }
         std::env::remove_var(model::TIMEOUT_SECS);
-    });
-}
-
-/// The hover delay row saves through a patch, shows what the variable
-/// imposes, and reaches the overlay without a relaunch.
-#[test]
-fn the_hover_delay_round_trips_and_the_view_shows_the_env() {
-    model::tests::with_env(None, None, None, || {
-        let mut patch = SettingsPatch::default();
-        assert!(patch.set_text(TextField::HoverDelayMs, "800"));
-        let mut settings = Settings::default();
-        apply_with_store(&mut settings, &MemoryStore::new(), patch).unwrap();
-        assert_eq!(settings.hover_delay_ms, "800");
-        assert_eq!(
-            crate::hover_delay_ms(),
-            800,
-            "the overlay's next frame carries it"
-        );
-
-        let view = endpoint_view(&settings);
-        assert_eq!(view.variable_texts[form::HOVER_DELAY_MS_ID], "800");
-
-        std::env::set_var(crate::HOVER_DELAY_MS_VAR, "300");
-        let view = endpoint_view(&settings);
-        std::env::remove_var(crate::HOVER_DELAY_MS_VAR);
-        assert_eq!(view.variable_texts[form::HOVER_DELAY_MS_ID], "300");
-        dev_flags::seed(&Settings::default());
     });
 }
 
@@ -1235,15 +1207,4 @@ fn a_missing_first_party_cli_names_that_binary_not_npx() {
         !line.contains("bundle a Harness"),
         "should name the command, not 'a Harness', got {line:?}"
     );
-}
-
-fn endpoint_view(settings: &Settings) -> SettingsView {
-    SettingsView::from_parts(
-        settings,
-        None,
-        Vec::new(),
-        Vec::new(),
-        (false, String::new(), String::new()),
-        None,
-    )
 }

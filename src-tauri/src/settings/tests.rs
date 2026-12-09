@@ -1,6 +1,9 @@
 //! Settings, its file and Hotkey, and the fixtures the module tests share.
 use super::*;
+use crate::secrets::MemoryStore;
+use crate::{dev_flags, model};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc;
 use std::time::Instant;
 
 static NEXT: AtomicU64 = AtomicU64::new(0);
@@ -388,7 +391,7 @@ pub(super) fn endpoint_settings() -> Settings {
     }
 }
 
-pub(super) fn stall_the_save_of(path: &Path) {
+fn stall_the_save_of(path: &Path) {
     *SAVE_STALL
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(path.to_path_buf());
@@ -396,7 +399,7 @@ pub(super) fn stall_the_save_of(path: &Path) {
 
 /// The two save stalls share one slot and one stalling flag. Running them
 /// together would let one replace the stall the other is waiting on.
-pub(super) fn settings_save_tests() -> std::sync::MutexGuard<'static, ()> {
+fn settings_save_tests() -> std::sync::MutexGuard<'static, ()> {
     static ORDER: Mutex<()> = Mutex::new(());
     ORDER
         .lock()
@@ -596,4 +599,72 @@ fn unchecking_input_monitoring_clears_store_intent() {
         !settings.wants_consent(CapabilityId::InputMonitoring),
         "unchecking has to stop the tap even though macOS keeps the grant"
     );
+}
+
+#[test]
+fn a_slow_settings_save_does_not_block_the_frame_lock() {
+    let _order = settings_save_tests();
+    let settings = Arc::new(Mutex::new(Settings::default()));
+    let path = temp_path();
+    stall_the_save_of(&path);
+    let (tx, rx) = mpsc::channel();
+    let shared = Arc::clone(&settings);
+    let file = path.clone();
+    thread::spawn(move || {
+        let _ = tx.send(save_after_release(&shared, &file));
+    });
+    let until = Instant::now() + Duration::from_secs(5);
+    while !SAVE_STALLING.load(Ordering::SeqCst) {
+        assert!(Instant::now() < until, "the settings save never stalled");
+        thread::sleep(Duration::from_millis(10));
+    }
+    let started = Instant::now();
+    let guard = settings.lock().expect("settings");
+    let elapsed = started.elapsed();
+    drop(guard);
+    assert!(
+        elapsed < Duration::from_millis(500),
+        "the frame loop waited {:?} on the settings file",
+        elapsed
+    );
+    assert!(rx.recv_timeout(Duration::from_secs(4)).unwrap().is_ok());
+    let _ = std::fs::remove_file(&path);
+}
+
+/// The hover delay row saves through a patch, shows what the variable
+/// imposes, and reaches the overlay without a relaunch.
+#[test]
+fn the_hover_delay_round_trips_and_the_view_shows_the_env() {
+    model::tests::with_env(None, None, None, || {
+        let mut patch = SettingsPatch::default();
+        assert!(patch.set_text(TextField::HoverDelayMs, "800"));
+        let mut settings = Settings::default();
+        apply_with_store(&mut settings, &MemoryStore::new(), patch).unwrap();
+        assert_eq!(settings.hover_delay_ms, "800");
+        assert_eq!(
+            crate::hover_delay_ms(),
+            800,
+            "the overlay's next frame carries it"
+        );
+
+        let view = endpoint_view(&settings);
+        assert_eq!(view.variable_texts[form::HOVER_DELAY_MS_ID], "800");
+
+        std::env::set_var(crate::HOVER_DELAY_MS_VAR, "300");
+        let view = endpoint_view(&settings);
+        std::env::remove_var(crate::HOVER_DELAY_MS_VAR);
+        assert_eq!(view.variable_texts[form::HOVER_DELAY_MS_ID], "300");
+        dev_flags::seed(&Settings::default());
+    });
+}
+
+pub(super) fn endpoint_view(settings: &Settings) -> SettingsView {
+    SettingsView::from_parts(
+        settings,
+        None,
+        Vec::new(),
+        Vec::new(),
+        (false, String::new(), String::new()),
+        None,
+    )
 }
