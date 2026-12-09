@@ -141,7 +141,7 @@ function heroFrom(videoLine) {
   const out = join(scratch, "hero");
   const source = readFileSync(join(ROOT, "README.md"), "utf8")
     .replace(/^https:\/\/github\.com\/user-attachments\/.*$/gm, "")
-    .replace("## What It Does", `${videoLine}\n\n## What It Does`);
+    .replace("## What it does", `${videoLine}\n\n## What it does`);
   writeFileSync(readme, source);
   execFileSync("python3", [SCRIPT, "--readme", readme, "--out", out], { cwd: ROOT, stdio: "pipe" });
   return readFileSync(join(out, PAGE), "utf8");
@@ -296,7 +296,7 @@ test("the How it works section is a two-lane picture from the README", () => {
   const section = page.match(/<section id="how-it-works">([\s\S]*?)<\/section>/)?.[1];
   assert.ok(section, "the page has no How it works section");
   assert.match(section, /<h2>How it works<\/h2>/);
-  assert.match(section, /A pet first\. The AI is the part that makes it someone\./);
+  assert.match(section, /Fidget is a pet first\./);
   assert.ok(section.includes("<svg"), "the picture is not inline SVG");
   assert.ok(!/mermaid/i.test(section), "the section shipped mermaid");
   assert.ok(!/<script[^>]*(src="[^"]*mermaid|class="[^"]*mermaid)/i.test(page),
@@ -317,12 +317,12 @@ test("the How it works section is a two-lane picture from the README", () => {
 
   const sheets = section.match(/<dl class="how-sheet">([\s\S]*?)<\/dl>/g) ?? [];
   assert.equal(sheets.length, 2, "the section's captions are not two per-lane sheets");
-  assert.ok(sheets[0].includes("Walks, falls, lands, perches") && sheets[0].includes("Poke, throw, drag, summon."),
+  assert.ok(sheets[0].includes("Walking, falling, landing, and perching") && sheets[0].includes("Poke, throw, drag, and summon."),
     "lane 1's captions left the page");
-  assert.ok(sheets[1].includes("Who it is. A plain text file.") && sheets[1].includes("Your own twist, on top.")
-    && sheets[1].includes("Only if you say yes. Never pixels.") && sheets[1].includes("Wakes now and then")
-    && sheets[1].includes("nap, prowl, patrol…") && sheets[1].includes("A line")
-    && sheets[1].includes("attach over ACP on stdio") && sheets[1].includes("the Harness calls back over MCP")
+  assert.ok(sheets[1].includes("Who the character is, in a plain-text file.") && sheets[1].includes("Your own instructions, added on top.")
+    && sheets[1].includes("Only if you allow it. Never pixels.") && sheets[1].includes("Wakes up every so often")
+    && sheets[1].includes("Nap, prowl, patrol, and so on.") && sheets[1].includes("A line")
+    && sheets[1].includes("Fidget attaches to your agent over ACP on stdio") && sheets[1].includes("Your agent calls back into Fidget over MCP")
     && sheets[1].includes("Your agent"),
     "lane 2's captions left the page");
 
@@ -357,7 +357,7 @@ test("the How it works section is a two-lane picture from the README", () => {
     "a How it works script reached the network");
 
   assert.match(section, /<a href="design\.html">The full design →<\/a>/);
-  assert.match(section, /<p class="how-wake-lead">A sample of an opening wake and a later follow-up, not a live dump:<\/p>\s*<pre[^>]*>/);
+  assert.match(section, /<p class="how-wake-lead">Here's a made-up example of what the Director sees on its first wake and on a later one:<\/p>\s*<pre[^>]*>/);
   assert.match(section, /<pre[^>]*>[\s\S]*Opening wake/);
   assert.match(section, /<dl class="how-sheet">[\s\S]*?<\/dl>/);
 });
@@ -384,7 +384,7 @@ test("the Questions section is the README FAQ as details rows just above the foo
   assert.ok(section.includes('href="https://github.com/omesser/fidget#computer-use"'),
     "the screen answer lost its Computer Use link");
   assert.ok(section.includes('href="https://github.com/omesser/fidget#get-it"'),
-    "the install answer lost its Get It link");
+    "the install answer lost its Get it link");
 
   const after = page.slice(page.indexOf('<section id="faq">'));
   assert.ok(after.indexOf("</section>") < after.indexOf("<footer>")
