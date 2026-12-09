@@ -1,4 +1,4 @@
-//! The open Settings window's session: a draft applied to the Settings, the key
+//! The open Settings window's session: a patch applied to the Settings, the key
 //! store and the running Completer.
 
 use super::patch::SettingsPatch;
