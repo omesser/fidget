@@ -84,7 +84,7 @@ repos:
     # Shell formatting and check. The shfmt hook installs a prebuilt shfmt of
     # the version in its rev, so this file alone pins it, locally and in CI.
   - repo: https://github.com/scop/pre-commit-shfmt
-    rev: v3.14.1-1
+    rev: v3.15.0-1
     hooks:
       - id: shfmt
         args: ['-l', '-i', '2', '-ci', '-sr', '-w']
