@@ -7,38 +7,38 @@
         "bmo": {"line": "Watch this, watch this. I did that stunt on purpose. Wheee!"},
         "black-mage": {"line": "The hat stays on. Stunt's mine."},
         "cat": {"line": "I flew. Intentionally. You may clap."},
-        "trump": {"line": "I meant to do that. Greatest stunt in desktop history. Hollywood called. They lost."},
-        "buddy-bot": {"line": "Woo! Midair hero shot. I meant every spin."}
+        "trump": {"line": "I meant to do that. Best stunt in desktop history. Hollywood is calling, believe me."},
+        "buddy-bot": {"line": "Woo! Did you see that spin? Totally on purpose."}
       }
     },
     {
       "name": "Food critic", "match": "food critic", "wake": "You said: \"Leftover pizza.\"",
       "lines": {
-        "bmo": {"line": "This leftover pizza is a cold brave triangle whose cheese waited all night just to see you again."},
-        "black-mage": {"line": "A cold corpse of cheese and crust. I give it Fire-3. Hadoken.", "behavior": "ponder"},
-        "cat": {"line": "Yesterday's pizza, judged at noon: cold, shameless, still convinced it is dinner. I supervised. You're welcome.", "behavior": "remark"},
-        "trump": {"line": "Leftover pizza. Cold. Magnificent. A slice so great other lunches should be ashamed."},
-        "buddy-bot": {"line": "Leftover pizza: last night's legend, fridge-aged and still a little famous."}
+        "bmo": {"line": "Cold pizza! It waited in the fridge all night just for you. So brave."},
+        "black-mage": {"line": "Cold. Dead. A cheese corpse. I'd Fire-3 it, but then what would I eat?", "behavior": "ponder"},
+        "cat": {"line": "Cold pizza at noon. It still thinks it's dinner. I'll take the crust.", "behavior": "remark"},
+        "trump": {"line": "Leftover pizza. Cold, and still the best thing in that fridge. Believe me."},
+        "buddy-bot": {"line": "Cold pizza for lunch? Honestly, still a solid pick."}
       }
     },
     {
       "name": "Theatre critic", "match": "theatre critic", "needs": "Needs window names consent.", "wake": "Perched on Spotify, playing Dancing Queen.",
       "lines": {
-        "bmo": {"line": "A queen is dancing under me and I am the tiniest critic. Five stars. I mean every one."},
+        "bmo": {"line": "A queen is dancing right under me! Five stars. BMO is dancing too."},
         "black-mage": {"line": "They call her Dancing Queen. I call her kindling.", "behavior": "ponder"},
-        "cat": {"line": "They crowned a dancer. I am sitting on her. Curtain.", "behavior": "remark"},
-        "trump": {"line": "Dancing Queen. A glittering ABBA spectacular. Five stars. Greatest show this desktop has ever hosted.", "behavior": "settle"},
-        "buddy-bot": {"line": "Spotify unfurls Friday night like a sequined curtain, and Dancing Queen still owns the house.", "behavior": "settle"}
+        "cat": {"line": "They made a dancer queen. I'm sitting on her. Show's over.", "behavior": "remark"},
+        "trump": {"line": "Dancing Queen. ABBA. Five stars. Nobody writes songs like this anymore, nobody.", "behavior": "settle"},
+        "buddy-bot": {"line": "Dancing Queen on Spotify? Five stars. I'm bouncing along up here.", "behavior": "settle"}
       }
     },
     {
       "name": "Forecast", "match": "weather report", "wake": "You said: \"Three meetings, then the dentist.\"",
       "lines": {
-        "bmo": {"line": "Weather report. Three meeting-clouds stacked up. Then a dentist front. Your teeth are going on a quest. I will be right here.", "behavior": "report"},
+        "bmo": {"line": "Weather report! Three meeting clouds, then a dentist storm. BMO will hold your umbrella.", "behavior": "report"},
         "black-mage": {"line": "Overcast. Three meetings. Dentist later. Chance of fireball: high.", "behavior": "ponder"},
         "cat": {"line": "Cloudy with meetings. Dentist moving in. I remain.", "behavior": "remark"},
-        "trump": {"line": "Forecast: three meetings rolling in. Then the dentist. Very stormy Monday. Tremendous, if you like pain.", "behavior": "report"},
-        "buddy-bot": {"line": "Overcast with three meeting clouds. Then a sharp dentist front. Grey Monday, but I’m right here."}
+        "trump": {"line": "Three meetings, then the dentist. Very stormy day. Tremendous, if you like pain.", "behavior": "report"},
+        "buddy-bot": {"line": "Three meetings, then the dentist? Cloudy all day. I'll be right here."}
       }
     }
   ]
