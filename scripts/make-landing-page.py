@@ -83,7 +83,7 @@ RELEASES = f"{REPO}/releases"
 DOWNLOADS = (("macos", "_aarch64.dmg"), ("windows", "-setup.exe"), ("linux", ".AppImage"))
 COUNT = ("No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight",
          "Nine", "Ten", "Eleven", "Twelve")
-# README `- **Name.** caption` → slot suffix. Extras are Malformed. "Your fidget"
+# README `- **Name:** caption` → slot suffix. Extras are Malformed. "Your fidget"
 # is the sink the lanes feed: a name, no caption.
 HOW_NODES = {
     "Frame loop": "frame_loop",
@@ -244,7 +244,7 @@ def read_readme(text):
         if bullet:
             features.append((bullet.group(1), bullet.group(2)))
     if not features:
-        raise Malformed("README.md What it does lists no `- **Feature.** text` bullets")
+        raise Malformed("README.md What it does lists no `- **Feature:** text` bullets")
 
     harnesses = re.findall(
         r"<tr>\s*<td[^>]*>(?:(?!</td>).)*?<code>([^<]+)</code>\s*</td>",
@@ -1042,7 +1042,7 @@ def self_check():
         "a README with no What it does section built a page"
     assert "How it works" in (fails(readme.replace("## How it works", "## How it happens")) or ""), \
         "a README with no How it works section built a page"
-    assert fails(readme.replace("- **Director.** Wakes up every so often and decides what to do next.\n", "")), \
+    assert fails(readme.replace("- **Director:** Wakes up every so often and decides what to do next.\n", "")), \
         "a README that drops a How it works bullet built a page"
     assert fails(readme.replace('|"Fidget attaches to your agent over ACP on stdio"|', '|"stdio"|')), \
         "a mermaid that drops the ACP caption built a page"

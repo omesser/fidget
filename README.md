@@ -14,11 +14,11 @@
 
 # Fidget is a desktop pet that keeps you company, and pitches in when you ask
 
-A little character that lives on your screen. It walks around, naps, and chats with you, and it can help with whatever you're working on. Pick it up, throw it, poke it, or talk to it. Connect the AI agent you already use, like Claude Code or Codex, and your pet can do anything that agent can.
+A little character that lives on your screen. It walks around, naps, and chats with you, and it can help with whatever you're working on. Pick it up, throw it, poke it, or talk to it. Connect the AI agent you already use, like Claude Code or Codex, and your pet can do anything that an AI agent can!
 
-Every character has its own personality and habits.
+Every character has its own personality and habits, and a life of its own.
 
-The AI part is optional. Without it, your pet still walks, naps, and plays. It never reads window names without your permission, and it [never takes screenshots](#computer-use).
+The AI part is optional. Without it, your pet still walks, naps, and plays. With it, your pet comes to life: it talks with you, gets to know you, notices what you're working on, and does real work on your machine through your agent. It never reads window names without your permission, and it [never takes screenshots](#computer-use).
 
 https://github.com/user-attachments/assets/da8ab992-de5e-4d1e-89ab-95b5a6ec9fc5
 
@@ -32,15 +32,15 @@ Try the gestures in your browser: [Fidget Cues](https://omesser.github.io/fidget
 <sub>Buddy Bot hops off a terminal, lands on the next window, and flinches when you poke it.</sub>
 </p>
 
-- **Keeps you company.** It walks, naps, and reacts to your open windows. It works offline, with no AI account or subscription. Connect an AI and it can hold a real conversation and use tools.
-- **Pick a character, or make your own.** Each character has its own sprites, animations, and personality. The personality is a plain-text file and the rest is a short [manifest](./docs/DEVELOPMENT.md#character-packages), so you can edit any character. Make a new one, or [import one](./docs/DEVELOPMENT.md#importing-pets) from the [Pets Codex](https://petscodex.com/) and [Shimeji Shop](https://shimejishop.com/) galleries.
-- **Make it yours.** Give any fidget an Instance Prompt: your own instructions, added on top of its character's personality, that change how it reacts. [Give it an Instance Prompt](#give-it-an-instance-prompt) has examples.
-- **Helps out.** Double-click it to chat with the agent you already use (Claude Code, Codex, Cursor, or any ACP [harness](#harness-support)). The agent can do real work on your machine, and your fidget answers with words and moves.
-- **Remembers you.** It uses your agent's own memory, so it remembers you between sessions. [Harness support](#harness-support) lists which agents have memory.
-- **Knows what you're up to.** With [your permission](#computer-use), it reads window titles and app names so its chatter fits what you're doing. **It never takes screenshots or reads screen pixels.**
-- **Stays out of your way.** It fades out when an app goes fullscreen, and a hotkey hides it until you bring it back.
-- **Keeps your computer awake.** Click the cup in the chat header, or choose Caffeinate from the menu, and your computer won't sleep until you turn it off or quit Fidget. On Linux, Fidget asks systemd-logind or elogind, and the desktop's screen saver. Without systemd-logind or elogind, the cup is disabled and says why.
-- **Small and native.** Fidget is written in Rust on [Tauri](https://tauri.app/) and uses the webview your OS already has instead of bundling Chromium. The Windows installer is under 10 MB, and the macOS disk image and the `.deb` are each under 15 MB. The AppImage bundles its own WebKitGTK, so it's bigger.
+- **Keeps you company:** It walks, naps, and reacts to your open windows. It works offline, with no AI account or subscription. Connect an AI and it comes to life, with real conversation and tool use.
+- **Pick a character, or make your own:** Each character has its own sprites, animations, and personality. The personality is a plain-text file and the rest is a short [manifest](./docs/DEVELOPMENT.md#character-packages), so you can edit any character. Make a new one, or [import one](./docs/DEVELOPMENT.md#importing-pets) from the [Pets Codex](https://petscodex.com/) and [Shimeji Shop](https://shimejishop.com/) galleries.
+- **Make it yours:** Give any fidget an Instance Prompt: your own instructions, added on top of its character's personality, that change how it reacts. [Give it an Instance Prompt](#give-it-an-instance-prompt) has examples.
+- **Helps out:** Double-click it to chat, and connect it with the agent you already use (Claude Code, Codex, Cursor, or any ACP [harness](#harness-support)). The agent can do real work on your machine, and your fidget answers with words and moves.
+- **Gets to know you:** It uses your agent's own memory, so it knows who you are from one session to the next. [Harness support](#harness-support) lists which agents have memory.
+- **Knows what you're up to:** With [your permission](#computer-use), it reads window titles and app names so its chatter fits what you're doing. **It never takes screenshots or reads screen pixels** ([privacy details](#does-it-read-my-screen)).
+- **Stays out of your way:** It fades out when an app goes fullscreen, when you ask it to, or with a hotkey that hides it until you call it back.
+- **Keeps your computer awake:** Click the coffee cup in the chat header, or choose Caffeinate from the menu, and your computer won't sleep until you turn it off or quit Fidget. On Linux, Fidget uses systemd-logind or elogind, and the desktop's screen saver. On Windows, it sets a system power request, the same way a video player keeps the screen on.
+- **Small, fast and native:** Fidget is written in Rust on [Tauri](https://tauri.app/) and uses the webview your OS already has instead of bundling Chromium. The Windows installer is under 10 MB, and the macOS disk image and the `.deb` are each under 15 MB. The AppImage bundles its own WebKitGTK, so it's bigger.
 
 ## Characters
 
@@ -182,18 +182,18 @@ In Settings → AI, choose who answers. Under AI source, pick `Harness · claude
 </tr>
 </table>
 
-- **Poke.** Click once. It reacts, then goes back to what it was doing.
-- **Summon.** Double-click to open a chat window for that fidget.
-- **Pick up.** Click and drag. The spot you grabbed stays under your pointer.
-- **Throw.** Let go while you're still moving. It flies in an arc and lands.
-- **Perch.** Let it settle on the top edge of a window. Drag slowly to ride along, or fling to drop it.
-- **Possess.** Take over the keyboard and drive it yourself ([Possess it](#possess-it)).
-- **Hide.** Press Control-Option-Command-B to hide or show it right away. You can change the hotkey in Settings.
-- **Fullscreen.** It fades out when an app goes fullscreen, and comes back when you leave fullscreen.
+- **Poke:** Click once. It reacts, then goes back to what it was doing.
+- **Summon:** Double-click to open a chat window for that fidget.
+- **Pick up:** Click and drag. The spot you grabbed stays under your pointer.
+- **Throw:** Let go while you're still moving. It flies in an arc and lands.
+- **Perch:** Let it settle on the top edge of a window. Drag slowly to ride along, or fling to drop it.
+- **Possess:** Take over the keyboard and drive it yourself ([Possess it](#possess-it)).
+- **Hide:** Press Control-Option-Command-B to hide or show it right away. You can change the hotkey in Settings.
+- **Fullscreen:** It fades out when an app goes fullscreen, and comes back when you leave fullscreen.
 
 ### Possess it
 
-Drive your fidget with the keyboard, like a platform game on your desktop. Choose **Possess** from the menu. Space charges a jump. If you click somewhere else, it pauses until you click Focus. Press Escape to let go. The Director only learns that it was possessed and released, so it comes to dazed.
+Drive your fidget with the keyboard, like a platform game on your desktop. Choose **Possess** from the menu. Space charges a jump. If you click somewhere else, it pauses until you click Focus. Press Escape to let go. The Director only learns that it was possessed and released, not about what happened during possession, so it comes to dazed.
 
 <table>
 <tr>
@@ -204,10 +204,15 @@ Drive your fidget with the keyboard, like a platform game on your desktop. Choos
 
 ### Talk to it
 
-Double-click a fidget to open its chat window. Your messages go into the same
-conversation that decides what it does on your desktop, so it answers with
-words and a Behavior, not only text. Things it says on its own show up here
-too, labeled with what it was reacting to.
+For a quick word, rest your pointer on a fidget. A small "talk to me" field
+opens above it. Type a line and press Enter, and the answer shows up in a speech
+bubble over its head.
+
+For a longer talk, double-click a fidget to open its chat window. Your messages
+go into the same conversation that decides what it does on your desktop, so it
+answers with words and a Behavior, not only text. Its replies show in the chat
+and in the speech bubble. Things it says on its own show up here too, labeled
+with what it was reacting to.
 
 <table>
 <tr>
@@ -227,8 +232,8 @@ An Instance Prompt is your own instructions for one fidget, added on top of its 
 
 The examples below need:
 
-- **An AI.** Connect a [Harness](#harness-support) or a Model API. Three of the four examples need nothing else.
-- **Permission to read window names.** Only the theatre critic example needs it. Turn on **Window and application names** in Settings → Privacy. Fidget then reads app names and window titles only, never pixels, and it [never takes screenshots](#computer-use).
+- **An AI:** Connect a [Harness](#harness-support) or a Model API. Three of the four examples need nothing else.
+- **Permission to read window names:** Only the theatre critic example needs it. Turn on **Window and application names** in Settings → Privacy. Fidget then reads app names and window titles only, never pixels, and it [never takes screenshots](#computer-use).
 
 | Paste and edit | What happens |
 |---|---|
@@ -266,20 +271,20 @@ flowchart LR
 
 ### Always on. No AI needed.
 
-- **Frame loop.** Walking, falling, landing, and perching, every frame, on your machine.
-- **You.** Poke, throw, drag, and summon.
+- **Frame loop:** Walking, falling, landing, and perching, every frame, on your machine.
+- **You:** Poke, throw, drag, and summon.
 
 ### Optional: the Director
 
-- **Personality.** Who the character is, in a plain-text file.
-- **Instance Prompt.** Your own instructions, added on top.
-- **Window titles.** Only if you allow it. Never pixels.
-- **Director.** Wakes up every so often and decides what to do next.
-- **A Behavior.** Nap, prowl, patrol, and so on.
-- **A line.** Something it says, in character.
-- **Your agent.** The AI agent you already use. Attach it, and your fidget can talk and use tools.
-- **ACP.** Fidget attaches to your agent over ACP on stdio.
-- **MCP.** Your agent calls back into Fidget over MCP.
+- **Personality:** Who the character is, in a plain-text file.
+- **Instance Prompt:** Your own instructions, added on top.
+- **Window titles:** Only if you allow it. Never pixels.
+- **Director:** Wakes up every so often and decides what to do next.
+- **A Behavior:** Nap, prowl, patrol, and so on.
+- **A line:** Something it says, in character.
+- **Your agent:** The AI agent you already use. Attach it, and your fidget can talk and use tools.
+- **ACP:** Fidget attaches to your agent over ACP on stdio.
+- **MCP:** Your agent calls back into Fidget over MCP.
 
 Here's a made-up example of what the Director sees on its first wake and on a later one:
 
@@ -443,11 +448,11 @@ What works today on each OS.
 
 Notes on the degraded cells:
 
-1. **Linux desktop panels.** As on Windows, Fidget finds desktop panels from each display's work area. A bottom panel is the floor, a side panel is a wall, and a top panel is the ceiling. If the window manager publishes no work area per monitor (xfwm4), Fidget ignores desktop panels on displays other than the primary. Tracked in [#1300](https://github.com/omesser/fidget/issues/1300).
-2. **Windows Dock/panel.** Fidget reads the taskbar from the work area as a strip across the whole edge, not its exact bounds. Windows has no API like macOS's `CoreDockGetRect`.
-3. **Windows fullscreen.** Fidget fades for true fullscreen and for borderless windows that fill the screen. Apps with non-standard fullscreen, or that leave gaps, may not trigger the fade.
-4. **Linux Capturable.** Your fidget always shows up in screen captures. Linux has no API to hide a window from capture tools ([ADR-0024](./docs/adr/0024-capturable-by-default.md)).
-5. **Linux fullscreen.** On X11, every app works. On XWayland under Mutter or KWin, native Wayland apps going fullscreen don't trigger the fade or move, but XWayland apps still do. On pure Wayland without XWayland, nothing triggers the fade or move, because there are no XWayland apps and native Wayland apps don't trigger it ([#1369](https://github.com/omesser/fidget/issues/1369), [#1360](https://github.com/omesser/fidget/issues/1360)).
+1. **Linux desktop panels:** As on Windows, Fidget finds desktop panels from each display's work area. A bottom panel is the floor, a side panel is a wall, and a top panel is the ceiling. If the window manager publishes no work area per monitor (xfwm4), Fidget ignores desktop panels on displays other than the primary. Tracked in [#1300](https://github.com/omesser/fidget/issues/1300).
+2. **Windows Dock/panel:** Fidget reads the taskbar from the work area as a strip across the whole edge, not its exact bounds. Windows has no API like macOS's `CoreDockGetRect`.
+3. **Windows fullscreen:** Fidget fades for true fullscreen and for borderless windows that fill the screen. Apps with non-standard fullscreen, or that leave gaps, may not trigger the fade.
+4. **Linux Capturable:** Your fidget always shows up in screen captures. Linux has no API to hide a window from capture tools ([ADR-0024](./docs/adr/0024-capturable-by-default.md)).
+5. **Linux fullscreen:** On X11, every app works. On XWayland under Mutter or KWin, native Wayland apps going fullscreen don't trigger the fade or move, but XWayland apps still do. On pure Wayland without XWayland, nothing triggers the fade or move, because there are no XWayland apps and native Wayland apps don't trigger it ([#1369](https://github.com/omesser/fidget/issues/1369), [#1360](https://github.com/omesser/fidget/issues/1360)).
 
 The full investigation is in [`docs/research/platform-support-degraded-cells.md`](./docs/research/platform-support-degraded-cells.md).
 
