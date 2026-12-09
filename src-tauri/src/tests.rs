@@ -1,3 +1,4 @@
+#[cfg(not(target_os = "macos"))]
 mod anchor_window;
 mod chat_window;
 mod instances;

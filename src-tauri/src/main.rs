@@ -27,6 +27,7 @@
 #[cfg_attr(not(unix), allow(dead_code))]
 mod acp_wire;
 mod action_log;
+#[cfg(not(target_os = "macos"))]
 mod anchor_window;
 mod caffeinate;
 mod character_import;
@@ -67,6 +68,7 @@ mod settings_window;
 mod tool_content;
 mod tray;
 
+#[cfg(not(target_os = "macos"))]
 use anchor_window::*;
 use chat_surface::{
     Settled, CHAT_ELICITATION_EVENT, CHAT_EVENT, CHAT_HEARD_EVENT, CHAT_OPENING_EVENT,
