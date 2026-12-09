@@ -240,7 +240,7 @@ def read_readme(text):
 
     features = []
     for line in section(found, "What it does"):
-        bullet = re.match(r"- \*\*(.+?)[:.]\*\* (.+)", line)
+        bullet = re.match(r"- \*\*(.+?):\*\* (.+)", line)
         if bullet:
             features.append((bullet.group(1), bullet.group(2)))
     if not features:
@@ -344,7 +344,7 @@ def read_how(text, found):
 
     nodes = {}
     for line in body:
-        bullet = re.match(r"- \*\*(.+?)[:.]\*\* (.+)", line)
+        bullet = re.match(r"- \*\*(.+?):\*\* (.+)", line)
         if not bullet:
             continue
         name, caption = bullet.group(1), bullet.group(2)
@@ -1089,7 +1089,7 @@ def self_check():
     assert 5 <= len(words["faq"]) <= 10, f"the README FAQ asks {len(words['faq'])} questions, not 5 to 10"
     how = words["how"]
     assert how["sub"] == ("Fidget is a pet first. Everything it does on screen runs on your machine, with no AI. "
-                          "Connect an AI, and it can talk and decide what to do next.")
+                          "Connect an AI, and it can talk and steer what it does next.")
     assert how["lanes"]["always"] == "Always on. No AI needed."
     assert how["lanes"]["director"] == "Optional: the Director"
     assert how["nodes"]["fidget"] == ""

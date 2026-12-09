@@ -18,7 +18,7 @@ A little character that lives on your screen. It walks around, naps, and chats w
 
 Every character has its own personality and habits, and a life of its own.
 
-The AI part is optional. Without it, your pet still walks, naps, and plays. With it, your pet comes to life: it talks with you, gets to know you, notices what you're working on, and does real work on your machine through your agent. It never reads window names without your permission, and it [never takes screenshots](#computer-use).
+The AI part is optional. Without it, your pet still walks, naps, and plays. With it, your pet comes to life: it talks with you, gets to know you, notices what you're working on, and does real work on your machine through your agent. It never reads window titles or app names without your permission, and it [never takes screenshots](#computer-use).
 
 https://github.com/user-attachments/assets/da8ab992-de5e-4d1e-89ab-95b5a6ec9fc5
 
@@ -194,7 +194,7 @@ In Settings → AI, choose who answers. Under AI source, pick `Harness · claude
 
 ### Possess it
 
-Drive your fidget with the keyboard, like a platform game on your desktop. Choose **Possess** from the menu. Space charges a jump. If you click somewhere else, it pauses until you click Focus. Press Escape to let go. The Director only learns that it was possessed and released, not about what happened during possession, so it comes to dazed.
+Drive your fidget with the keyboard, like a platform game on your desktop. Choose **Possess** from the menu. Space charges a jump. If you click somewhere else, it pauses until you click Focus. Press Escape to let go. The Director only learns that it was possessed and released, not about what happened during possession, so it comes to, dazed.
 
 <table>
 <tr>
@@ -281,7 +281,7 @@ normally. Nothing is left holding it awake.
 
 ## How it works
 
-Fidget is a pet first. Everything it does on screen runs on your machine, with no AI. Connect an AI, and it can talk and decide what to do next.
+Fidget is a pet first. Everything it does on screen runs on your machine, with no AI. Connect an AI, and it can talk and steer what it does next.
 
 ```mermaid
 flowchart LR
