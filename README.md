@@ -269,11 +269,11 @@ it keeps awake.
 <sub>The cup lights up in the chat header, and Chat says what it keeps awake.</sub>
 </p>
 
-Settings → Caffeinate picks what to keep awake: the display, idle sleep, the
-disk, and the system. All four are on by default.
+Settings → Caffeinate picks what to keep awake: the display, idle sleep, and the
+system. macOS adds the disk. Every option is on by default.
 
 - **macOS:** Fidget runs Apple's `caffeinate` command, `caffeinate -dims` with every option on.
-- **Linux:** Fidget takes a systemd-logind or elogind inhibitor, and asks the desktop's screen saver to stay off. Without systemd-logind or elogind, the cup is disabled and says why.
+- **Linux:** Fidget takes a systemd-logind or elogind inhibitor, and asks the desktop's screen saver to stay off. If none of systemd-logind, elogind, or a desktop screen saver service answers, the cup is disabled and says why.
 - **Windows:** Fidget sets display and system power requests, the same way a video player keeps the screen on. `powercfg /requests` lists them under `fidget.exe`.
 
 If Fidget crashes or you force it to quit, your computer goes back to sleeping
