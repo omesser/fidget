@@ -1,0 +1,573 @@
+//! Probing the launcher, process groups, interrupts and Windows stand-ins.
+use super::*;
+
+/// Provider login stays inherited; only scoped MCP transport or approval
+/// configuration is added to child environments.
+#[test]
+fn child_command_passes_only_scoped_env_and_no_bare() {
+    for name in [
+        "claude",
+        "codex",
+        "copilot",
+        "cursor-agent",
+        "goose",
+        "grok",
+        "hermes",
+        "opencode",
+        "pi",
+        "antigravity",
+    ] {
+        let launch = launch(Some(name)).unwrap();
+        let endpoint_was_served = crate::mcp_http::endpoint().is_some();
+        let inline_config = std::env::var("OPENCODE_CONFIG_CONTENT").ok();
+        let codex_config = launch.codex_mcp_config();
+        let command = launch.command(&tmp_attach(), true, None, true);
+        let mut env: Vec<_> = command
+            .get_envs()
+            .map(|(key, _)| key.to_string_lossy().into_owned())
+            .collect();
+        env.sort();
+        // The memory switches are pinned in memory_toggle_sets_each_harness_switch.
+        env.retain(|key| {
+            !matches!(
+                key.as_str(),
+                "CLAUDE_CODE_DISABLE_AUTO_MEMORY" | "GROK_MEMORY"
+            )
+        });
+        if name == "pi" {
+            let expected = vec![
+                fidget_mcp_server::TOKEN_VAR.to_string(),
+                fidget_mcp_server::URL_VAR.to_string(),
+            ];
+            if endpoint_was_served {
+                assert_eq!(env, expected);
+            } else {
+                assert!(env.is_empty() || env == expected);
+            }
+        } else if name == "codex" {
+            let sent = command
+                .get_envs()
+                .find(|(key, _)| *key == "CODEX_CONFIG")
+                .and_then(|(_, value)| value)
+                .and_then(|value| value.to_str())
+                .map(|value| serde_json::from_str::<Value>(value).unwrap());
+            // Another test may serve the endpoint between the two reads,
+            // so the command's own token says which shape it took.
+            if env.iter().any(|key| key == fidget_mcp_server::TOKEN_VAR) {
+                assert_eq!(env, ["CODEX_CONFIG", fidget_mcp_server::TOKEN_VAR]);
+                let (config, _) = codex_config.or_else(|| launch.codex_mcp_config()).unwrap();
+                let config: Value = serde_json::from_str(&config).unwrap();
+                assert_eq!(sent.unwrap()["mcp_servers"], config["mcp_servers"]);
+            } else {
+                assert_eq!(env, ["CODEX_CONFIG"]);
+                assert!(sent.unwrap().get("mcp_servers").is_none());
+            }
+        } else if name == "opencode" {
+            let expected = endpoint_was_served
+                .then(|| opencode_fidget_permissions(inline_config.as_deref()))
+                .flatten();
+            let expected_env: Vec<String> = if expected.is_some() {
+                vec!["OPENCODE_CONFIG_CONTENT".into()]
+            } else {
+                Vec::new()
+            };
+            assert_eq!(env, expected_env);
+            if let Some(expected) = expected {
+                assert_eq!(
+                    command
+                        .get_envs()
+                        .next()
+                        .and_then(|(_, value)| value)
+                        .and_then(|value| value.to_str()),
+                    Some(expected.as_str())
+                );
+            }
+        } else {
+            assert!(env.is_empty(), "{name} sets {env:?}");
+        }
+        assert_eq!(command.get_current_dir(), Some(Path::new("/tmp")));
+        assert!(
+            !launch.argv.iter().any(|arg| arg == "--bare"),
+            "{name} passes --bare"
+        );
+        assert!(!launch
+            .argv
+            .iter()
+            .any(|arg| arg.contains("CLAUDE_CONFIG_DIR") || arg.contains("ANTHROPIC_API_KEY")));
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_hold_ends_when_the_leaf_opens_the_fifo_or_at_the_bound() {
+    let fifo = std::env::temp_dir().join(format!("fidget-hold-{}", uuid::Uuid::new_v4()));
+    assert!(Command::new("mkfifo")
+        .arg(&fifo)
+        .status()
+        .unwrap()
+        .success());
+
+    let started = Instant::now();
+    assert!(!hold(&fifo, Duration::from_millis(300)));
+    assert!(started.elapsed() >= Duration::from_millis(300));
+
+    let leaf = fifo.clone();
+    thread::spawn(move || {
+        thread::sleep(Duration::from_millis(200));
+        // What `exec 3<> fifo` does: it never blocks, with or without a reader.
+        let open = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(leaf);
+        thread::sleep(Duration::from_secs(5));
+        drop(open);
+    });
+    let started = Instant::now();
+    assert!(hold(&fifo, Duration::from_secs(3)));
+    let took = started.elapsed();
+    assert!(took >= Duration::from_millis(200), "{took:?}");
+    assert!(took < Duration::from_secs(2), "{took:?}");
+    let _ = std::fs::remove_file(&fifo);
+}
+
+/// Production change that would fail this. The child stays in the app's
+/// process group, so Ctrl+C SIGINTs Claude's adapter and it dumps
+/// `Query closed before response received` on the way down.
+#[cfg(unix)]
+#[test]
+fn the_harness_child_is_not_in_the_app_process_group() {
+    let launch = Launch {
+        name: "sleep".into(),
+        argv: vec!["/bin/sleep".into(), "8".into()],
+    };
+    let mut command = launch.command(&tmp_attach(), false, Some(InterruptOwned::for_test()), true);
+    command.stdout(std::process::Stdio::null());
+    command.stderr(std::process::Stdio::null());
+    let mut child = command.spawn().expect("sleep");
+    let child_pgid = pgid_of(child.id()).expect("child pgid");
+    let app_pgid = pgid_of(std::process::id()).expect("app pgid");
+    let _ = child.kill();
+    let _ = child.wait();
+    assert_ne!(
+        child_pgid, app_pgid,
+        "Ctrl+C in the terminal would SIGINT the Harness"
+    );
+}
+
+/// Nothing in this binary catches Ctrl+C, so the production path has to
+/// leave the child where a terminal Ctrl+C still reaches it.
+#[cfg(unix)]
+#[test]
+fn an_unowned_interrupt_leaves_the_child_in_the_app_group() {
+    let launch = Launch {
+        name: "sleep".into(),
+        argv: vec!["/bin/sleep".into(), "8".into()],
+    };
+    let mut command = launch.command(&tmp_attach(), false, None, true);
+    command.stdout(std::process::Stdio::null());
+    command.stderr(std::process::Stdio::null());
+    let mut child = command.spawn().expect("sleep");
+    let child_pgid = pgid_of(child.id()).expect("child pgid");
+    let app_pgid = pgid_of(std::process::id()).expect("app pgid");
+    let _ = child.kill();
+    let _ = child.wait();
+    assert_eq!(
+        child_pgid, app_pgid,
+        "a failed ctrlc handler must not orphan a tree Ctrl+C can no longer reap"
+    );
+}
+
+/// A refused handler reaps nothing, so a child spawned after it must stay
+/// where Ctrl+C still reaches it.
+#[cfg(unix)]
+#[test]
+fn a_failed_interrupt_install_leaves_the_child_in_the_app_group() {
+    FAIL_INTERRUPT_INSTALL.store(true, Ordering::SeqCst);
+    forget_interrupt();
+    assert!(
+        own_interrupt(|| {}).is_none(),
+        "a refused handler claimed the interrupt"
+    );
+    let interrupt = owned_interrupt();
+    assert!(
+        interrupt.is_none(),
+        "a refused handler left a witness Session could mint"
+    );
+    let launch = Launch {
+        name: "sleep".into(),
+        argv: vec!["/bin/sleep".into(), "8".into()],
+    };
+    let mut command = launch.command(&tmp_attach(), false, interrupt, true);
+    command.stdout(std::process::Stdio::null());
+    command.stderr(std::process::Stdio::null());
+    let mut child = command.spawn().expect("sleep");
+    let child_pgid = pgid_of(child.id()).expect("child pgid");
+    let app_pgid = pgid_of(std::process::id()).expect("app pgid");
+    let _ = child.kill();
+    let _ = child.wait();
+    assert_eq!(
+        child_pgid, app_pgid,
+        "a failed ctrlc handler must not orphan a tree Ctrl+C can no longer reap"
+    );
+}
+
+/// `kill_harness_tree` SIGKILLs a group without checking whose it is, so a
+/// child that never left ours takes this process with it. Asserted through
+/// the predicate. Calling it on our group would SIGKILL this test binary.
+#[cfg(unix)]
+#[test]
+fn our_own_group_is_never_killable() {
+    let shared = sleep_pgid(false);
+    let isolated = sleep_pgid(true);
+    assert_eq!(
+        Some(shared),
+        pgid_of(std::process::id()),
+        "the unisolated child under test has to share our group"
+    );
+    assert!(
+        !crate::acp_wire::killable_group(shared as libc::pid_t),
+        "SIGKILLing this group would take the probe, cargo test and the shell with it"
+    );
+    assert!(
+        crate::acp_wire::killable_group(isolated as libc::pid_t),
+        "an isolated child's group is the one kill_harness_tree exists to reap"
+    );
+}
+
+/// `killpg(0)` is our group, and a negative id is not a group.
+#[cfg(unix)]
+#[test]
+fn killable_group_refuses_our_own_group() {
+    let ours = unsafe { libc::getpgrp() };
+    assert!(!crate::acp_wire::killable_group(ours));
+    let other: libc::pid_t = if ours == 1 { 2 } else { 1 };
+    assert!(crate::acp_wire::killable_group(other));
+    assert!(!crate::acp_wire::killable_group(0));
+    assert!(!crate::acp_wire::killable_group(-1));
+}
+
+#[cfg(unix)]
+#[test]
+fn shutdown_kills_the_harness_process_group() {
+    let launch = Launch {
+        name: "shell".into(),
+        argv: vec![
+            "/bin/sh".into(),
+            "-c".into(),
+            // TERM as well as HUP: a SIGTERM kill would leave the grandchild running.
+            r#"trap "" HUP TERM; sleep 30 & wait"#.into(),
+        ],
+    };
+    let mut command = launch.command(&tmp_attach(), false, Some(InterruptOwned::for_test()), true);
+    command.stdout(std::process::Stdio::null());
+    command.stderr(std::process::Stdio::null());
+    let mut child = command.spawn().expect("sh");
+    let pgid = pgid_of(child.id()).expect("child pgid");
+    let members = wait_for_group_members(pgid, 2);
+    crate::acp_wire::kill_harness_tree(child.id());
+    let _ = child.kill();
+    let _ = child.wait();
+    let until = Instant::now() + Duration::from_millis(500);
+    let lingering = loop {
+        let still: Vec<_> = members
+            .iter()
+            .copied()
+            .filter(|&pid| still_running(pid))
+            .collect();
+        if still.is_empty() || Instant::now() >= until {
+            break still;
+        }
+        thread::sleep(Duration::from_millis(20));
+    };
+    assert!(
+        lingering.is_empty(),
+        "grandchildren survived a direct kill: {lingering:?}"
+    );
+}
+
+#[test]
+fn probe_missing_launcher() {
+    let launch = Launch {
+        name: "nope".into(),
+        argv: vec!["/nonexistent/fidget-no-such-harness".into()],
+    };
+    match probe_launcher(&launch) {
+        ProbeOutcome::NotFound => {}
+        other => panic!("expected NotFound, got {other:?}"),
+    }
+}
+
+#[test]
+fn probe_launcher_exits_nonzero() {
+    let launch = Launch {
+        name: "false".into(),
+        argv: vec!["false".into()],
+    };
+    match probe_launcher(&launch) {
+        ProbeOutcome::Unhealthy(failure) => {
+            assert_eq!(failure.command.as_deref(), Some("false --version"));
+            assert!(failure.reason.starts_with("exited with"), "{failure:?}");
+        }
+        other => panic!("expected Unhealthy, got {other:?}"),
+    }
+}
+
+#[test]
+fn probe_healthy_launcher() {
+    let launch = Launch {
+        name: "echo".into(),
+        argv: vec!["echo".into()],
+    };
+    match probe_launcher(&launch) {
+        ProbeOutcome::Healthy => {}
+        other => panic!("expected Healthy, got {other:?}"),
+    }
+}
+
+#[test]
+fn npx_presets_probe_npx() {
+    for preset in ["claude", "codex", "pi"] {
+        let launch = launch(Some(preset)).unwrap();
+        assert_eq!(launch.version_flag(), "--version");
+        assert_eq!(launch.argv[0], "npx", "preset {preset} should probe npx");
+    }
+}
+
+#[test]
+fn first_party_clis_probe_themselves() {
+    for preset in [
+        "copilot",
+        "cursor-agent",
+        "grok",
+        "goose",
+        "hermes",
+        "opencode",
+    ] {
+        let launch = launch(Some(preset)).unwrap();
+        assert_eq!(launch.version_flag(), "--version");
+        assert_eq!(
+            launch.argv[0], preset,
+            "preset {preset} should probe its own binary"
+        );
+    }
+}
+
+#[test]
+fn antigravity_probes_with_help() {
+    let launch = launch(Some("antigravity")).unwrap();
+    assert_eq!(launch.version_flag(), "--help");
+}
+
+#[test]
+fn probe_timeout() {
+    let dir = std::env::temp_dir().join(format!("fidget-probe-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&dir).unwrap();
+
+    #[cfg(unix)]
+    let script = {
+        use std::os::unix::fs::PermissionsExt;
+        let path = dir.join("slow-launcher.sh");
+        std::fs::write(&path, "#!/bin/sh\nsleep 2\n").unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        path
+    };
+
+    #[cfg(windows)]
+    let script = {
+        let path = dir.join("slow-launcher.bat");
+        // Not `timeout`: CI's PATH finds GNU coreutils' first, and Windows'
+        // own exits at once when stdin is redirected, as the probe's is.
+        std::fs::write(&path, "@echo off\nping -n 3 127.0.0.1 >nul\n").unwrap();
+        path
+    };
+
+    let launch = Launch {
+        name: "timeout-fixture".into(),
+        argv: vec![script.to_string_lossy().to_string()],
+    };
+    match probe_launcher_within(&launch, Duration::from_millis(100)) {
+        ProbeOutcome::Unhealthy(failure) => {
+            assert_eq!(failure.reason, "timed out after 0.1s");
+        }
+        other => panic!("expected Unhealthy from timeout, got {other:?}"),
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_timed_out_probe_kills_the_launcher_and_what_it_started() {
+    let dir = std::env::temp_dir().join(format!("fidget-probe-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let marker = dir.join("survived");
+
+    // A grandchild writes the marker after a pause. It can only write it
+    // if the timeout left it running.
+    #[cfg(unix)]
+    let script = {
+        use std::os::unix::fs::PermissionsExt;
+        let path = dir.join("hung-launcher.sh");
+        let body = format!(
+            "#!/bin/sh\n(sleep 2; touch '{}') &\nwait\n",
+            marker.display()
+        );
+        std::fs::write(&path, body).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        path
+    };
+
+    #[cfg(windows)]
+    let script = {
+        let path = dir.join("hung-launcher.bat");
+        let body = format!(
+            "@echo off\r\ncmd /c \"ping -n 3 127.0.0.1 >nul & echo x > \"{}\"\"\r\n",
+            marker.display()
+        );
+        std::fs::write(&path, body).unwrap();
+        path
+    };
+
+    let launch = Launch {
+        name: "hung-fixture".into(),
+        argv: vec![script.to_string_lossy().to_string()],
+    };
+    assert!(matches!(
+        probe_launcher_within(&launch, Duration::from_millis(300)),
+        ProbeOutcome::Unhealthy(_)
+    ));
+    thread::sleep(Duration::from_secs(4));
+    assert!(
+        !marker.exists(),
+        "the launcher's child outlived the probe's timeout"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn probe_no_output() {
+    let dir = std::env::temp_dir().join(format!("fidget-probe-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&dir).unwrap();
+
+    #[cfg(unix)]
+    let script = {
+        use std::os::unix::fs::PermissionsExt;
+        let path = dir.join("no-output.sh");
+        std::fs::write(&path, "#!/bin/sh\nexit 0\n").unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        path
+    };
+
+    #[cfg(windows)]
+    let script = {
+        let path = dir.join("no-output.bat");
+        std::fs::write(&path, "@echo off\nexit /b 0\n").unwrap();
+        path
+    };
+
+    let launch = Launch {
+        name: "no-output".into(),
+        argv: vec![script.to_string_lossy().to_string()],
+    };
+    // Its own new script queues at the same first-exec gate, so the budget
+    // is generous. A timeout here is not what this test asserts.
+    match probe_launcher_within(&launch, Duration::from_secs(30)) {
+        ProbeOutcome::Unhealthy(failure) => {
+            assert_eq!(failure.reason, "produced no output");
+            assert_eq!(failure.output, "");
+        }
+        other => panic!("expected Unhealthy from no output, got {other:?}"),
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A wake after a refused probe must not start the adapter. That spawn is
+/// the hang the probe is there to stop.
+#[test]
+fn an_unhealthy_probe_does_not_let_a_wake_spawn_the_adapter() {
+    let dir = std::env::temp_dir().join(format!("fidget-probe-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let marker = dir.join("spawned");
+    #[cfg(unix)]
+    let script = {
+        use std::os::unix::fs::PermissionsExt;
+        let path = dir.join("hang.sh");
+        std::fs::write(
+            &path,
+            format!("#!/bin/sh\ntouch \"{}\"\nexit 0\n", marker.display()),
+        )
+        .unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        path
+    };
+    #[cfg(windows)]
+    let script = {
+        let path = dir.join("hang.bat");
+        std::fs::write(
+            &path,
+            format!(
+                "@echo off\ntype nul > \"{}\"\nexit /b 0\n",
+                marker.display()
+            ),
+        )
+        .unwrap();
+        path
+    };
+    let session = Session::new(
+        Launch {
+            name: "claude".into(),
+            argv: vec![script.to_string_lossy().to_string()],
+        },
+        Ok(AttachCwd(dir.clone())),
+        SessionDataDir::at(dir.clone()),
+        silent(),
+    );
+    let failure = LaunchFailure {
+        command: Some("npx --version".to_string()),
+        reason: "timed out after 3.0s".to_string(),
+        output: String::new(),
+        node_check: None,
+    };
+    session.update_inspect(|inspect| inspect.unhealthy = Some(failure));
+    let err = session.complete(&asking("hi"), &|_| {}).unwrap_err();
+    assert_eq!(err, "`npx --version` timed out after 3.0s.");
+    assert!(
+        !marker.exists(),
+        "the wake spawned the adapter after preflight refused it"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// `Command` looks for `npx.exe`. npm installs `npx.cmd`, so the launcher
+/// has to name that file or every Windows run is `NotFound`.
+#[cfg(windows)]
+#[test]
+fn a_cmd_stand_in_is_the_program_when_path_is_only_the_fixture() {
+    let dir = std::env::temp_dir().join(format!("fidget-cmd-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("npx.cmd"), "@echo off\r\n").unwrap();
+    std::fs::write(dir.join("npx.exe"), "").unwrap();
+    assert_eq!(
+        windows_program("npx", Some(&dir)).as_deref(),
+        Some(dir.join("npx.exe").as_os_str())
+    );
+    std::fs::remove_file(dir.join("npx.exe")).unwrap();
+    assert_eq!(
+        windows_program("npx", Some(&dir)).as_deref(),
+        Some(dir.join("npx.cmd").as_os_str())
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Some installs ship only `npx.bat`. The launcher has to name that file
+/// or the Windows run is `NotFound`.
+#[cfg(windows)]
+#[test]
+fn a_bat_stand_in_is_the_program_when_the_fixture_has_only_that_file() {
+    let dir = std::env::temp_dir().join(format!("fidget-bat-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("npx.bat"), "@echo off\r\n").unwrap();
+    assert_eq!(
+        windows_program("npx", Some(&dir)).as_deref(),
+        Some(dir.join("npx.bat").as_os_str())
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
