@@ -96,7 +96,7 @@ pub(super) fn route_attach_notice(
 }
 
 /// A Chat system note, held until that window is listening.
-pub(crate) fn emit_chat_notice(app: &tauri::AppHandle, instance: &str, text: String) {
+pub(super) fn emit_chat_notice(app: &tauri::AppHandle, instance: &str, text: String) {
     let label = chat_label(instance);
     let window_open = app.get_webview_window(&label).is_some();
     let emit =

@@ -122,7 +122,7 @@ pub fn overlay_hit_tests_hotspots() -> bool {
 
 /// `FIDGET_TRACE_CADENCE`, a bench switch rather than a Development row: the
 /// overlay records its display frames and the frame loop counts its ticks.
-pub(crate) fn tracing_cadence() -> bool {
+pub(super) fn tracing_cadence() -> bool {
     model::env_switch("FIDGET_TRACE_CADENCE").unwrap_or(false)
 }
 
@@ -134,7 +134,7 @@ pub fn overlay_traces_cadence() -> bool {
 
 /// The variable that owns the Development tab's hover delay row. Test
 /// scripts set it to shorten the dwell.
-pub(crate) const HOVER_DELAY_MS_VAR: &str = "FIDGET_HOVER_DELAY_MS";
+pub(super) const HOVER_DELAY_MS_VAR: &str = "FIDGET_HOVER_DELAY_MS";
 
 /// How long the pointer rests on the Character before the quick message pill
 /// opens, in ms. The only default: the row's placeholder names it, and every
@@ -142,12 +142,12 @@ pub(crate) const HOVER_DELAY_MS_VAR: &str = "FIDGET_HOVER_DELAY_MS";
 const HOVER_DELAY_MS: u64 = 2500;
 
 /// The hover delay in force: the variable, then the Development row, then the default.
-pub(crate) fn hover_delay_ms() -> u64 {
+pub(super) fn hover_delay_ms() -> u64 {
     dev_flags::hover_delay_ms().unwrap_or(HOVER_DELAY_MS)
 }
 
 /// What an empty hover delay row means, in ms.
-pub(crate) fn hover_delay_placeholder() -> String {
+pub(super) fn hover_delay_placeholder() -> String {
     HOVER_DELAY_MS.to_string()
 }
 
@@ -244,7 +244,7 @@ pub fn caffeinate_view(shown: tauri::State<'_, CaffeinateShown>) -> Option<Caffe
 
 /// Push Caffeinate to every open Chat when it changes, and remember it for a
 /// window that opens between ticks.
-pub(crate) fn note_caffeinate_view<'a>(
+pub(super) fn note_caffeinate_view<'a>(
     app: &tauri::AppHandle,
     ids: impl IntoIterator<Item = &'a str>,
     previous: &mut Option<CaffeinateFrame>,
