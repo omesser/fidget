@@ -1,12 +1,12 @@
 # Where Rust tests go
 
-A test lives in the deepest module whose behavior it checks. A module's tests sit in a `foo/` folder beside `foo.rs`, as in rust-lang/rust.
+A test lives in the deepest module whose behavior it checks. A module's tests sit in a `foo/` folder beside `foo.rs`.
 
 ## Pick the file
 
-- **Checks one module:** `foo/tests.rs`. `foo.rs` ends with `#[cfg(test)] mod tests;`. The test may use the parent's API to set up or run `foo`, as `engine/playback/tests.rs` starts a chase with playback's `play` and runs it with `Engine::tick`.
+- **Checks one module:** `foo/tests.rs`. `foo.rs` ends with `#[cfg(test)] mod tests;`. The test may use the parent's or a sibling's API to set up or run `foo`, as `engine/playback/tests.rs` starts a chase with playback's `play` and runs it with `Engine::tick`.
 - **Checks how sibling modules work together, or the parent's own items:** the parent's `tests.rs`. Tests on one topic go in `<parent>/tests/<topic>.rs`, declared in `tests.rs` as `mod <topic>;`. A topic may share a module's name, like `engine/tests/playback.rs`.
-- **Checks shipped data through the crate's `pub` API:** the crate's `tests/<name>.rs`, a Cargo integration test, like `crates/core/tests/character_packages.rs`.
+- **Runs the built binary, or checks shipped data through the crate's `pub` API:** the crate's `tests/<name>.rs`, a Cargo integration test, like `crates/verify/tests/cli.rs` or `crates/core/tests/character_packages.rs`.
 
 When two rules fit, take the parent's tests.
 

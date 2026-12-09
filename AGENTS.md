@@ -58,8 +58,8 @@ starting. Never edit the lockfile by hand. See `docs/DEVELOPMENT.md#workflow-loc
 
 ## Tests
 
-A Rust test lives in the deepest module whose behavior it checks: `foo/tests.rs`
-for one module, the parent's `tests.rs` for several. See `docs/agents/tests.md`.
+A Rust test lives in the deepest module whose behavior it checks. See
+`docs/agents/tests.md`.
 
 ## Comments
 
