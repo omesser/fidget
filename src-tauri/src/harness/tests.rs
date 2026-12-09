@@ -19,6 +19,8 @@ use serde_json::{json, Value};
 use crate::acp_wire::{Event, Handshake, McpChoice, McpLaunch, OpenError, TurnError, Wire};
 use crate::action_log;
 use crate::harness::probe::{probe_key, ProbeThen};
+#[cfg(unix)]
+use crate::harness::process::apply_isolation;
 use crate::harness::session::CANCELLED;
 
 mod launch;
