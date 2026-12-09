@@ -704,6 +704,20 @@ fn fake_main(script: &str, count: Option<&Path>) {
                     "load-dead" if prompts == 1 => stop(&id, "refusal"),
                     "load-dead-after-turn" if session == "saved-ok" => stop(&id, "refusal"),
                     "load-refusal" => stop(&id, "refusal"),
+                    // opencode with its model server down. The session is fine.
+                    "load-transport" if prompts == 1 => {
+                        say(json!({"jsonrpc": "2.0", "id": id, "error": {
+                            "code": -32603,
+                            "message": "Internal error: ECONNREFUSED",
+                            "data": {"errorName": "provider.transport"},
+                        }}))
+                    }
+                    "load-gone" if session == "saved-ok" => {
+                        say(json!({"jsonrpc": "2.0", "id": id, "error": {
+                            "code": -32603,
+                            "message": "Internal error: Session saved-ok not found",
+                        }}))
+                    }
                     "permission" | "permission-after-work" | "permission-stall" => {
                         if script == "permission-after-work" {
                             thread::sleep(ASK_WORK);

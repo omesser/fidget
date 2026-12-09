@@ -389,6 +389,23 @@ pub struct NotAppliedNotice {
     pub text: String,
 }
 
+/// Whether a failed first turn on a loaded session says the session is gone.
+/// `hermes` answers a dead id with `refusal`. Others name the session in the
+/// error. ponytail: a text match, so a Harness with other wording keeps its id.
+fn session_gone(error: &TurnError) -> bool {
+    match error {
+        TurnError::Stopped(reason) => reason == "refusal",
+        TurnError::Failed(why) => {
+            let why = why.to_lowercase();
+            why.contains("session")
+                && ["not found", "no such", "unknown session", "does not exist"]
+                    .iter()
+                    .any(|gone| why.contains(gone))
+        }
+        _ => false,
+    }
+}
+
 /// What an open records: the inputs it runs on, the last values that worked,
 /// and the failures. Unconfirmed falls back to the last good; unadvertised is
 /// only logged, since one setting serves every Harness.
@@ -762,14 +779,13 @@ impl Session {
         let _serving = Serving::new(self, &request.instance);
         let (session_id, outcome) = self.attempt(request, said)?;
         // `session/load` can succeed with a dead id (`hermes`). The first turn
-        // is the evidence. Reopen once. Not a loss (already charged), a
-        // timeout (would spend the budget twice), or our own cancel.
+        // is the evidence. Reopen once, and only when the failure says the
+        // session is gone: a provider or network error leaves it worth keeping.
         let key = SessionKey::from_request(request);
         let (session_id, outcome) = match &outcome {
-            Err(TurnError::Stopped(reason)) if reason != CANCELLED && self.reopen_loaded(&key) => {
+            Err(error) if session_gone(error) && self.reopen_loaded(&key) => {
                 self.attempt(request, said)?
             }
-            Err(TurnError::Failed(_)) if self.reopen_loaded(&key) => self.attempt(request, said)?,
             _ => (session_id, outcome),
         };
         let mut withdrawn = false;
