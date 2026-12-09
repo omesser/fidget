@@ -539,10 +539,6 @@ fn close_webviews_for_quit(app: &tauri::AppHandle) {
 /// state is keyed by type.
 pub(super) struct CaffeinateToggle(pub(super) mpsc::Sender<fidget_core::caffeinate::Request>);
 
-/// The Caffeinate state Chat was last shown. The frame loop writes it and
-/// `caffeinate_view` reads it.
-pub(super) struct CaffeinateShown(pub(super) Mutex<Option<CaffeinateFrame>>);
-
 /// The menu row for Caffeinate. Before the first tick it is off, and an empty
 /// flag set disables the row.
 pub(super) fn menu_caffeinate(

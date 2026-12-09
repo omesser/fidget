@@ -37,8 +37,8 @@ use super::menu_action::{
     set_away, set_do_not_disturb, MenuEffect,
 };
 use super::overlay_window::{
-    apply_keyboard_flips, note_caffeinate_view, overlay_request_focus, place_overlays,
-    tracing_cadence,
+    apply_keyboard_flips, hover_delay_ms, note_caffeinate_view, overlay_request_focus,
+    place_overlays, tracing_cadence,
 };
 use super::settings::{ChatAppearance, SettingsOp};
 use super::{
@@ -2768,7 +2768,7 @@ pub(crate) fn run_frame_loop(
                     visible: presence.visible,
                     fade_ms: presence.fade_ms,
                     sound: sound_allowed,
-                    hover_delay_ms: crate::hover_delay_ms(),
+                    hover_delay_ms: hover_delay_ms(),
                     do_not_disturb,
                     aside,
                     chat_ui: &chat_ui,

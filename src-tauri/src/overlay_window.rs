@@ -4,12 +4,13 @@
 use super::chat::open_chat;
 #[cfg(target_os = "windows")]
 use super::is_overlay_label;
-use super::menu_action::{do_not_disturb, CaffeinateShown, CaffeinateToggle};
+use super::menu_action::{do_not_disturb, CaffeinateToggle};
 use super::{
     chat_label, chat_surface, dev_flags, instance_title, model, overlay_label, pill_focus,
     platform, possession, CaffeinateFrame, SettingsState,
 };
 use fidget_core::window_source::Rect;
+use std::sync::Mutex;
 use tauri::{Emitter, LogicalPosition, LogicalSize, Manager, WebviewUrl, WebviewWindowBuilder};
 
 /// The overlay heard the primary button. A second witness beside the session
@@ -587,3 +588,7 @@ pub(super) fn place_overlays(app: &tauri::AppHandle, displays: &[Rect]) -> Resul
         Err(failed.join("; "))
     }
 }
+
+/// The Caffeinate state Chat was last shown. The frame loop writes it and
+/// `caffeinate_view` reads it.
+pub(super) struct CaffeinateShown(pub(super) Mutex<Option<CaffeinateFrame>>);
