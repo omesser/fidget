@@ -14,9 +14,9 @@ wait_for_file() { # <seconds> <file path>
   }
   timeout "$1" inotifywait -q -m -e create,moved_to --format %f "$(dirname "$2")" 2> /dev/null |
     grep -qxFm1 "$(basename "$2")" || [ -f "$2" ] || {
-    dump_stacks
-    return 1
-  }
+      dump_stacks
+      return 1
+    }
 }
 
 # Wait for an AT-SPI dump to match a pattern. ax-wait-linux.py checks again

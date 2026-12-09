@@ -208,7 +208,7 @@ textedit_front() { [ "$(front_name)" = TextEdit ]; }
 # TextEdit's key window: typing lands there, not in document 1.
 textedit_window() { capped 3 osascript -e 'tell application "System Events" to get name of front window of process "TextEdit"'; }
 # The title may hide the extension, so it matches the name without it.
-textedit_front_on() { textedit_front && case "$(textedit_window)" in "${1%.txt}"*) ;; *) return 1 ;; esac }
+textedit_front_on() { textedit_front && case "$(textedit_window)" in "${1%.txt}"*) ;; *) return 1 ;; esac; }
 wait_textedit_front() { # <case> <document name>
   wait_until 3 textedit_front_on "$2" ||
     fail "$1: TextEdit with $2 did not come to the front (front: $(front_name), window: $(textedit_window))"
@@ -296,7 +296,7 @@ wait_textedit_front other-app "$one"
 open_pill other-app
 type_into_pill three other-app
 
-textedit_ends() { case "$(text_front)" in *"$1") ;; *) return 1 ;; esac }
+textedit_ends() { case "$(text_front)" in *"$1") ;; *) return 1 ;; esac; }
 typing_back_in_textedit() { # <word> <case>
   capped 3 "$tools/ax" type "$pid" "$1" >> "$out/helpers.log" 2>&1 || fail "$2: could not type"
   wait_text "$2" textedit_ends "$1" || fail "$2: \"$1\" did not reach TextEdit after the pill closed; see $log"
