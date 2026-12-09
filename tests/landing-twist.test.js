@@ -18,7 +18,7 @@ const PROMPTS = [...README.split("### Give it an Instance Prompt")[1].split("\n#
   .matchAll(/^\| `([^`]+)` \|/gm)].map((row) => row[1]);
 const ANY_MODEL = "Works with any attached model.";
 const CONSENT = "Needs window names consent.";
-const LABEL = "Examples pre-generated with real in-app and character prompts. The site isn't connected to an LLM. "
+const LABEL = "Examples written for real in-app and character prompts. The site isn't connected to an LLM. "
   + '<a href="#get">Download Fidget</a> to try the real thing.';
 
 let scratch;
