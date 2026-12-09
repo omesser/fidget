@@ -1977,3 +1977,10 @@ fn inside_a_window(position: Point, snapshot: &WorldSnapshot) -> bool {
             && position.y < window.rect.y + window.rect.height
     })
 }
+
+/// Asked of a point rather than of a resting place.
+fn covered(position: Point, snapshot: &WorldSnapshot) -> bool {
+    snapshot.displays.iter().any(|display| {
+        display.spans_x(position.x) && position.y >= display.y && position.y <= display.bottom()
+    })
+}

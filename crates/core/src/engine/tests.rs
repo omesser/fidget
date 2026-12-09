@@ -58,13 +58,6 @@ fn carry(engine: &mut Engine, at: Point, world: &WorldSnapshot) -> Frame {
     })
 }
 
-/// Asked of a point rather than of a resting place.
-fn covered(position: Point, snapshot: &WorldSnapshot) -> bool {
-    snapshot.displays.iter().any(|display| {
-        display.spans_x(position.x) && position.y >= display.y && position.y <= display.bottom()
-    })
-}
-
 /// A day in the life, as snapshots: the sprite falls onto a window, the
 /// window closes, it lands on the floor, dozes off, is poked awake, is
 /// carried, dropped, then flung at the screen edge, which it climbs.
