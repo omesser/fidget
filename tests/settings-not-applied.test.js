@@ -14,8 +14,8 @@ const SRC = fileURLToPath(new URL("../src/", import.meta.url));
 const FIXTURES = new URL("./fixtures/", import.meta.url);
 const read = (name) => JSON.parse(readFileSync(new URL(name, FIXTURES), "utf8"));
 
-// The sentences `ConfigFailure::notice` writes. harness.rs checks the same
-// fixture, so the page draws what the Shell sends.
+// The sentences `ConfigFailure::notice` writes. harness/tests/live_set.rs
+// checks the same fixture, so the page draws what the Shell sends.
 const NOTICES = read("settings-not-applied-notices.json");
 export const MODEL_NOTICE = NOTICES.model_refused;
 export const EFFORT_NOTICE = NOTICES.effort_unadvertised;

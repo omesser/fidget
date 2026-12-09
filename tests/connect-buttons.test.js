@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { readFileSync } from "node:fs";
 
 const rust = readFileSync(
-  new URL("../src-tauri/src/harness.rs", import.meta.url),
+  new URL("../src-tauri/src/harness/launch.rs", import.meta.url),
   "utf8",
 );
 const html = readFileSync(new URL("../src/chat.html", import.meta.url), "utf8");
@@ -16,7 +16,7 @@ const html = readFileSync(new URL("../src/chat.html", import.meta.url), "utf8");
 // Slicing there keeps `login_hint`, which spells its arms the same way, out.
 function launchTable() {
   const from = rust.indexOf("pub fn launch(");
-  assert.notEqual(from, -1, "harness.rs still defines `pub fn launch(`");
+  assert.notEqual(from, -1, "harness/launch.rs still defines `pub fn launch(`");
   const to = rust.indexOf("custom =>", from);
   assert.notEqual(to, -1, "`launch`'s match still ends at the `custom =>` arm");
   return [

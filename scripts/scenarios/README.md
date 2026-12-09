@@ -388,8 +388,8 @@ The comment block at the top of each scenario, one field per line:
 
 - Isolated `HOME` under the evidence directory, so a run never reads or writes
   the owner's settings.
-- A fixture Harness from `src-tauri/src/harness.rs`, never a real one and never
-  a stub agent script. The two sign-in scenarios above and `hero-gif.macos.sh
+- A fixture Harness from `src-tauri/src/harness/tests.rs`, never a real one and
+  never a stub agent script. The two sign-in scenarios above and `hero-gif.macos.sh
   --harness claude` are the exceptions.
 - Kill what the run started on exit, and nothing else.
 - Assert and exit non-zero. A count printed for someone to read is not a check.

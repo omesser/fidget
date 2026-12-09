@@ -48,12 +48,12 @@ pub(crate) const PERSONALITY_LIMIT: usize = 2000;
 
 Without those lines, 2000 is a number the next reader is free to change.
 
-The Dock note on `a_walk_into_the_dock_climbs_onto_it_rather_than_behind_it` in `crates/core/src/engine.rs` is the constraint. Three lines. The fact is in the comment, so the block cites no issue.
+The Dock note on `a_walk_into_the_dock_turns_at_its_side` in `crates/core/src/engine/tests/perch.rs` is the constraint. Three lines. The fact is in the comment, so the block cites no issue.
 
 ```rust
-/// The Dock is the one thing on screen drawn in front of the sprite, so a
-/// walk that carries on under it puts the sprite where nobody can see or
-/// grab it. Its side is a wall.
+/// The Dock is drawn in front of the sprite, so its side is a wall to a
+/// floor walk: the walk turns half a sprite out from it, and never climbs
+/// it onto the top.
 ```
 
 ## What does not
