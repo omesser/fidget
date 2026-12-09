@@ -1,4 +1,5 @@
-//! Where Character Instances land when they are brought to a display or off a fullscreen one.
+//! Where Character Instances land when they are brought to a display or off a
+//! fullscreen one.
 
 use super::*;
 

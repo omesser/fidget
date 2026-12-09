@@ -1,4 +1,5 @@
-//! Which Animation plays: Behaviors, proposals, cursor reactions and what is permitted.
+//! Which Animation plays: Behaviors, proposals, cursor reactions and what is
+//! permitted.
 
 use super::*;
 
