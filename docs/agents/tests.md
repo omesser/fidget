@@ -1,29 +1,26 @@
 # Where Rust tests go
 
-A test lives beside the items it calls. The layout follows rust-lang/rust: a module named `foo` is `foo.rs` plus a `foo/` folder, and never `foo/mod.rs`.
+A test lives with the module whose behaviour it checks. A module `foo` is `foo.rs` plus a `foo/` folder, as in rust-lang/rust.
 
 ## Pick the file
 
-Take the first rule that fits.
+- **One module's behaviour:** `foo/tests.rs`. `foo.rs` ends with `#[cfg(test)] mod tests;`. The test may drive `foo` through the parent's API, as `engine/playback/tests.rs` drives playback through `Engine::tick`.
+- **The parent's own items, or behaviour that spans its modules:** the parent's `tests.rs`. A group of these on one topic goes in `<parent>/tests/<topic>.rs`, declared in `tests.rs` as `mod <topic>;`. A topic file may share a module's name. `engine/tests/playback.rs` holds playback tests that span modules, and `engine/playback/tests.rs` holds playback's own.
+- **The built crate, used from outside:** the crate's `tests/<name>.rs`, a Cargo integration test, like `crates/core/tests/character_packages.rs`. It sees only `pub` items.
 
-1. **One module's items.** Put the test in `foo/tests.rs`. `foo.rs` ends with `#[cfg(test)] mod tests;`, and `foo/tests.rs` opens with `use super::*;`, which reaches `foo`'s private items.
-2. **The parent's own items, or items from two or more child modules.** Put the test in the parent's `tests.rs`, for example `engine/tests.rs` for `engine.rs`.
-3. **A topic that crowds the parent's `tests.rs`.** Put it in `<parent>/tests/<topic>.rs`, declared in that `tests.rs` as `mod <topic>;`. It opens with `use super::*;`.
-4. **Only the crate's public API.** Put it in the crate's `tests/<name>.rs`, as a Cargo integration test, like `crates/core/tests/character_packages.rs`.
+New tests go in these files. An older file's inline `mod tests { … }` stays where it is until a pull request of its own moves it.
 
-An inline `mod tests { … }` block in an older file stays inline. Moving it to `foo/tests.rs` is a pull request of its own.
+## Imports
+
+- `foo/tests.rs` and a topic file open with `use super::*;`, which reaches their parent's private items.
+- `foo/tests.rs` reaches the parent's shared fixtures with `use crate::<path>::<parent>::tests::*;`, as `use crate::engine::tests::*;`.
 
 ## Fixtures
 
 - A fixture with one user lives in that user's file.
-- A fixture two or more files share lives in the closest common parent's `tests.rs`. It is `pub(super)` only when a child module's `tests.rs` calls it.
+- A fixture shared within one module tree lives in that tree's top `tests.rs`. It is `pub(super)` when a child's `tests.rs` calls it, and private otherwise.
+- A fixture shared across trees is `pub(crate)` in its module's tests, like `model::tests::with_env`.
 
 ## Visibility
 
-- A production item stays as narrow as its callers allow. `foo/tests.rs` reaches `foo`'s private items through `use super::*`.
-- The parent's tests reach a child's item only at `pub(super)`. Widen it that far and no further.
-- A test that reaches into a sibling module moves: to the module whose items it calls, or to the parent's tests when it calls several.
-
-## Platform code
-
-A file with a Windows `cfg` goes on the `windows-gate` list in `.github/workflows/tests.yml`, and `tests/windows-gate-paths.test.js` names any file missing from it.
+A production item is as narrow as its callers allow. The parent's tests reach a child's item at `pub(super)`. Widen it that far and no further.
