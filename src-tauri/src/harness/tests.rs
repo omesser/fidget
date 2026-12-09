@@ -1391,7 +1391,7 @@ pub(super) fn isolated_session(launch: Launch, dir: PathBuf, forward: Arc<Forwar
     )
 }
 
-pub(super) fn launched(source: &str) -> Target {
+fn launched(source: &str) -> Target {
     Target {
         launch: launch(Some(source)).unwrap(),
         cwd: Ok(AttachCwd::resolve("").expect("data_dir is always a path")),
