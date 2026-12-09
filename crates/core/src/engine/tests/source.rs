@@ -302,39 +302,6 @@ fn a_deferred_proposal_takes_the_source_only_when_it_takes_the_screen() {
     );
 }
 
-/// The swat ends a Chase, so it is that Chase's: the source is captured
-/// before the stop drops the owner. A timeout swats nothing.
-#[test]
-fn a_chase_that_arrives_swats_for_whoever_started_it_and_a_timeout_does_not() {
-    for source in [AnimationSource::AiMcp, AnimationSource::LocalDirector] {
-        let mut engine = a_resting_sprite();
-        let feet = engine.feet();
-        engine.play(&[Primitive::Chase], source);
-        let arrived = engine.tick(&WorldSnapshot {
-            cursor: feet,
-            ..snapshot(100)
-        });
-        assert_eq!(
-            (arrived.animation, arrived.animation_source),
-            ("react", source)
-        );
-    }
-
-    let mut engine = a_resting_sprite();
-    let feet = engine.feet();
-    engine.play(&[Primitive::Chase], AnimationSource::AiMcp);
-    let away = WorldSnapshot {
-        cursor: Point {
-            x: feet.x + 600.0,
-            y: feet.y,
-        },
-        elapsed_ms: CHASE_TIMEOUT_MS,
-        ..snapshot(100)
-    };
-    let gave_up = engine.tick(&away);
-    assert_ne!(gave_up.animation, "react", "{gave_up:?}");
-}
-
 #[test]
 fn a_digit_pass_is_user_invoked_and_nothing_continues_after_it() {
     use crate::character::{IdleMember, IdlePlan};
@@ -491,25 +458,6 @@ fn a_refused_move_takes_no_source() {
     assert!(refused.is_err());
     let frame = engine.tick(&snapshot(100));
     assert_eq!(frame.animation_source, AnimationSource::IdleLoop);
-}
-
-#[test]
-fn a_verb_that_interrupts_a_chase_swats_for_nobody() {
-    let mut engine = a_resting_sprite();
-    let feet = engine.feet();
-    engine.play(&[Primitive::Chase], AnimationSource::AiMcp);
-    let poked = engine.tick(&WorldSnapshot {
-        verbs: vec![Verb::Poke],
-        cursor: Point {
-            x: feet.x + 400.0,
-            y: feet.y,
-        },
-        ..snapshot(100)
-    });
-    assert_eq!(
-        (poked.animation, poked.animation_source),
-        ("react", AnimationSource::UserInvoked)
-    );
 }
 
 #[test]

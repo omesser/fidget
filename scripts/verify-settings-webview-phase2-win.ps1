@@ -226,7 +226,7 @@ function Get-OverlayMinSize($monitors) {
 }
 
 function Find-OverlayHwnds([uint32]$TargetProcessId, [IntPtr]$SettingsHwnd, [int]$MinW, [int]$MinH) {
-  # Overlay title is Fidget (main.rs). Size drops the 1x1 taskbar anchor.
+  # Overlay title is Fidget (overlay_window.rs). Size drops the 1x1 taskbar anchor.
   $script:overlayHwnds = New-Object System.Collections.Generic.List[IntPtr]
   $script:overlayPid = $TargetProcessId
   $script:overlaySettings = $SettingsHwnd

@@ -416,7 +416,7 @@ mod tests {
     }
 
     /// A checkbox is an immediate row: the tick is a write, not a draft. The
-    /// wire answer for that write is pinned in `main.rs`; this is the
+    /// wire answer for that write is pinned in `settings_window/tests.rs`; this is the
     /// decision it answers for.
     #[test]
     fn a_checkbox_tick_is_an_apply() {

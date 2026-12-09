@@ -56,6 +56,12 @@ After adding a workflow or changing a `uses:`, run `gh actions-lock` and commit
 `.github/workflows/actions.lock`; an uncovered `uses:` stops the workflow from
 starting. Never edit the lockfile by hand. See `docs/DEVELOPMENT.md#workflow-lockfile`.
 
+## Tests
+
+A Rust test that runs the built binary or checks shipped data is an integration
+test in the crate's `tests/`. Any other is a unit test in the deepest module
+whose behavior it checks. See `docs/agents/tests.md`.
+
 ## Comments
 
 Comments say why, not what, and earn their length. See `docs/agents/comments.md`.
