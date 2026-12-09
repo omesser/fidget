@@ -522,10 +522,10 @@ test("the vendored parser is the file src/vendor/README.md documents", () => {
   // registry hash in that file claiming something it cannot check.
   const marked = readFileSync(new URL("../src/vendor/marked.esm.js", import.meta.url));
 
-  const vendored = "18.3.0";
+  const vendored = "18.4.0";
   assert.equal(
     createHash("sha256").update(marked).digest("hex"),
-    "4d2d824f3035e79b6887380d88c6c9ca0958215d1f4f6c053c562d60babc7172", // pragma: allowlist secret
+    "bf0068ef0cdeb934b4326fb2aa4fa76ef590537d967b24b9a9dd3bac38420371", // pragma: allowlist secret
     `marked@${vendored} lib/marked.esm.js; see src/vendor/README.md to re-vendor`,
   );
 

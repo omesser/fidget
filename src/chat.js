@@ -683,7 +683,7 @@ if (settingsBtn) {
 
 // Which tab is showing. The conversation and the prompt behind it are the two
 // things this window holds, and they do not fit one above the other at 420
-// points (`main.rs`).
+// points (`chat.rs`).
 function showTab(name) {
   const prompt = name === "prompt";
   log.hidden = prompt;
