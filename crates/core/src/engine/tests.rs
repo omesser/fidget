@@ -1,9 +1,7 @@
 //! Shared fixtures for the Engine tests, and the properties every Frame keeps.
 use super::*;
 use crate::character::{animation_of, DEFAULT_WEIGHT};
-use crate::visibility::Desktop;
 use crate::window_source::DOCK_PERCH_ID;
-use std::collections::BTreeSet;
 
 mod idle;
 mod landing;

@@ -1,6 +1,7 @@
 //! A possessed sprite and the keys the Shell feeds it.
 use super::*;
 use crate::possession::{Charge, Intent, Key, Possession, Walk};
+use std::collections::BTreeSet;
 
 const FRAME_MS: u32 = 16;
 
