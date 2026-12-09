@@ -130,7 +130,7 @@ zbus = { version = "5", default-features = false, features = ["tokio", "blocking
 # Job Object for Harness process tree teardown: grandchildren die with us.
 # Extended startup info for create-time job association (#517).
 # GetModuleHandleW names the module that owns the taskbar anchor window class.
-windows-sys = { version = "0.61", features = [
+windows-sys = { version = "0.101", features = [
   "Win32_Foundation",
   "Win32_Graphics_Dwm",
   "Win32_Graphics_Gdi",
