@@ -2,7 +2,7 @@
 use super::*;
 use crate::acp_wire::{ElicitationForm, PlanStep};
 use crate::harness::tests::*;
-use fidget_core::director::{Completer, Reply, WakeRequest};
+use fidget_core::director::Completer;
 use fidget_core::engine::BehaviorProposal;
 use std::sync::mpsc;
 
@@ -377,34 +377,6 @@ fn each_thought_names_the_instance_whose_session_thought_it() {
             pair("buddy-b", ""),
         ]
     );
-}
-
-/// `session_id` names the conversation, not the wake. Which Instance woke,
-/// and whether the user asked for it, come through the `WakeRequest`.
-#[test]
-fn the_prompt_event_names_the_instance_and_the_wake_kind() {
-    let (fx, session) = Fixture::new("happy");
-    assert_eq!(
-        session.complete(&asking("hi"), &|_| {}),
-        Ok(Reply::whole("Hello"))
-    );
-    let proactive = WakeRequest {
-        reactive: false,
-        ..asking("nobody asked")
-    };
-    assert_eq!(
-        session.complete(&proactive, &|_| {}),
-        Ok(Reply::whole("Hello"))
-    );
-    session.shutdown();
-
-    let prompts = fx.events("prompt");
-    assert_eq!(prompts.len(), 2, "{prompts:?}");
-    assert_eq!(prompts[0]["instance"], json!("buddy-1"));
-    assert_eq!(prompts[0]["wake"], json!("reactive"));
-    assert_eq!(prompts[0]["chars"], json!(2));
-    assert_eq!(prompts[1]["wake"], json!("proactive"));
-    assert_eq!(prompts[1]["session_id"], json!("fresh-id"));
 }
 
 /// The log otherwise says a prompt went out and never what came of it.

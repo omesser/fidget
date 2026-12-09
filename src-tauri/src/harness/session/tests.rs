@@ -5,49 +5,12 @@ use crate::acp_wire::Event;
 use crate::harness::launch::launch;
 use crate::harness::stream::parsed_fields;
 use crate::harness::tests::*;
-use crate::harness::{
-    attached, attachment, attachment_test_hold, retarget, FAIL_SWITCH_SPAWN, TURN_TIMEOUT,
-};
-use fidget_core::director::{Happened, ModelDirector, Wake};
+use crate::harness::{attached, attachment, attachment_test_hold, retarget, FAIL_SWITCH_SPAWN};
+use fidget_core::director::{Context, Happened, ModelDirector, Wake};
 use fidget_core::engine::BehaviorProposal;
 use serde_json::Value;
 use std::path::PathBuf;
 use std::sync::mpsc;
-
-#[test]
-fn an_unset_timeout_gives_a_harness_turn_minutes_not_the_http_hop() {
-    crate::model::tests::with_env(None, None, None, || {
-        crate::dev_flags::seed(&crate::settings::Settings::default());
-        assert_eq!(turn_timeout(), Duration::from_secs(120));
-        assert_ne!(
-            turn_timeout(),
-            crate::model::TIMEOUT,
-            "the Model API hop is not a tool-using turn's budget"
-        );
-    });
-}
-
-#[test]
-fn a_director_timeout_does_not_set_the_harness_turn() {
-    crate::model::tests::with_env(None, None, None, || {
-        crate::dev_flags::seed(&crate::settings::Settings {
-            director_timeout_secs: "45".into(),
-            ..Default::default()
-        });
-        assert_eq!(turn_timeout(), TURN_TIMEOUT);
-    });
-}
-
-#[test]
-fn a_set_timeout_is_the_harness_turn_budget() {
-    crate::model::tests::with_env(None, None, None, || {
-        crate::dev_flags::seed(&crate::settings::Settings {
-            harness_turn_timeout_secs: "45".into(),
-            ..Default::default()
-        });
-        assert_eq!(turn_timeout(), Duration::from_secs(45));
-    });
-}
 
 #[test]
 fn happy_path_concatenates_chunks_and_records_the_session() {
@@ -2336,3 +2299,112 @@ struct Crosstalk {
 /// The Instance every slot test wakes. One character is enough: the rule
 /// under test is per-Instance.
 const WOKEN: &str = "buddy-1";
+
+/// A wake after a refused probe must not start the adapter. That spawn is
+/// the hang the probe is there to stop.
+#[test]
+fn an_unhealthy_probe_does_not_let_a_wake_spawn_the_adapter() {
+    let dir = std::env::temp_dir().join(format!("fidget-probe-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let marker = dir.join("spawned");
+    #[cfg(unix)]
+    let script = {
+        use std::os::unix::fs::PermissionsExt;
+        let path = dir.join("hang.sh");
+        std::fs::write(
+            &path,
+            format!("#!/bin/sh\ntouch \"{}\"\nexit 0\n", marker.display()),
+        )
+        .unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        path
+    };
+    #[cfg(windows)]
+    let script = {
+        let path = dir.join("hang.bat");
+        std::fs::write(
+            &path,
+            format!(
+                "@echo off\ntype nul > \"{}\"\nexit /b 0\n",
+                marker.display()
+            ),
+        )
+        .unwrap();
+        path
+    };
+    let session = Session::new(
+        Launch {
+            name: "claude".into(),
+            argv: vec![script.to_string_lossy().to_string()],
+        },
+        Ok(AttachCwd(dir.clone())),
+        SessionDataDir::at(dir.clone()),
+        silent(),
+    );
+    let failure = LaunchFailure {
+        command: Some("npx --version".to_string()),
+        reason: "timed out after 3.0s".to_string(),
+        output: String::new(),
+        node_check: None,
+    };
+    session.update_inspect(|inspect| inspect.unhealthy = Some(failure));
+    let err = session.complete(&asking("hi"), &|_| {}).unwrap_err();
+    assert_eq!(err, "`npx --version` timed out after 3.0s.");
+    assert!(
+        !marker.exists(),
+        "the wake spawned the adapter after preflight refused it"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// `shutdown` kills and waits; a zero-length wait can only succeed if
+/// that wait already finished.
+#[test]
+fn the_probe_waits_for_the_child_to_be_reaped() {
+    let (_fx, session) = Fixture::new("happy");
+    assert_eq!(
+        session.complete(&asking("hi"), &|_| {}),
+        Ok(Reply::whole("Hello"))
+    );
+    let wire = session.current_wire().expect("attached");
+    session.shutdown();
+    assert!(
+        wire.wait_for_exit(Duration::ZERO),
+        "the wire thread outlived the reap"
+    );
+}
+
+/// `session_id` names the conversation, not the wake. Which Instance woke,
+/// and whether the user asked for it, come through the `WakeRequest`.
+#[test]
+fn the_prompt_event_names_the_instance_and_the_wake_kind() {
+    let (fx, session) = Fixture::new("happy");
+    assert_eq!(
+        session.complete(&asking("hi"), &|_| {}),
+        Ok(Reply::whole("Hello"))
+    );
+    let proactive = WakeRequest {
+        reactive: false,
+        ..asking("nobody asked")
+    };
+    assert_eq!(
+        session.complete(&proactive, &|_| {}),
+        Ok(Reply::whole("Hello"))
+    );
+    session.shutdown();
+
+    let prompts = fx.events("prompt");
+    assert_eq!(prompts.len(), 2, "{prompts:?}");
+    assert_eq!(prompts[0]["instance"], json!("buddy-1"));
+    assert_eq!(prompts[0]["wake"], json!("reactive"));
+    assert_eq!(prompts[0]["chars"], json!(2));
+    assert_eq!(prompts[1]["wake"], json!("proactive"));
+    assert_eq!(prompts[1]["session_id"], json!("fresh-id"));
+}
+
+fn woken(happened: Happened) -> Context {
+    Context {
+        happened,
+        ..crate::completer::tests::wake_context()
+    }
+}

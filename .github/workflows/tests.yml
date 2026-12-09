@@ -367,6 +367,7 @@ jobs:
             src-tauri/src/harness/tests.rs
             src-tauri/src/harness/launch/tests.rs
             src-tauri/src/harness/process/tests.rs
+            src-tauri/src/harness/session/tests.rs
             src-tauri/src/platform.rs
             src-tauri/src/platform/windows/**
             src-tauri/src/platform/windows_perch.rs

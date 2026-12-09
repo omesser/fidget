@@ -154,7 +154,7 @@ pub(super) fn probe_key() -> SessionKey {
 
 /// `run_probe` minus the environment, so the fake agent can run the whole of
 /// it in a test.
-pub(super) fn probe(session: &Session, then: Option<&ProbeThen>) -> i32 {
+fn probe(session: &Session, then: Option<&ProbeThen>) -> i32 {
     // Served before attach, so `choose_mcp` takes the branch the app takes.
     // Without it a Harness got the stdio shim with nothing to dial.
     let (calls, answers) = std::sync::mpsc::channel();

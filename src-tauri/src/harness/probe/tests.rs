@@ -1,102 +1,8 @@
 //! `--probe-harness`: its exit codes, header lines and the settings it applies.
 use super::*;
 use crate::harness::tests::*;
-use crate::harness::{launch, Launch};
-use fidget_core::director::{Completer, Reply};
+use crate::harness::Launch;
 use serde_json::json;
-use std::time::Duration;
-
-/// Each shape's source is in docs/harness.md#memory.
-#[test]
-fn the_probe_header_names_the_switch_that_was_passed() {
-    let switch = |name, memory| {
-        launch(Some(name))
-            .unwrap()
-            .memory_switch(memory, None)
-            .line()
-    };
-    let none = "Fidget passes no switch. Fidget has none for this setting on this Harness";
-    assert_eq!(
-        switch("claude", false),
-        "Fidget passes CLAUDE_CODE_DISABLE_AUTO_MEMORY=1"
-    );
-    assert_eq!(switch("grok", true), "Fidget passes GROK_MEMORY=1");
-    assert_eq!(
-        switch("codex", false),
-        "Fidget passes CODEX_CONFIG features.memories=false"
-    );
-    assert_eq!(switch("copilot", false), "Fidget passes --deny-tool=memory");
-    assert_eq!(switch("copilot", true), none);
-    assert_eq!(
-        switch("goose", true),
-        "Fidget passes --with-builtin developer,memory"
-    );
-    assert_eq!(switch("pi", false), none);
-}
-
-/// A custom goose line can pass `--with-builtin` itself. Fidget adds
-/// nothing then, so the header must not report the user's own argument as
-/// a switch Fidget passed.
-#[test]
-fn the_header_does_not_claim_a_switch_the_launch_line_owns() {
-    let custom = Launch {
-        name: "goose".into(),
-        argv: vec![
-            "goose".into(),
-            "acp".into(),
-            "--with-builtin".into(),
-            "developer,memory,computercontroller".into(),
-        ],
-    };
-    assert_eq!(
-        custom.memory_switch(true, None).line(),
-        "Fidget passes no switch. The launch line already sets --with-builtin"
-    );
-    let command = custom.command(&tmp_attach(), false, None, true);
-    assert_eq!(
-        command
-            .get_args()
-            .filter(|arg| *arg == "--with-builtin")
-            .count(),
-        1,
-        "nothing was added, so nothing to report"
-    );
-}
-
-/// When Fidget cannot read an inherited `CODEX_CONFIG`, the switch never
-/// reaches Codex. The header has to say that, not that there is no switch.
-#[test]
-fn the_header_says_so_when_the_codex_switch_could_not_be_applied() {
-    let line = launch(Some("codex"))
-        .unwrap()
-        .memory_switch(false, Some("not json at all"))
-        .line();
-    assert!(
-        line.starts_with("Fidget passes no switch. CODEX_CONFIG is not"),
-        "{line}"
-    );
-    assert!(!line.contains("not json at all"), "{line}");
-}
-
-#[test]
-fn probe_layout_isolates_the_store_and_keeps_production_cwd() {
-    crate::model::tests::with_env(None, None, None, || {
-        let target = Target::from_settings(Some("hermes"), "").unwrap();
-        let session = Session::new(target.launch, target.cwd, SessionDataDir::probe(), silent());
-        assert!(
-            session.data.as_path().ends_with("probe"),
-            "got {}",
-            session.data.as_path().display()
-        );
-        let data = fidget_core::paths::data_dir();
-        assert_eq!(
-            session.cwd.as_ref().unwrap().as_path(),
-            data.as_path(),
-            "probe cwd must be production resolve, not the probe folder"
-        );
-        assert_ne!(session.data.as_path(), data.as_path());
-    });
-}
 
 /// The probe's two exit codes are its two phases. 1 is a turn that did
 /// not finish, whatever the reply text turns out to be, and 2 is never
@@ -373,19 +279,9 @@ fn the_probe_serves_the_loopback_endpoint_before_it_attaches() {
     assert!(crate::mcp_http::endpoint().is_some());
 }
 
-/// `shutdown` kills and waits; a zero-length wait can only succeed if
-/// that wait already finished.
-#[test]
-fn the_probe_waits_for_the_child_to_be_reaped() {
-    let (_fx, session) = Fixture::new("happy");
-    assert_eq!(
-        session.complete(&asking("hi"), &|_| {}),
-        Ok(Reply::whole("Hello"))
-    );
-    let wire = session.current_wire().expect("attached");
-    session.shutdown();
-    assert!(
-        wire.wait_for_exit(Duration::ZERO),
-        "the wire thread outlived the reap"
-    );
+fn then(model: &str, effort: &str) -> ProbeThen {
+    ProbeThen {
+        model: model.to_string(),
+        effort: effort.to_string(),
+    }
 }

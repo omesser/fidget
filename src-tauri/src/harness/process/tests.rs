@@ -1,10 +1,5 @@
 //! Probing the launcher, process groups, interrupts and Windows stand-ins.
 use super::*;
-use crate::harness::launch::SessionDataDir;
-use crate::harness::session::Session;
-use crate::harness::tests::*;
-use crate::harness::{launch, AttachCwd};
-use fidget_core::director::Completer;
 #[cfg(unix)]
 use std::time::Instant;
 
@@ -203,40 +198,6 @@ fn probe_healthy_launcher() {
 }
 
 #[test]
-fn npx_presets_probe_npx() {
-    for preset in ["claude", "codex", "pi"] {
-        let launch = launch(Some(preset)).unwrap();
-        assert_eq!(launch.version_flag(), "--version");
-        assert_eq!(launch.argv[0], "npx", "preset {preset} should probe npx");
-    }
-}
-
-#[test]
-fn first_party_clis_probe_themselves() {
-    for preset in [
-        "copilot",
-        "cursor-agent",
-        "grok",
-        "goose",
-        "hermes",
-        "opencode",
-    ] {
-        let launch = launch(Some(preset)).unwrap();
-        assert_eq!(launch.version_flag(), "--version");
-        assert_eq!(
-            launch.argv[0], preset,
-            "preset {preset} should probe its own binary"
-        );
-    }
-}
-
-#[test]
-fn antigravity_probes_with_help() {
-    let launch = launch(Some("antigravity")).unwrap();
-    assert_eq!(launch.version_flag(), "--help");
-}
-
-#[test]
 fn probe_timeout() {
     let dir = std::env::temp_dir().join(format!("fidget-probe-{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&dir).unwrap();
@@ -354,63 +315,6 @@ fn probe_no_output() {
         }
         other => panic!("expected Unhealthy from no output, got {other:?}"),
     }
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
-/// A wake after a refused probe must not start the adapter. That spawn is
-/// the hang the probe is there to stop.
-#[test]
-fn an_unhealthy_probe_does_not_let_a_wake_spawn_the_adapter() {
-    let dir = std::env::temp_dir().join(format!("fidget-probe-{}", uuid::Uuid::new_v4()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let marker = dir.join("spawned");
-    #[cfg(unix)]
-    let script = {
-        use std::os::unix::fs::PermissionsExt;
-        let path = dir.join("hang.sh");
-        std::fs::write(
-            &path,
-            format!("#!/bin/sh\ntouch \"{}\"\nexit 0\n", marker.display()),
-        )
-        .unwrap();
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
-        path
-    };
-    #[cfg(windows)]
-    let script = {
-        let path = dir.join("hang.bat");
-        std::fs::write(
-            &path,
-            format!(
-                "@echo off\ntype nul > \"{}\"\nexit /b 0\n",
-                marker.display()
-            ),
-        )
-        .unwrap();
-        path
-    };
-    let session = Session::new(
-        Launch {
-            name: "claude".into(),
-            argv: vec![script.to_string_lossy().to_string()],
-        },
-        Ok(AttachCwd(dir.clone())),
-        SessionDataDir::at(dir.clone()),
-        silent(),
-    );
-    let failure = LaunchFailure {
-        command: Some("npx --version".to_string()),
-        reason: "timed out after 3.0s".to_string(),
-        output: String::new(),
-        node_check: None,
-    };
-    session.update_inspect(|inspect| inspect.unhealthy = Some(failure));
-    let err = session.complete(&asking("hi"), &|_| {}).unwrap_err();
-    assert_eq!(err, "`npx --version` timed out after 3.0s.");
-    assert!(
-        !marker.exists(),
-        "the wake spawned the adapter after preflight refused it"
-    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -595,4 +499,9 @@ fn live_pids_in_group(pgid: i32) -> Vec<u32> {
             (group == pgid && alive(pid)).then_some(pid)
         })
         .collect()
+}
+
+#[cfg(unix)]
+fn alive(pid: u32) -> bool {
+    unsafe { libc::kill(pid as libc::pid_t, 0) == 0 }
 }

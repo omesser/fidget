@@ -1433,11 +1433,6 @@ fn only_the_source_row_moves_the_attachment_and_only_off_drops_it() {
     assert_eq!(reattach(Some(&hermes), None), Reattach::Drop);
 }
 
-#[cfg(unix)]
-pub(super) fn alive(pid: u32) -> bool {
-    unsafe { libc::kill(pid as libc::pid_t, 0) == 0 }
-}
-
 pub(super) fn write_completer_model(dir: &std::path::Path, model: &str) {
     let settings = crate::settings::Settings {
         director_model: model.to_string(),
@@ -1465,36 +1460,11 @@ pub(super) fn config_lines(fx: &Fixture) -> Vec<String> {
         .collect()
 }
 
-/// Apply in `SettingsSession::apply`'s order: fold and seed, save the file a
-/// Harness reads at open, then tell the attached Harness.
-fn applied(fx: &Fixture, session: &Session, completer: crate::settings::CompleterPatch) {
-    let path = crate::settings::settings_path(&fx.dir);
-    let mut settings = crate::settings::Settings::load(&path);
-    crate::settings::apply_with_store(
-        &mut settings,
-        &crate::secrets::MemoryStore::new(),
-        crate::settings::SettingsPatch {
-            completer,
-            ..crate::settings::SettingsPatch::default()
-        },
-    )
-    .expect("apply");
-    settings.save(&path).expect("settings");
-    session.inputs_applied();
-}
-
 pub(super) fn prompt_sessions(fx: &Fixture) -> Vec<Value> {
     fx.events("prompt")
         .into_iter()
         .map(|prompt| prompt["session_id"].clone())
         .collect()
-}
-
-pub(super) fn woken(happened: Happened) -> Context {
-    Context {
-        happened,
-        ..crate::completer::tests::wake_context()
-    }
 }
 
 /// The line the Shell would remember, or `None` for a wake that failed.
@@ -1630,47 +1600,6 @@ pub(super) fn outcomes_of(
     }
 }
 
-fn failure(
-    field: crate::acp_wire::Field,
-    why: NotApplied,
-    tried: &str,
-    restored: &str,
-) -> ConfigFailure {
-    ConfigFailure {
-        field,
-        why,
-        tried: tried.to_string(),
-        restored: restored.to_string(),
-    }
-}
-
-fn opened_on(session: &Session) -> Option<(String, String, Option<String>)> {
-    session
-        .state
-        .lock()
-        .unwrap()
-        .sessions
-        .get(&probe_key())
-        .map(|opened| {
-            (
-                opened.id.clone(),
-                opened.opened_on.model.clone(),
-                opened.opened_on.effort.clone(),
-            )
-        })
-}
-
-pub(super) fn then(model: &str, effort: &str) -> ProbeThen {
-    ProbeThen {
-        model: model.to_string(),
-        effort: effort.to_string(),
-    }
-}
-
-pub(super) fn touch(path: &Path) {
-    std::fs::write(path, []).unwrap();
-}
-
 #[cfg(unix)]
 #[test]
 fn a_hold_ends_when_the_leaf_opens_the_fifo_or_at_the_bound() {
@@ -1744,5 +1673,40 @@ fn reattach_stands_on_the_same_resolved_cwd_and_opens_on_a_different_one() {
             "same Launch plus a different cwd must rebuild"
         );
         assert_eq!(reattach(Some(&other), Some(other.clone())), Reattach::Stand);
+    });
+}
+
+#[test]
+fn an_unset_timeout_gives_a_harness_turn_minutes_not_the_http_hop() {
+    crate::model::tests::with_env(None, None, None, || {
+        crate::dev_flags::seed(&crate::settings::Settings::default());
+        assert_eq!(turn_timeout(), Duration::from_secs(120));
+        assert_ne!(
+            turn_timeout(),
+            crate::model::TIMEOUT,
+            "the Model API hop is not a tool-using turn's budget"
+        );
+    });
+}
+
+#[test]
+fn a_director_timeout_does_not_set_the_harness_turn() {
+    crate::model::tests::with_env(None, None, None, || {
+        crate::dev_flags::seed(&crate::settings::Settings {
+            director_timeout_secs: "45".into(),
+            ..Default::default()
+        });
+        assert_eq!(turn_timeout(), TURN_TIMEOUT);
+    });
+}
+
+#[test]
+fn a_set_timeout_is_the_harness_turn_budget() {
+    crate::model::tests::with_env(None, None, None, || {
+        crate::dev_flags::seed(&crate::settings::Settings {
+            harness_turn_timeout_secs: "45".into(),
+            ..Default::default()
+        });
+        assert_eq!(turn_timeout(), Duration::from_secs(45));
     });
 }

@@ -67,8 +67,8 @@ pub(super) const CANCELLED: &str = "cancelled";
 /// identity and no other.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub(super) struct SavedSlot {
-    pub(super) instance: String,
-    pub(super) character: String,
+    instance: String,
+    character: String,
     /// Blank-AI mode's slot, kept apart from the shaped one. Defaulted so a
     /// file written before the mode existed loads as a session opened with a
     /// Character Prompt in it.
@@ -230,7 +230,7 @@ pub struct Session {
     pub(super) launch: Launch,
     pub(super) cwd: Result<AttachCwd, CwdError>,
     pub(super) data: SessionDataDir,
-    pub(super) forward: Arc<Forward>,
+    forward: Arc<Forward>,
     pub(super) timeout: Duration,
     auth_retry: Duration,
     backoff_first: Duration,
@@ -992,7 +992,7 @@ impl Session {
 
     /// An answer is the proof the login happened, in a terminal fidget never
     /// sees. The composer it disabled comes back the same way it went.
-    pub(super) fn signed_in(&self, state: &mut State) {
+    fn signed_in(&self, state: &mut State) {
         if self.clear_login(state) {
             (self.forward)(Forwarded::AttachSettled);
         }
@@ -1533,7 +1533,7 @@ impl Session {
 
     /// Settings' "Use harness memory", from this Session's file as
     /// `open_inputs` reads it.
-    pub(super) fn harness_memory(&self) -> bool {
+    fn harness_memory(&self) -> bool {
         crate::settings::Settings::load(&crate::settings::settings_path(self.data.as_path()))
             .harness_memory
     }

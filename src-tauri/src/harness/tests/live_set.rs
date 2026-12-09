@@ -789,3 +789,51 @@ fn open_then_change(script: &str, set: impl Fn(&std::path::Path)) -> (Fixture, S
     session.inputs_applied();
     (fx, session)
 }
+
+/// Apply in `SettingsSession::apply`'s order: fold and seed, save the file a
+/// Harness reads at open, then tell the attached Harness.
+fn applied(fx: &Fixture, session: &Session, completer: crate::settings::CompleterPatch) {
+    let path = crate::settings::settings_path(&fx.dir);
+    let mut settings = crate::settings::Settings::load(&path);
+    crate::settings::apply_with_store(
+        &mut settings,
+        &crate::secrets::MemoryStore::new(),
+        crate::settings::SettingsPatch {
+            completer,
+            ..crate::settings::SettingsPatch::default()
+        },
+    )
+    .expect("apply");
+    settings.save(&path).expect("settings");
+    session.inputs_applied();
+}
+
+fn failure(
+    field: crate::acp_wire::Field,
+    why: NotApplied,
+    tried: &str,
+    restored: &str,
+) -> ConfigFailure {
+    ConfigFailure {
+        field,
+        why,
+        tried: tried.to_string(),
+        restored: restored.to_string(),
+    }
+}
+
+fn opened_on(session: &Session) -> Option<(String, String, Option<String>)> {
+    session
+        .state
+        .lock()
+        .unwrap()
+        .sessions
+        .get(&probe_key())
+        .map(|opened| {
+            (
+                opened.id.clone(),
+                opened.opened_on.model.clone(),
+                opened.opened_on.effort.clone(),
+            )
+        })
+}
