@@ -1,5 +1,20 @@
+//! The fixture Harness (`fake_acp_agent`) and the helpers the topic tests share.
 use super::*;
-use super::{launch::*, probe::*, session::*};
+use super::{launch::*, probe::*, process::*, session::*, stream::*};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use fidget_core::director::{Completer, Reply, WakeRequest};
+use serde_json::{json, Value};
+
+use super::session::CANCELLED;
+use crate::acp_wire::{Event, Handshake, McpChoice, McpLaunch, OpenError, TurnError, Wire};
+use crate::action_log;
 use fidget_core::director::{Context, Happened, ModelDirector, Wake};
 use fidget_core::engine::BehaviorProposal;
 use std::io::{BufRead, Write};

@@ -1,12 +1,24 @@
 //! `--probe-harness`: attach once, run one turn, and report what the Harness
 //! did.
 
-use super::*;
+use super::launch::{attach_cwd_display, mcp_server, SessionDataDir, Target};
+use super::process::own_interrupt;
+use super::session::{Forward, Forwarded, Session, SessionKey};
+use super::VAR;
+use fidget_core::director::WakeRequest;
+use std::path::Path;
+use std::sync::Arc;
+use std::thread;
+
+/// Set to `0` to turn harness memory off for a `--probe-harness` run. The
+/// probe starts from default settings, so this stands in for "Use harness
+/// memory".
+const PROBE_MEMORY: &str = "FIDGET_PROBE_MEMORY";
 
 /// The one prompt the probe sends. Shaped like the last line of a Character
 /// Prompt so a reply that does not parse is the Harness's doing, not the
 /// prompt's. Asked for explicitly rather than left to the Harness.
-pub(super) const PROBE_PROMPT: &str =
+const PROBE_PROMPT: &str =
     "Reply with exactly this one line and nothing else: Wave | Hello from the probe.";
 
 /// Attach the configured Harness and run one turn, with no overlay.
@@ -222,7 +234,7 @@ pub(super) fn probe(session: &Session, then: Option<&ProbeThen>) -> i32 {
 }
 
 /// One fixed prompt on the probe's conversation. 0 is `end_turn`, 1 is not.
-pub(super) fn probe_turn(session: &Session) -> i32 {
+fn probe_turn(session: &Session) -> i32 {
     println!("turn");
     println!("  prompt       {PROBE_PROMPT}");
     match session.turn(
@@ -274,7 +286,7 @@ pub(super) fn probe_turn(session: &Session) -> i32 {
 
 /// Apply `then` as Settings would, then run a second turn. The `session` line says
 /// whether the conversation kept its id.
-pub(super) fn probe_live_set(session: &Session, first: &str, then: &ProbeThen) -> i32 {
+fn probe_live_set(session: &Session, first: &str, then: &ProbeThen) -> i32 {
     let path = crate::settings::settings_path(session.data.as_path());
     // From disk, not from defaults: on defaults this save would put "Use
     // harness memory" back to on, so a respawn would run with memory on while
@@ -364,7 +376,7 @@ pub(super) fn session_verdict(
     format!("{now} (kept, {})", parts.join("; "))
 }
 
-pub(super) fn or_unset(value: &str) -> &str {
+fn or_unset(value: &str) -> &str {
     if value.is_empty() {
         "unset"
     } else {
@@ -375,7 +387,7 @@ pub(super) fn or_unset(value: &str) -> &str {
 /// Answer the Harness's tool calls through the frame loop's `dispatch`,
 /// against an empty desktop and no Instances. `play_behavior` reports that it
 /// reached nobody rather than a success nothing shows.
-pub(super) fn answer_probe_calls(calls: std::sync::mpsc::Receiver<crate::mcp_http::Call>) {
+fn answer_probe_calls(calls: std::sync::mpsc::Receiver<crate::mcp_http::Call>) {
     use fidget_core::dispatch::{dispatch, DenyList, DispatchContext, PlacementQuery};
     while let Ok(call) = calls.recv() {
         println!("  mcp call     {}", call.tool);

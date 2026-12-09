@@ -1,7 +1,63 @@
 //! One Harness session: opening, loading and saving it, its turns, and the
 //! Completer it serves.
 
-use super::*;
+use super::launch::{
+    apply_codex_launch_trust, apply_codex_project_config, login_command, mcp_server, mcp_stdio,
+    takes_cursor_config, AttachCwd, CwdError, Launch, LaunchFailure, SessionDataDir, Target,
+};
+use super::process::{owned_interrupt, probe_launcher, ProbeOutcome};
+use super::stream::{exited, not_authenticated, not_installed, note_event, wake_kind};
+use super::{turn_timeout, HarnessInspect, AUTH_RETRY, LOST, REAP};
+use crate::acp_wire::{
+    ElicitationAnswer, ElicitationForm, Handshake, McpChoice, OpenError, PermissionAsk, PlanStep,
+    Replayed, SignIn, SpawnError, TurnError, Wire,
+};
+use crate::action_log;
+use crate::tool_content::{Place, ToolPiece};
+use fidget_core::director::{Completer, Reply, WakeRequest};
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::thread;
+use std::time::{Duration, Instant};
+
+/// The one file the session survives a restart in.
+pub(super) const SESSION_FILE: &str = "harness-session.json";
+
+/// Respawn backoff after a wake the child could not serve. Doubles from the
+/// first up to the cap, so a missing binary costs one attempt every five
+/// minutes, not a loop.
+pub(super) const BACKOFF_FIRST: Duration = Duration::from_secs(5);
+
+pub(super) const BACKOFF_CAP: Duration = Duration::from_secs(5 * 60);
+
+/// How long a superseding wake waits for the cancelled turn to hand the lock
+/// back, and how often it looks. Generous for a Harness that answers
+/// `session/cancel` at all, since the loser only has a log line left to write.
+#[cfg(not(test))]
+const HANDOVER: Duration = Duration::from_secs(3);
+
+#[cfg(test)]
+const HANDOVER: Duration = Duration::from_millis(300);
+
+const HANDOVER_POLL: Duration = Duration::from_millis(20);
+
+/// Prefix on an attach error that is a rejected reasoning effort. The agent's
+/// own words follow it, and Chat shows the whole line.
+const EFFORT_REJECTED: &str = "reasoning effort: ";
+
+/// How long a withdrawal waits for the `parsed` line that belongs to it. The
+/// Shell writes that line frames after the turn ended, so this only has to
+/// outlast one frame. Being wrong mislabels one wake and does not leak.
+const WITHDRAWAL_GRACE: Duration = Duration::from_secs(30);
+
+/// The stop reason a cancelled turn comes back with. A turn the Completer gave
+/// up waiting on is `TurnError::Timeout` instead, so this reason on a turn is
+/// always a cancel someone else asked for.
+pub(super) const CANCELLED: &str = "cancelled";
 
 /// One remembered ACP session, keyed so a restart can load it for that
 /// identity and no other.
@@ -53,7 +109,7 @@ pub(crate) struct SessionKey {
 }
 
 impl SessionKey {
-    pub(super) fn from_request(request: &WakeRequest) -> Self {
+    fn from_request(request: &WakeRequest) -> Self {
         Self {
             instance: request.instance.clone(),
             character: request.character.clone(),
@@ -172,8 +228,8 @@ pub struct Session {
     pub(super) data: SessionDataDir,
     pub(super) forward: Arc<Forward>,
     pub(super) timeout: Duration,
-    pub(super) auth_retry: Duration,
-    pub(super) backoff_first: Duration,
+    auth_retry: Duration,
+    backoff_first: Duration,
     /// One prompt in flight. A newer wake cancels the turn holding this and
     /// takes it; only the wake that may not do that is told "harness busy",
     /// and nothing is ever queued.
@@ -181,11 +237,11 @@ pub struct Session {
     /// Whether the turn holding `turn` answers something the user did. Beside
     /// the lock rather than inside it because it is read exactly when the lock
     /// cannot be taken, which is the moment the ordering rule is decided.
-    pub(super) serving_reactive: AtomicBool,
+    serving_reactive: AtomicBool,
     /// Instance whose wake holds `turn`. `wire.cancel` names no session, so a
     /// cancel without this lands on whichever character is mid-reply. The
     /// wire's reader also names it as owner of a form no session scopes.
-    pub(super) serving_instance: Arc<Mutex<Option<String>>>,
+    serving_instance: Arc<Mutex<Option<String>>>,
     /// Open questions by request id to the asking session (or `Turn`). Owners
     /// resolve through `owners` when `awaiting_user` reads, so an ask that
     /// arrives before open resolves. The wire raises, `end_turn` clears.
@@ -196,7 +252,7 @@ pub struct Session {
     pub(super) owners: Arc<Mutex<HashMap<String, String>>>,
     /// The Instance a cancel has just gone out for, until the turn it cancels
     /// names itself. One slot, because one prompt is in flight at a time.
-    pub(super) withdrawing: Mutex<Option<String>>,
+    withdrawing: Mutex<Option<String>>,
     /// Withdrawn turn to the Instance whose wake took the session, until the
     /// `parsed` line for that wake. Keyed by loser so a later cancel cannot
     /// pair a withdrawn `turn` line with a `parsed` line that says failed.
@@ -206,7 +262,7 @@ pub struct Session {
     pub(super) state: Mutex<State>,
     /// The session file. Not `state`: a save must not stall Chat or the frame
     /// loop, and those two locks are never held together.
-    pub(super) session_file: Mutex<()>,
+    session_file: Mutex<()>,
     /// One spawn or session open at a time. Not taken by Chat or the frame
     /// loop: those wait on `state`, and this one is held across the wire.
     pub(super) attach_gate: Mutex<()>,
@@ -219,7 +275,7 @@ pub struct Session {
     pub(super) wanted: AtomicBool,
     /// `authenticate` is in flight. A second click is refused, and the flag
     /// clears on the way out so a panic cannot leave the landing stuck.
-    pub(super) signing_in: AtomicBool,
+    signing_in: AtomicBool,
     /// Turn beats the frame loop has not played yet. The wire thread pushes,
     /// the frame loop drains, so the two never share the roster.
     pub(super) plays: Arc<Mutex<VecDeque<(String, fidget_core::turn_motion::Moment)>>>,
@@ -258,7 +314,7 @@ impl OpenInputs {
 
     /// A set cannot take a value back to the Harness default, so a value
     /// blanked since `before` is not reachable on the open conversation.
-    pub(super) fn settable_from(&self, before: &OpenInputs) -> bool {
+    fn settable_from(&self, before: &OpenInputs) -> bool {
         (self.model == before.model || !self.model.trim().is_empty())
             && (self.effort == before.effort || self.effort.is_some())
     }
@@ -332,7 +388,7 @@ pub struct NotAppliedNotice {
 /// What an open records: the inputs it runs on, the last values that worked,
 /// and the failures. Unconfirmed falls back to the last good; unadvertised is
 /// only logged, since one setting serves every Harness.
-pub(super) fn after_open(
+fn after_open(
     last_good: &OpenInputs,
     inputs: &OpenInputs,
     applied: &crate::acp_wire::Applied,
@@ -365,7 +421,7 @@ pub(super) fn after_open(
 }
 
 /// How `attach` reaches a conversation whose inputs are `now`.
-pub(super) enum Reach {
+enum Reach {
     /// The open one, after setting `now` on it.
     Set(String),
     /// `open_session`, skipping `session/load` when `fresh`.
@@ -390,26 +446,26 @@ pub(super) struct State {
     pub(super) sessions: HashMap<SessionKey, OpenedSession>,
     pub(super) handshake: Handshake,
     pub(super) login: Option<String>,
-    pub(super) auth_tried: Option<Instant>,
+    auth_tried: Option<Instant>,
     pub(super) spawn_failures: u32,
     pub(super) spawn_wait_until: Option<Instant>,
     /// Per Instance, bumped when its conversation is dropped. An open that
     /// started earlier must not store its id afterwards.
-    pub(super) conversation_gen: HashMap<String, u64>,
+    conversation_gen: HashMap<String, u64>,
     /// Every session id opened in this run. Kept across respawns: a respawn
     /// loads the same id, and its replay is what Chat already holds.
-    pub(super) opened_ids: HashSet<String>,
+    opened_ids: HashSet<String>,
     /// What the last live set did on the wire, until the probe reads it.
-    pub(super) last_applied: Option<crate::acp_wire::Applied>,
+    last_applied: Option<crate::acp_wire::Applied>,
     /// The model and effort that last worked on this Harness, blank until one did. A
     /// refused value is restored to this.
-    pub(super) last_good: OpenInputs,
+    last_good: OpenInputs,
     /// The failures Settings still shows, one per field.
     pub(super) failures: Vec<ConfigFailure>,
 }
 
 impl State {
-    pub(super) fn conversation_generation(&self, instance: &str) -> u64 {
+    fn conversation_generation(&self, instance: &str) -> u64 {
         self.conversation_gen.get(instance).copied().unwrap_or(0)
     }
 
@@ -425,7 +481,7 @@ impl State {
 /// Names the Instance whose wake holds the turn lock, for exactly as long as
 /// it holds it. A save reads that name before cancelling. A leftover slot
 /// would aim the cancel at the turn that replaced it.
-pub(super) struct Serving<'a>(&'a Session);
+struct Serving<'a>(&'a Session);
 
 impl<'a> Serving<'a> {
     pub(super) fn new(session: &'a Session, instance: &str) -> Self {
@@ -445,7 +501,7 @@ impl Drop for Serving<'_> {
 }
 
 /// Clears `signing_in` however `sign_in` leaves, panic included.
-pub(super) struct SignInFlight<'a>(&'a AtomicBool);
+struct SignInFlight<'a>(&'a AtomicBool);
 
 impl Drop for SignInFlight<'_> {
     fn drop(&mut self) {
@@ -535,7 +591,7 @@ impl Session {
     /// One counter and one offset for every way a wake goes unserved. A spawn
     /// that never started, an `initialize` that never came back, and a child
     /// that died under a turn must not price the same failure twice.
-    pub(super) fn charge_loss(&self, state: &mut State) {
+    fn charge_loss(&self, state: &mut State) {
         state.spawn_failures += 1;
         state.spawn_wait_until = Some(Instant::now() + self.backoff(state.spawn_failures));
     }
@@ -851,7 +907,7 @@ impl Session {
     /// The Harness wants a login it does not have. Remembered so the Chat
     /// surface disables its composer and names the command, and forwarded so
     /// a window that is already open hears it now, not at its next opening.
-    pub(super) fn refuse_login(&self, state: &mut State) -> String {
+    fn refuse_login(&self, state: &mut State) -> String {
         let command = login_command(&self.launch.name, &state.handshake);
         state.login = Some(command.clone());
         state.auth_tried = Some(Instant::now());
@@ -910,11 +966,7 @@ impl Session {
     /// The open that proves a sign-in, after `authenticate` or a terminal
     /// login. Fresh: a saved `session/load` that returns Ok would clear the
     /// landing even when nothing changed.
-    pub(super) fn open_after_login(
-        &self,
-        wire: &Arc<Wire>,
-        key: &SessionKey,
-    ) -> Result<(), String> {
+    fn open_after_login(&self, wire: &Arc<Wire>, key: &SessionKey) -> Result<(), String> {
         let _gate = self.attach_gate.lock().map_err(|_| LOST.to_string())?;
         {
             let mut state = self.state.lock().map_err(|_| LOST.to_string())?;
@@ -942,7 +994,7 @@ impl Session {
         }
     }
 
-    pub(super) fn clear_login(&self, state: &mut State) -> bool {
+    fn clear_login(&self, state: &mut State) -> bool {
         if state.login.take().is_none() {
             return false;
         }
@@ -953,7 +1005,7 @@ impl Session {
     /// Drop a loaded session so the next `attach` opens a fresh one. A refused
     /// `session/new` is the Harness answering, and reopening it would loop.
     /// The file goes first so a restart cannot load the same id back.
-    pub(super) fn reopen_loaded(&self, key: &SessionKey) -> bool {
+    fn reopen_loaded(&self, key: &SessionKey) -> bool {
         let Ok(mut state) = self.state.lock() else {
             return false;
         };
@@ -1027,7 +1079,7 @@ impl Session {
 
     /// Record why a launcher that was there gave no wire, and charge the loss.
     /// The wake gets the sentence; Chat and Settings read the parts.
-    pub(super) fn note_failed(&self, state: &mut State, failure: LaunchFailure) -> String {
+    fn note_failed(&self, state: &mut State, failure: LaunchFailure) -> String {
         let why = failure.sentence();
         self.charge_loss(state);
         self.update_inspect(|inspect| inspect.failed = Some(failure));
@@ -1089,7 +1141,7 @@ impl Session {
     /// Config and `enable` before the `acp` spawn. Cursor reads approvals once
     /// per process, so afterwards is too late. A failure is logged and the
     /// spawn goes ahead: a session without tools beats no session.
-    pub(super) fn install_cursor(&self, cwd: &Path) {
+    fn install_cursor(&self, cwd: &Path) {
         let Some(endpoint) = crate::mcp_http::endpoint() else {
             return;
         };
@@ -1228,7 +1280,7 @@ impl Session {
     /// Set `inputs` on the open conversation for `key` and keep its id. `opened_on`
     /// takes a value only after the Harness confirms it, so a refusal or an unconfirmed
     /// answer leaves it unchanged.
-    pub(super) fn set_inputs(
+    fn set_inputs(
         &self,
         wire: &Arc<Wire>,
         key: &SessionKey,
@@ -1301,11 +1353,7 @@ impl Session {
 
     /// A confirmed value ends its field's notice. Each failure is recorded and
     /// forwarded, and Settings has restored the value before this returns.
-    pub(super) fn settle_notices(
-        &self,
-        applied: &crate::acp_wire::Applied,
-        failed: Vec<ConfigFailure>,
-    ) {
+    fn settle_notices(&self, applied: &crate::acp_wire::Applied, failed: Vec<ConfigFailure>) {
         let confirmed = applied.fields(crate::acp_wire::Outcome::Confirmed);
         if !confirmed.is_empty() {
             if let Ok(mut state) = self.state.lock() {
@@ -1320,7 +1368,7 @@ impl Session {
 
     /// Record `failed`, one per field, show it in the Harness inspect, and forward it.
     /// The app restores the saved value on this thread, before the wake returns.
-    pub(super) fn note_not_applied(&self, failed: Vec<ConfigFailure>) {
+    fn note_not_applied(&self, failed: Vec<ConfigFailure>) {
         if let Ok(mut state) = self.state.lock() {
             for new in &failed {
                 state.failures.retain(|old| old.field != new.field);
@@ -1331,7 +1379,7 @@ impl Session {
         (self.forward)(Forwarded::NotApplied(failed));
     }
 
-    pub(super) fn publish_notices(&self) {
+    fn publish_notices(&self) {
         let notices: Vec<NotAppliedNotice> = self
             .state
             .lock()
@@ -1350,7 +1398,7 @@ impl Session {
     }
 
     /// The error a wake reports for an open or a set the Harness refused.
-    pub(super) fn open_failed(&self, wire: &Arc<Wire>, error: OpenError, call: &str) -> String {
+    fn open_failed(&self, wire: &Arc<Wire>, error: OpenError, call: &str) -> String {
         match error {
             OpenError::Lost => {
                 if let Ok(mut state) = self.state.lock() {
@@ -1375,7 +1423,7 @@ impl Session {
         }
     }
 
-    pub(super) fn spawn_and_initialize(&self) -> Result<Arc<Wire>, SpawnError> {
+    fn spawn_and_initialize(&self) -> Result<Arc<Wire>, SpawnError> {
         // The store first. Empty cwd is `data_dir`, which we own; `checked`
         // would refuse a first-run folder that does not exist yet. A user
         // path still goes through `checked` with no `create_dir_all`.
@@ -1659,12 +1707,12 @@ impl Session {
         Ok(id)
     }
 
-    pub(super) fn read_saved(&self) -> Option<SavedSession> {
+    fn read_saved(&self) -> Option<SavedSession> {
         let text = std::fs::read_to_string(self.data.join(SESSION_FILE)).ok()?;
         serde_json::from_str(&text).ok()
     }
 
-    pub(super) fn saved_id(&self, key: &SessionKey) -> Option<String> {
+    fn saved_id(&self, key: &SessionKey) -> Option<String> {
         let saved = self.read_saved()?;
         if saved.harness != self.launch.name {
             return None;
@@ -1678,7 +1726,7 @@ impl Session {
     /// Cancel this Instance's own turn, recording the withdrawal so it reads
     /// as given up. `wire.cancel()` names no session, so
     /// ask who holds it first. The caller is the frame loop and must not wait.
-    pub(super) fn cancel_own_turn(&self, instance: &str) {
+    fn cancel_own_turn(&self, instance: &str) {
         let ours = self
             .serving_instance
             .lock()
@@ -1758,7 +1806,7 @@ impl Session {
         }
     }
 
-    pub(super) fn forget_saved(&self, instance: &str) {
+    fn forget_saved(&self, instance: &str) {
         let _file = self
             .session_file
             .lock()
@@ -1772,7 +1820,7 @@ impl Session {
         }
     }
 
-    pub(super) fn drop_saved(&self, key: &SessionKey) {
+    fn drop_saved(&self, key: &SessionKey) {
         let _file = self
             .session_file
             .lock()
@@ -1786,7 +1834,7 @@ impl Session {
         }
     }
 
-    pub(super) fn forget_saved_id(&self, key: &SessionKey, id: &str) {
+    fn forget_saved_id(&self, key: &SessionKey, id: &str) {
         let _file = self
             .session_file
             .lock()
@@ -1802,7 +1850,7 @@ impl Session {
         }
     }
 
-    pub(super) fn save_session(&self, key: &SessionKey, id: &str) {
+    fn save_session(&self, key: &SessionKey, id: &str) {
         let _file = self
             .session_file
             .lock()
@@ -1893,7 +1941,7 @@ impl Asker {
         session.map_or(Self::Turn, |session| Self::Session(session.to_string()))
     }
 
-    pub(super) fn owed_by(
+    fn owed_by(
         &self,
         instance: &str,
         owners: Option<&HashMap<String, String>>,
@@ -1926,4 +1974,4 @@ pub(super) static SESSION_SAVE_STALL: AtomicBool = AtomicBool::new(false);
 pub(super) static SESSION_SAVE_STALLING: AtomicBool = AtomicBool::new(false);
 
 #[cfg(test)]
-pub(super) const SESSION_SAVE_STALL_FOR: Duration = Duration::from_secs(2);
+const SESSION_SAVE_STALL_FOR: Duration = Duration::from_secs(2);

@@ -1,7 +1,15 @@
 //! How a Harness is launched: its argv, the config it is given, its working
 //! directory, sign-in commands and the MCP server it dials.
 
-use super::*;
+use super::process::{apply_isolation, resolved_program, InterruptOwned};
+use super::{CWD, VAR};
+use crate::acp_wire::{Handshake, McpChoice, McpLaunch, SpawnError};
+use serde::Serialize;
+use serde_json::{json, Value};
+use std::fmt;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::Mutex;
 
 /// Which Harness, and the command line that starts it in ACP mode.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -59,7 +67,7 @@ pub fn launch(value: Option<&str>) -> Option<Launch> {
     })
 }
 
-pub(super) fn antigravity_argv() -> Vec<&'static str> {
+fn antigravity_argv() -> Vec<&'static str> {
     if cfg!(windows) {
         vec!["agy_acp_server.exe"]
     } else if cfg!(target_os = "linux") {
@@ -327,7 +335,7 @@ pub(super) fn codex_project_config_path(data_dir: &Path) -> PathBuf {
     data_dir.join(".codex").join("config.toml")
 }
 
-pub(super) fn codex_project_config_lock() -> &'static Mutex<()> {
+fn codex_project_config_lock() -> &'static Mutex<()> {
     static LOCK: Mutex<()> = Mutex::new(());
     &LOCK
 }
@@ -661,7 +669,7 @@ pub(crate) fn login_hint(name: &str) -> String {
         .unwrap_or_else(|| format!("{name} (run it once in a terminal and sign in)"))
 }
 
-pub(super) fn named_login(name: &str) -> Option<&'static str> {
+fn named_login(name: &str) -> Option<&'static str> {
     Some(match name {
         "claude" => "claude /login",
         "codex" => "codex login",

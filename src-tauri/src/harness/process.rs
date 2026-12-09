@@ -1,7 +1,16 @@
 //! The Harness as an OS process: the interrupt handler, timed probes of the
 //! launcher, program resolution and isolation.
 
-use super::*;
+use super::launch::{Launch, LaunchFailure};
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{mpsc, Mutex, MutexGuard};
+use std::thread;
+use std::time::Duration;
+#[cfg(windows)]
+use windows_sys::Win32::System::Threading::{CREATE_NEW_PROCESS_GROUP, CREATE_NO_WINDOW};
 
 /// Witness that Ctrl+C is ours. Only a successful handler install makes one,
 /// so a child leaves our process group only when Ctrl+C can still reach it.
@@ -11,9 +20,9 @@ pub(crate) struct InterruptOwned(pub(super) ());
 /// The witness from the successful install. A bare flag could be set by a
 /// refused install; only a stored witness can be minted, and `Session` reads
 /// this one.
-pub(super) static INTERRUPT: Mutex<Option<InterruptOwned>> = Mutex::new(None);
+static INTERRUPT: Mutex<Option<InterruptOwned>> = Mutex::new(None);
 
-pub(super) static INTERRUPT_QUITTING: AtomicBool = AtomicBool::new(false);
+static INTERRUPT_QUITTING: AtomicBool = AtomicBool::new(false);
 
 /// Forces the refusal arm, so a test can prove a failed install isolates nothing.
 #[cfg(test)]
@@ -53,7 +62,7 @@ pub(super) fn owned_interrupt() -> Option<InterruptOwned> {
     *lock_interrupt()
 }
 
-pub(super) fn lock_interrupt() -> MutexGuard<'static, Option<InterruptOwned>> {
+fn lock_interrupt() -> MutexGuard<'static, Option<InterruptOwned>> {
     INTERRUPT.lock().unwrap_or_else(|why| why.into_inner())
 }
 
@@ -72,7 +81,7 @@ impl InterruptOwned {
 
 /// Version probe timeout. Short enough not to block the UI thread, long
 /// enough for a cold npx or a slow network.
-pub(super) const PROBE_TIMEOUT: Duration = Duration::from_secs(3);
+const PROBE_TIMEOUT: Duration = Duration::from_secs(3);
 
 /// Probe outcome: the three states before attach.
 #[derive(Debug)]
@@ -135,14 +144,14 @@ pub(super) fn probe_launcher_within(launch: &Launch, timeout: Duration) -> Probe
     ProbeOutcome::Healthy
 }
 
-pub(super) enum TimedCommandError {
+enum TimedCommandError {
     NotFound,
     Spawn(std::io::Error),
     Wait(std::io::Error),
     TimedOut,
 }
 
-pub(super) fn timed_command(
+fn timed_command(
     program: &str,
     args: &[&str],
     timeout: Duration,
@@ -180,7 +189,7 @@ pub(super) fn timed_command(
 
 /// `timed_command`'s child runs outside a Job Object, which is all
 /// `kill_harness_tree` can end on Windows, so there `taskkill /T` walks the tree.
-pub(super) fn kill_timed_out_tree(pid: u32) {
+fn kill_timed_out_tree(pid: u32) {
     #[cfg(windows)]
     {
         // By absolute path only: a PATH lookup could find another `taskkill`.
@@ -237,7 +246,7 @@ pub(super) fn windows_program(program: &str, path_override: Option<&Path>) -> Op
 }
 
 #[cfg(windows)]
-pub(super) fn windows_candidates(dir: &Path, program: &str) -> Vec<PathBuf> {
+fn windows_candidates(dir: &Path, program: &str) -> Vec<PathBuf> {
     let base = dir.join(program);
     if Path::new(program).extension().is_some() {
         return vec![base];

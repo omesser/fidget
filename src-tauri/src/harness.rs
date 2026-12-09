@@ -2,27 +2,15 @@
 //! Spawns the Harness in ACP mode; every wake is one `session/prompt`
 //! (ADR-0008, ADR-0018). Auth is the Harness's own. Protocol in `acp_wire.rs`.
 
-use std::collections::{HashMap, HashSet, VecDeque};
-use std::ffi::OsString;
-use std::fmt;
-use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+#[cfg(test)]
+use std::path::PathBuf;
+#[cfg(test)]
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{mpsc, Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-use fidget_core::director::{Completer, Reply, Wake, WakeRequest};
-use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
-#[cfg(windows)]
-use windows_sys::Win32::System::Threading::{CREATE_NEW_PROCESS_GROUP, CREATE_NO_WINDOW};
-
-use crate::acp_wire::{
-    Event, Handshake, McpChoice, McpLaunch, OpenError, SpawnError, TurnError, Wire,
-};
-use crate::action_log;
-use crate::tool_content::{Place, ToolPiece};
+use serde::Serialize;
 
 pub use crate::acp_wire::{
     ElicitationAnswer, ElicitationForm, PermissionAsk, PlanStep, Replayed, SignIn,
@@ -34,25 +22,25 @@ mod process;
 mod session;
 mod stream;
 
-use launch::*;
 pub(crate) use launch::{
     attach_cwd_placeholder, install_page, login_hint, project_dir_label, sync_pi_project_mcp,
     LaunchFailure, Target,
 };
 #[cfg(test)]
 pub(crate) use launch::{from_settings, launch};
+use launch::{mcp_stdio, SessionDataDir};
+#[cfg(test)]
+use launch::{AttachCwd, Launch};
 pub use probe::run_probe;
-use process::*;
 pub(crate) use process::{interrupt_already_quitting, own_interrupt, without_console_window};
+use session::Forward;
 #[cfg(test)]
 pub(crate) use session::NotApplied;
-use session::*;
 pub(crate) use session::{
     ConfigFailure, Forwarded, InboundWake, LiveCall, NotAppliedNotice, Owner, Restored, Session,
     SessionKey,
 };
 pub use stream::note_parsed;
-use stream::*;
 
 /// `pub(crate)` so the settings window can name the variable that owns a row.
 pub(crate) const VAR: &str = "FIDGET_HARNESS";
@@ -61,19 +49,12 @@ pub(crate) const MCP_BIN: &str = "FIDGET_MCP_BIN";
 /// Spawn `current_dir` and ACP session cwd. Empty is the data folder, not
 /// `$HOME`: bare home mixes app files with harness project configs.
 pub(crate) const CWD: &str = "FIDGET_HARNESS_CWD";
-/// Set to `0` to turn harness memory off for a `--probe-harness` run. The
-/// probe starts from default settings, so this stands in for "Use harness
-/// memory".
-const PROBE_MEMORY: &str = "FIDGET_PROBE_MEMORY";
 /// How long an unauthenticated Harness is left alone, in seconds. Named here
 /// so the Development row it owns can print it.
 pub(crate) const AUTH_RETRY_SECS: &str = "FIDGET_HARNESS_AUTH_RETRY_SECS";
 /// How long a Harness `session/prompt` may run, in seconds. Named here so
 /// the Development row it owns can print it.
 pub(crate) const TURN_TIMEOUT_SECS: &str = "FIDGET_HARNESS_TURN_TIMEOUT";
-
-/// The one file the session survives a restart in.
-const SESSION_FILE: &str = "harness-session.json";
 
 /// How long a not-yet-authenticated Harness is left alone before `session/new`
 /// is tried again. Long enough not to hammer it, short enough that a user who
@@ -99,37 +80,8 @@ pub(crate) fn turn_timeout_placeholder() -> String {
     TURN_TIMEOUT.as_secs().to_string()
 }
 
-/// Respawn backoff after a wake the child could not serve. Doubles from the
-/// first up to the cap, so a missing binary costs one attempt every five
-/// minutes, not a loop.
-const BACKOFF_FIRST: Duration = Duration::from_secs(5);
-const BACKOFF_CAP: Duration = Duration::from_secs(5 * 60);
-
-/// How long a superseding wake waits for the cancelled turn to hand the lock
-/// back, and how often it looks. Generous for a Harness that answers
-/// `session/cancel` at all, since the loser only has a log line left to write.
-#[cfg(not(test))]
-const HANDOVER: Duration = Duration::from_secs(3);
-#[cfg(test)]
-const HANDOVER: Duration = Duration::from_millis(300);
-const HANDOVER_POLL: Duration = Duration::from_millis(20);
-
 /// What every caller is told when the child is gone.
 pub(crate) const LOST: &str = "harness exited";
-
-/// Prefix on an attach error that is a rejected reasoning effort. The agent's
-/// own words follow it, and Chat shows the whole line.
-const EFFORT_REJECTED: &str = "reasoning effort: ";
-
-/// How long a withdrawal waits for the `parsed` line that belongs to it. The
-/// Shell writes that line frames after the turn ended, so this only has to
-/// outlast one frame. Being wrong mislabels one wake and does not leak.
-const WITHDRAWAL_GRACE: Duration = Duration::from_secs(30);
-
-/// The stop reason a cancelled turn comes back with. A turn the Completer gave
-/// up waiting on is `TurnError::Timeout` instead, so this reason on a turn is
-/// always a cancel someone else asked for.
-const CANCELLED: &str = "cancelled";
 
 /// What Settings and the Chat surface can say about the attachment.
 #[derive(Clone, Debug, Default, Serialize)]
