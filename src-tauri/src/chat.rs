@@ -98,7 +98,7 @@ pub(super) struct PendingAsks(pub(super) Mutex<Pending>);
 /// Chats the user minimized, by label, so each minimize and restore logs once
 /// (`chat-level.macos.sh` counts them) and a focus change can settle the window level.
 #[derive(Default)]
-pub(super) struct MinimizedChats(pub(super) Mutex<HashSet<String>>);
+pub(super) struct MinimizedChats(Mutex<HashSet<String>>);
 
 impl MinimizedChats {
     /// `Some(true)` / `Some(false)` is focus gained / lost. No event says
@@ -604,7 +604,7 @@ pub(super) struct ChatOpening {
 /// The Harness half of an opening. Facts and not a sentence: the wording is
 /// the window's, and `chat-status.js` is where it has a test.
 #[derive(Clone, Serialize)]
-pub(super) struct ChatHarness {
+struct ChatHarness {
     name: String,
     /// Attached but not signed in. Names the login command for the user's
     /// own terminal.
@@ -1104,26 +1104,26 @@ pub(super) fn cancelled_caret(chat_turn: bool, by: &Happened) -> Option<ChatRepl
 pub(super) struct ChatStatus {
     /// The Behavior playing, and `None` for the Engine's own moments — a Land
     /// or a startle no Director proposed. The bar draws a dash, as the trace does.
-    pub(super) behavior: Option<String>,
-    pub(super) primitive: Option<Primitive>,
+    behavior: Option<String>,
+    primitive: Option<Primitive>,
     /// The Animation whose art is on screen, as `Character::draw` resolved it.
     pub(super) animation: String,
     /// The name the Engine asked with. A variant, a fallback or a Left Strip
     /// makes it differ from `animation`, and the bar shows both.
     pub(super) asked_animation: &'static str,
-    pub(super) state: State,
+    state: State,
     /// What drove the last wake, in `happened_cell`'s word for it.
-    pub(super) happened: Option<&'static str>,
+    happened: Option<&'static str>,
     /// -1 heading left, 1 heading right. The heading itself, and not
     /// `SpritePlacement::mirror`'s answer about the art: the bar says
     /// which way the sprite is walking, which a left strip does not change.
-    pub(super) facing: i8,
+    facing: i8,
     /// A turn is on the wire, and the character is not waiting on the user.
     /// The thinking ellipsis draws from this.
-    pub(super) thinking: bool,
+    thinking: bool,
     /// Who owns the art on screen, as `source_key` spells it. Part of the
     /// equality, so a change of owner over the same art still pushes.
-    pub(super) source: &'static str,
+    source: &'static str,
 }
 
 /// The wire spelling of an Animation source. The core type stays free of a
