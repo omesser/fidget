@@ -1,18 +1,17 @@
 name: Glance Scanner
 
-# Manual dog-food of glance-labs/glance-scanner surfaces and analyze
-# against the fidget ref picked in the Run workflow dialog. Releases lag main,
-# so the scanner is built from scanner_ref. Logs are public: no evidence is
-# requested.
+# Manual dog-food of glance-scanner surfaces and analyze, from npm at the
+# version or dist-tag picked in the Run workflow dialog, against the fidget
+# ref picked there. Logs are public: no evidence is requested.
 
 on:
   workflow_dispatch:
     inputs:
-      scanner_ref:
-        description: glance-labs/glance-scanner ref to build (branch, tag, or SHA)
+      scanner_version:
+        description: glance-scanner npm version or dist-tag (latest, next, 3.0.0)
         type: string
         required: false
-        default: main
+        default: latest
       upload_sarif:
         description: Upload the results to GitHub code scanning as SARIF
         type: boolean
@@ -22,7 +21,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.scanner_ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.scanner_version }}
   cancel-in-progress: true
 
 jobs:
@@ -44,30 +43,12 @@ jobs:
           path: fidget
           persist-credentials: false
 
-      - &checkout-scanner
-        name: Check out the scanner
-        uses: actions/checkout@v7.0.1
-        with:
-          repository: glance-labs/glance-scanner
-          ref: ${{ inputs.scanner_ref }}
-          path: glance-scanner
-          persist-credentials: false
-
       - &setup-node
         name: Set up Node
         # The scanner's CI pins 22; it has no engines field or .nvmrc.
         uses: actions/setup-node@v7.2.0
         with:
           node-version: '22'
-
-      - &build-scanner
-        name: Build the scanner
-        # Each job builds its own copy: npm ci and tsc take seconds, and the
-        # two jobs run in parallel.
-        working-directory: glance-scanner
-        run: |
-          npm ci
-          npm run build
 
       - &scan
         name: Run the scan
@@ -79,16 +60,23 @@ jobs:
         # otherwise the readable report goes to the log.
         working-directory: fidget
         env:
-          SCANNER_BIN: ${{ github.workspace }}/glance-scanner/dist/cli.js
+          SCANNER_VERSION: ${{ inputs.scanner_version }}
           SARIF_FILE: ${{ runner.temp }}/glance.sarif
           UPLOAD_SARIF: ${{ inputs.upload_sarif }}
         run: |
+          # A bare version or tag only: npx would read "npm:other" as a different package.
+          if ! [[ "$SCANNER_VERSION" =~ ^([a-z]+|[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?)$ ]]; then
+            echo "::error::scanner_version is not a dist-tag or X.Y.Z[-rc.N]."
+            exit 2
+          fi
+          # Installs it first, so a version npm lacks fails here instead of reading as exit 1, findings.
+          npx --yes "glance-scanner@$SCANNER_VERSION" --version
           set +e
           # shellcheck disable=SC2086 # SCAN_ARGS is the command and its arguments
           if [ "$UPLOAD_SARIF" = true ]; then
-            node "$SCANNER_BIN" $SCAN_ARGS --sarif > "$SARIF_FILE"
+            npx --yes "glance-scanner@$SCANNER_VERSION" $SCAN_ARGS --sarif > "$SARIF_FILE"
           else
-            node "$SCANNER_BIN" $SCAN_ARGS
+            npx --yes "glance-scanner@$SCANNER_VERSION" $SCAN_ARGS
           fi
           status=$?
           set -e
@@ -124,9 +112,7 @@ jobs:
     # Each *name step is the surfaces job's &name step; the job env picks the command.
     steps:
       - *checkout-fidget
-      - *checkout-scanner
       - *setup-node
-      - *build-scanner
 
       - name: Set up Python
         uses: actions/setup-python@v7.1.0
