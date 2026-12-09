@@ -3479,7 +3479,7 @@ fn a_jump_is_refused_while_asleep_and_says_it_was() {
 }
 
 /// An Engine told nothing keeps the fixed clearance, which is what
-/// every existing test in this file is written against.
+/// every other Engine test is written against.
 #[test]
 fn an_unknown_height_keeps_the_old_clearance() {
     let world = perch_at_height(80.0);
