@@ -73,7 +73,7 @@ TWIST_SETUP = ("[Harness]", "Model API", "**Window and application names**")
 # The small print under a prompt that names no setup of its own in twists.json.
 TWIST_NEEDS = "Works with any attached model."
 # The small print under the twist toy.
-TWIST_LABEL = ("Examples written for real in-app and character prompts. The site isn't connected to an LLM. "
+TWIST_LABEL = ("Examples pre-generated with real in-app and character prompts. The site isn't connected to an LLM. "
                '<a href="#get">Download Fidget</a> to try the real thing.')
 # GitHub renders an attachment URL alone on its line as a video player.
 ATTACHMENT = re.compile(r"^(https://github\.com/user-attachments/assets/[0-9a-f-]+)[ \t]*$", re.M)
