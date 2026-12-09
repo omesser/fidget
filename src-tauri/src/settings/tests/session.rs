@@ -1,6 +1,10 @@
 //! Applying a patch: retargets, the key store, reloads and the frame lock.
 use super::*;
+use crate::completer;
+use crate::secrets::{SecretStore, DIRECTOR_API_KEY};
 use crate::settings::session::*;
+use std::sync::atomic::AtomicUsize;
+use std::sync::mpsc;
 
 #[test]
 fn applying_appearance_sends_the_op_once() {

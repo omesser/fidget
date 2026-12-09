@@ -3,6 +3,7 @@ use super::*;
 #[cfg(target_os = "macos")]
 use crate::consent;
 use crate::settings::view::*;
+use std::collections::BTreeMap;
 
 /// The Command row names the same power requests the chat note does.
 #[cfg(windows)]

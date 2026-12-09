@@ -1,10 +1,8 @@
 //! Settings, its file and Hotkey, and the fixtures the topic tests share.
 use super::*;
-use crate::secrets::{MemoryStore, SecretStore, DIRECTOR_API_KEY};
-use crate::{completer, dev_flags, model};
-use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
-use std::sync::mpsc;
+use crate::secrets::MemoryStore;
+use crate::{dev_flags, model};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 mod patch;
 mod session;
