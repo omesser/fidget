@@ -1669,3 +1669,38 @@ fn passing_cursor_does_not_address() {
     });
     assert!(!past.addressed, "not addressed after passing through");
 }
+
+/// The cooldown's edge, pinned to the tick. A tick is 100 ms and the Poke
+/// sets POKE_COOLDOWN_MS after that tick's decrement, so the cooldown is
+/// exactly POKE_COOLDOWN_MS / 100 ticks after the Poke.
+#[test]
+fn the_cooldown_ends_on_the_tick_it_says_it_does() {
+    let ticks = (POKE_COOLDOWN_MS / 100) as usize;
+    let propose_after = |plain: usize| {
+        let mut engine = a_character_at(Point { x: 200.0, y: 0.0 });
+        settle(&mut engine, &a_long_perch());
+        engine.tick(&WorldSnapshot {
+            verbs: vec![Verb::Poke],
+            ..a_long_perch()
+        });
+        for _ in 0..plain {
+            engine.tick(&a_long_perch());
+        }
+        engine.tick(&WorldSnapshot {
+            proposal: walk(),
+            ..a_long_perch()
+        });
+        engine.tick(&a_long_perch()).velocity.x
+    };
+
+    assert_eq!(
+        propose_after(ticks - 2),
+        0.0,
+        "one tick short, still settling"
+    );
+    assert_eq!(
+        propose_after(ticks - 1),
+        WALK_SPEED,
+        "on the tick, taken up"
+    );
+}

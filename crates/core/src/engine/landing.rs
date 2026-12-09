@@ -1,7 +1,10 @@
 //! Where Character Instances land when they are brought to a display or off a
 //! fullscreen one.
 
-use super::*;
+use super::{Point, SpriteFootprint, EDGE_CLEARANCE};
+use crate::overlay::{display_index_for, stands_on};
+use crate::visibility::Desktop;
+use crate::window_source::Rect;
 
 /// Where each sprite should stand to be on the display under `cursor`.
 /// `floors` are the usable frames at the same indexes as `monitors`, so the
@@ -120,7 +123,7 @@ pub fn bring_off_fullscreen(
     landings
 }
 
-pub(super) fn sprite_span(width: f64) -> f64 {
+fn sprite_span(width: f64) -> f64 {
     if width > 0.0 {
         width
     } else {
@@ -130,14 +133,14 @@ pub(super) fn sprite_span(width: f64) -> f64 {
 
 /// Inset by the edge clearance. A narrower display shrinks the inset until the
 /// sides meet.
-pub(super) fn foot_bounds(floor: &Rect) -> (f64, f64) {
+fn foot_bounds(floor: &Rect) -> (f64, f64) {
     let inset = EDGE_CLEARANCE.min(floor.width.max(0.0) / 2.0);
     (floor.x + inset, floor.x + floor.width.max(0.0) - inset)
 }
 
 /// How far to slide the row so it does not stand on someone already there.
 /// Right before left. `None` when no slide both fits and clears.
-pub(super) fn shift_off_stayers(
+fn shift_off_stayers(
     xs: &[f64],
     spans: &[f64],
     stayers: &[(f64, f64)],
@@ -162,7 +165,7 @@ pub(super) fn shift_off_stayers(
     None
 }
 
-pub(super) fn row_clears(xs: &[f64], spans: &[f64], stayers: &[(f64, f64)]) -> bool {
+fn row_clears(xs: &[f64], spans: &[f64], stayers: &[(f64, f64)]) -> bool {
     xs.iter().zip(spans).all(|(x, span)| {
         stayers
             .iter()

@@ -1,6 +1,8 @@
 //! The own idle loop: gestures between loops, and when the sprite falls asleep.
 
-use super::*;
+use super::playback::Taken;
+use super::{Engine, PlaybackOwner, State, Verb, WorldSnapshot, DWELL_RADIUS, SLEEP_DWELL_MS};
+use crate::character::{IdleBeat, Primitive};
 
 /// Where the Engine's own idle is. `Off` for a Behavior's ordinary idle and
 /// for every other Animation.
@@ -49,7 +51,7 @@ impl Engine {
     }
 
     /// The rolled awake limit for this stretch.
-    pub(super) fn sleep_limit_ms(&mut self) -> u32 {
+    fn sleep_limit_ms(&mut self) -> u32 {
         if let Some(limit) = self.sleep_after_ms {
             return limit;
         }
@@ -111,7 +113,7 @@ impl Engine {
     /// Index into `weights`. An empty list is nothing to pick. A list whose
     /// weights sum to zero keeps the first member and does not draw, so an
     /// idle with no declared weight still has a loop.
-    pub(super) fn pick_weighted(&mut self, weights: &[u32]) -> Option<usize> {
+    fn pick_weighted(&mut self, weights: &[u32]) -> Option<usize> {
         if weights.is_empty() {
             return None;
         }
@@ -137,7 +139,7 @@ impl Engine {
 
     /// The next weighted idle-gesture, from its first frame. False when none
     /// can be picked, in which case the loop stays up.
-    pub(super) fn begin_gesture(&mut self) -> bool {
+    fn begin_gesture(&mut self) -> bool {
         let weights: Vec<u32> = self
             .idle_gestures
             .iter()
@@ -159,7 +161,7 @@ impl Engine {
     /// The gesture pass ended. A deferred proposal plays instead of the next
     /// loop. True when that proposal took the screen, so leftover time is not
     /// fed into a loop that is not on screen.
-    pub(super) fn finish_gesture(&mut self) -> bool {
+    fn finish_gesture(&mut self) -> bool {
         self.own_idle = OwnIdle::Off;
         if self.apply_deferred() {
             return true;
@@ -169,7 +171,7 @@ impl Engine {
     }
 
     /// Start a proposal held through a mid-pass. True when it took the screen.
-    pub(super) fn apply_deferred(&mut self) -> bool {
+    fn apply_deferred(&mut self) -> bool {
         let Some(proposal) = self.deferred.take() else {
             return false;
         };

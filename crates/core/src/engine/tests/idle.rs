@@ -178,3 +178,17 @@ fn dwell_addresses_the_director() {
         "addressed only once per dwell session"
     );
 }
+
+#[test]
+fn time_spent_in_the_air_is_not_time_spent_idling() {
+    let mut engine = Engine::new(Point { x: 100.0, y: 0.0 });
+
+    // One enormous tick: a minute passes while the sprite is airborne.
+    assert_eq!(engine.tick(&snapshot(60_000)).state, State::Grounded);
+
+    assert_eq!(
+        engine.tick(&snapshot(100)).state,
+        State::Grounded,
+        "it has only just landed, so it has not been idle a minute"
+    );
+}

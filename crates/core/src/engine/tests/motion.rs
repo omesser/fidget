@@ -3477,3 +3477,33 @@ fn a_jump_is_refused_while_asleep_and_says_it_was() {
     assert_eq!(refused.state, State::Asleep, "still asleep");
     assert_eq!(refused.position, resting_at, "and has not moved");
 }
+
+/// An Engine told nothing keeps the fixed clearance, which is what
+/// every existing test in this file is written against.
+#[test]
+fn an_unknown_height_keeps_the_old_clearance() {
+    let world = perch_at_height(80.0);
+
+    let (state, _) = dropped_onto(Engine::new(Point { x: 500.0, y: 0.0 }), &world);
+
+    assert_eq!(
+        state,
+        State::Grounded,
+        "without a height the ceiling is 128, so y=80 is still refused"
+    );
+}
+
+/// Art taller than the screen must not leave nowhere to stand: no display
+/// gives up more than half its height.
+#[test]
+fn art_taller_than_the_display_still_leaves_somewhere_to_stand() {
+    let world = perch_at_height(500.0);
+
+    let (state, y) = dropped_onto(
+        Engine::new(Point { x: 500.0, y: 0.0 }).with_sprite_height(4000.0),
+        &world,
+    );
+
+    assert_eq!(state, State::Perched, "the clamp caps the ceiling at 400");
+    assert_eq!(y, 500.0);
+}

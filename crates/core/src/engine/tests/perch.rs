@@ -1,4 +1,4 @@
-//! Perching on window tops, the Dock and the Left Strip, and riding a perch.
+//! Perching on window tops, the Dock and narrow displays, and riding a Perch.
 use super::*;
 
 /// The Dock is drawn in front of the sprite, so its side is a wall to a

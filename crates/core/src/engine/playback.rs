@@ -1,7 +1,14 @@
 //! Which Animation plays: Behaviors, proposals, cursor reactions and what is
 //! permitted.
 
-use super::*;
+use super::destination::footing_refusal;
+use super::idle::{one_pass_ms, OwnIdle};
+use super::{
+    AnimationSource, BehaviorProposal, Engine, PlaybackOwner, Point, State, WorldSnapshot,
+    PERCHED_IDLE_AFTER_MS, PRIMITIVE_MS,
+};
+use crate::character::{animation_of, Behavior, CursorReaction, Primitive};
+use std::collections::BTreeSet;
 
 /// What `take_proposal` did with one proposal.
 pub(super) enum Taken {
@@ -23,7 +30,7 @@ impl Engine {
     }
 
     /// How long one pass of `animation` holds the screen.
-    pub(super) fn animation_duration_ms(&self, animation: &str) -> u32 {
+    fn animation_duration_ms(&self, animation: &str) -> u32 {
         self.idle_gestures
             .iter()
             .chain(&self.digits)
@@ -84,10 +91,7 @@ impl Engine {
         (family, source)
     }
 
-    pub(super) fn select_family(
-        &self,
-        snapshot: &WorldSnapshot,
-    ) -> (&'static str, AnimationSource) {
+    fn select_family(&self, snapshot: &WorldSnapshot) -> (&'static str, AnimationSource) {
         match self.on_screen() {
             // A possessed walk is the user's stride: it shows over a landing or a
             // startle rather than sliding under them.
@@ -114,7 +118,7 @@ impl Engine {
     }
 
     /// Nothing playing, walking or held: what the State itself shows.
-    pub(super) fn resting_family(&self) -> (&'static str, AnimationSource) {
+    fn resting_family(&self) -> (&'static str, AnimationSource) {
         // A sprite that rests quietly on a Perch idles in place: still
         // Perched, same edge, idle art and idle life. Before that, its sit
         // is the Engine settling it.
@@ -269,6 +273,103 @@ impl Engine {
             _ => on_feet,
         }
     }
+
+    /// The Primitive being played, if any. Last of `playing`, because `play`
+    /// stores the sequence reversed so the one on screen is the one on top.
+    pub(super) fn on_screen(&self) -> Option<Primitive> {
+        self.playing.last().copied()
+    }
+
+    /// How long `primitive` holds the screen. `react` and `possessed` play
+    /// their art through once, even art that loops forever, and never for
+    /// less than the turn every other Primitive gets.
+    pub(super) fn turn_ms(&self, primitive: Primitive) -> u32 {
+        let art = match primitive {
+            Primitive::React => self.react_art,
+            Primitive::Possessed => self.possessed_art,
+            _ => None,
+        };
+        art.map_or(PRIMITIVE_MS, |pass| {
+            one_pass_ms(pass.frames, pass.fps).max(PRIMITIVE_MS)
+        })
+    }
+
+    /// True when the Primitive on screen changed, or an animation pass ended.
+    pub(super) fn advance(&mut self, elapsed_ms: u32) -> bool {
+        if self.playing_animation.is_some() {
+            if elapsed_ms >= self.primitive_ms {
+                self.playing_animation = None;
+                self.primitive_ms = 0;
+                let finished = self.playing_owner.take();
+                self.moment_holding = false;
+                self.complete_pass(finished);
+                return true;
+            }
+            self.primitive_ms -= elapsed_ms;
+            return false;
+        }
+
+        // An own-idle gesture owns the screen until its pass ends: the
+        // Primitive clock runs, but every boundary it reaches waits for it.
+        if matches!(self.own_idle, OwnIdle::Gesture { .. }) {
+            self.primitive_ms = self.primitive_ms.saturating_sub(elapsed_ms);
+            return false;
+        }
+        let mut left = elapsed_ms;
+        let mut moved_on = false;
+
+        while !self.playing.is_empty() && left >= self.primitive_ms {
+            left -= self.primitive_ms;
+            self.playing.pop();
+            self.primitive_ms = match self.playing.last() {
+                Some(next) => self.turn_ms(*next),
+                None => 0,
+            };
+            moved_on = true;
+            if self.playing.is_empty() {
+                break;
+            }
+        }
+        if self.playing.is_empty() {
+            self.primitive_ms = 0;
+            let finished = self.playing_owner.take();
+            self.moment_holding = false;
+            if self.complete_pass(finished) {
+                moved_on = true;
+            }
+        } else {
+            self.primitive_ms -= left;
+        }
+
+        moved_on
+    }
+
+    /// A named Behavior's `then` chain, or `None` when undeclared: the Primitives
+    /// that play as one queue, and the first non-flattened Behavior after that
+    /// pass. Stops at cycles: ADR-0002 promises no package can hang the frame loop.
+    pub(super) fn walk(&self, behavior: &str) -> Option<(Vec<Primitive>, Option<String>)> {
+        let mut primitives = Vec::new();
+        let mut walked: BTreeSet<&str> = BTreeSet::new();
+        let mut current = self.behaviors.get_key_value(behavior)?;
+        while walked.insert(current.0.as_str()) {
+            if current.1.animation.is_none() {
+                primitives.extend(current.1.primitives.iter().copied());
+            }
+            let Some(next) = current
+                .1
+                .then
+                .as_deref()
+                .and_then(|next| self.behaviors.get_key_value(next))
+            else {
+                break;
+            };
+            if !flattens(current.1, next.1) {
+                return Some((primitives, Some(next.0.clone())));
+            }
+            current = next;
+        }
+        Some((primitives, None))
+    }
 }
 
 /// Where a Poke stops the sprite for the cooldown: on its feet or on a wall.
@@ -291,4 +392,10 @@ pub(super) fn animation_for(state: State) -> &'static str {
         State::Climbing => "climb",
         State::Asleep => "sleep",
     }
+}
+
+/// Whether `next` joins `current`'s Primitive queue. An Animation, or a change
+/// of `type`, waits for the pass boundary so the right Behavior owns its idle.
+fn flattens(current: &Behavior, next: &Behavior) -> bool {
+    current.animation.is_none() && next.animation.is_none() && current.idle_type == next.idle_type
 }

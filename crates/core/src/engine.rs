@@ -6,17 +6,14 @@
 //! asserting frames, with no windowing system, no model and no waiting.
 
 use crate::character::{
-    animation_of, Behavior, CursorReaction, GravityScale, IdleBeat, IdleMember, IdlePlan, OnePass,
-    Primitive, RingChoice, DEFAULT_IDLE_GESTURE_EVERY_S, DEFAULT_SLEEP_AFTER_S,
-    DEFAULT_SLEEP_FOR_S,
+    Behavior, CursorReaction, GravityScale, IdleBeat, IdleMember, IdlePlan, OnePass, Primitive,
+    RingChoice, DEFAULT_IDLE_GESTURE_EVERY_S, DEFAULT_SLEEP_AFTER_S, DEFAULT_SLEEP_FOR_S,
 };
 use crate::director::Seeded;
-use crate::overlay::{display_index_for, stands_on};
 use crate::possession::{Charge, Intent, Walk};
 use crate::turn_motion::Moment;
-use crate::visibility::Desktop;
 pub use crate::window_source::{Rect, WindowId};
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, VecDeque};
 
 mod destination;
 mod geometry;
@@ -25,10 +22,10 @@ mod landing;
 mod motion;
 mod playback;
 mod transition;
-use destination::{footing_refusal, heading_to, Destination, Heading};
+use destination::{heading_to, Destination, Heading};
 pub use destination::{Distance, Extent, GlobalX, MoveRefusal, MoveRequest};
 use geometry::*;
-use idle::{one_pass_ms, OwnIdle};
+use idle::OwnIdle;
 pub use landing::{bring_landings, bring_off_fullscreen};
 use motion::thrown_velocity;
 use playback::{animation_for, stopped_by_a_poke, Taken};

@@ -1,12 +1,17 @@
+//! Shared fixtures for the Engine tests, and the properties every Frame keeps.
 use super::*;
-use crate::character::DEFAULT_WEIGHT;
+use crate::character::{animation_of, DEFAULT_WEIGHT};
+use crate::visibility::Desktop;
 use crate::window_source::DOCK_PERCH_ID;
+use std::collections::BTreeSet;
 
 mod idle;
 mod landing;
 mod motion;
 mod perch;
 mod playback;
+mod possession;
+mod source;
 
 fn footprints(feet: &[Point], widths: &[f64]) -> Vec<SpriteFootprint> {
     assert_eq!(feet.len(), widths.len());
@@ -411,20 +416,6 @@ fn climbing_engine() -> (Engine, Frame) {
     (engine, climbing)
 }
 
-#[test]
-fn time_spent_in_the_air_is_not_time_spent_idling() {
-    let mut engine = Engine::new(Point { x: 100.0, y: 0.0 });
-
-    // One enormous tick: a minute passes while the sprite is airborne.
-    assert_eq!(engine.tick(&snapshot(60_000)).state, State::Grounded);
-
-    assert_eq!(
-        engine.tick(&snapshot(100)).state,
-        State::Grounded,
-        "it has only just landed, so it has not been idle a minute"
-    );
-}
-
 fn perch_at_height(y: f64) -> WorldSnapshot {
     WorldSnapshot {
         windows: vec![window(
@@ -448,36 +439,6 @@ fn perch_at_height(y: f64) -> WorldSnapshot {
 fn dropped_onto(mut engine: Engine, world: &WorldSnapshot) -> (State, f64) {
     let frame = (0..120).map(|_| engine.tick(world)).last().unwrap();
     (frame.state, frame.position.y)
-}
-
-/// An Engine told nothing keeps the fixed clearance, which is what
-/// every existing test in this file is written against.
-#[test]
-fn an_unknown_height_keeps_the_old_clearance() {
-    let world = perch_at_height(80.0);
-
-    let (state, _) = dropped_onto(Engine::new(Point { x: 500.0, y: 0.0 }), &world);
-
-    assert_eq!(
-        state,
-        State::Grounded,
-        "without a height the ceiling is 128, so y=80 is still refused"
-    );
-}
-
-/// Art taller than the screen must not leave nowhere to stand: no display
-/// gives up more than half its height.
-#[test]
-fn art_taller_than_the_display_still_leaves_somewhere_to_stand() {
-    let world = perch_at_height(500.0);
-
-    let (state, y) = dropped_onto(
-        Engine::new(Point { x: 500.0, y: 0.0 }).with_sprite_height(4000.0),
-        &world,
-    );
-
-    assert_eq!(state, State::Perched, "the clamp caps the ceiling at 400");
-    assert_eq!(y, 500.0);
 }
 
 fn a_long_perch() -> WorldSnapshot {
@@ -504,41 +465,6 @@ fn walk() -> Option<BehaviorProposal> {
         direction: None,
         source: AnimationSource::LocalDirector,
     })
-}
-
-/// The cooldown's edge, pinned to the tick. A tick is 100 ms and the Poke
-/// sets POKE_COOLDOWN_MS after that tick's decrement, so the cooldown is
-/// exactly POKE_COOLDOWN_MS / 100 ticks after the Poke.
-#[test]
-fn the_cooldown_ends_on_the_tick_it_says_it_does() {
-    let ticks = (POKE_COOLDOWN_MS / 100) as usize;
-    let propose_after = |plain: usize| {
-        let mut engine = a_character_at(Point { x: 200.0, y: 0.0 });
-        settle(&mut engine, &a_long_perch());
-        engine.tick(&WorldSnapshot {
-            verbs: vec![Verb::Poke],
-            ..a_long_perch()
-        });
-        for _ in 0..plain {
-            engine.tick(&a_long_perch());
-        }
-        engine.tick(&WorldSnapshot {
-            proposal: walk(),
-            ..a_long_perch()
-        });
-        engine.tick(&a_long_perch()).velocity.x
-    };
-
-    assert_eq!(
-        propose_after(ticks - 2),
-        0.0,
-        "one tick short, still settling"
-    );
-    assert_eq!(
-        propose_after(ticks - 1),
-        WALK_SPEED,
-        "on the tick, taken up"
-    );
 }
 
 fn walked_off(engine: &mut Engine) -> Frame {
@@ -698,48 +624,3 @@ fn monitor(x: f64, y: f64, width: f64, height: f64) -> Rect {
         height,
     }
 }
-
-/// A fall in progress is dropped. The next ticks stay on the point,
-/// including when a window on that display could be mistaken for a perch.
-#[test]
-fn standing_on_a_display_survives_the_next_tick() {
-    let mut engine = Engine::new(Point { x: 100.0, y: 0.0 });
-    let there = Point {
-        x: 2500.0,
-        y: 800.0,
-    };
-    engine.stand_at(there);
-    let world = WorldSnapshot {
-        displays: vec![
-            one_display(),
-            Rect {
-                x: 2000.0,
-                y: 0.0,
-                width: 1000.0,
-                height: 800.0,
-            },
-        ],
-        windows: vec![window(
-            1,
-            Rect {
-                x: 2200.0,
-                y: 400.0,
-                width: 400.0,
-                height: 300.0,
-            },
-        )],
-        elapsed_ms: 16,
-        ..WorldSnapshot::default()
-    };
-
-    let frame = engine.tick(&world);
-    assert_eq!(frame.position, there);
-    assert_eq!(frame.state, State::Grounded);
-    assert_eq!(frame.velocity, Point::default());
-    let again = engine.tick(&world);
-    assert_eq!(again.position, there, "the next tick does not hop");
-}
-
-mod source;
-
-mod possession;

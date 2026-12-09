@@ -1,6 +1,14 @@
-//! Movement under physics: falls, throws, climbs, walks and the perch carry.
+//! Movement under physics: falls, throws, climbs, walks and the Perch carry.
 
-use super::*;
+use super::geometry::{
+    ceiling_over, dock_in, dock_reach, footing, is_perch, on_a_display, perch_at, support_below,
+    swallows, usable_height_under, wall_beside, wall_reached,
+};
+use super::{
+    transition, Engine, Point, State, Verb, Window, WorldSnapshot, CEILING_CLEARANCE_UNKNOWN,
+    CEILING_VISIBLE_SHARE, CLIMB_SPEED, JUMP_SPEED, RIDE_ACCELERATION, YANK_WINDOW_S,
+};
+use crate::possession::Charge;
 
 impl Engine {
     /// Points per second up the wall, 0 while the climber stands still: through
@@ -353,12 +361,12 @@ impl Engine {
 
     /// Where `place_on` will put the feet, which is what a ride has to ask
     /// its questions about rather than about where they are.
-    pub(super) fn arrival_x(&self, window: Window) -> f64 {
+    fn arrival_x(&self, window: Window) -> f64 {
         window.rect.x + self.hold_offset_x
     }
 
     /// Put the sprite back on `window` at the offset it was holding.
-    pub(super) fn place_on(&mut self, window: Window) {
+    fn place_on(&mut self, window: Window) {
         self.position.x = self.arrival_x(window);
         self.position.y = window.rect.y;
     }
@@ -373,26 +381,6 @@ impl Engine {
             })
     }
 
-    /// The Primitive being played, if any. Last of `playing`, because `play`
-    /// stores the sequence reversed so the one on screen is the one on top.
-    pub(super) fn on_screen(&self) -> Option<Primitive> {
-        self.playing.last().copied()
-    }
-
-    /// How long `primitive` holds the screen. `react` and `possessed` play
-    /// their art through once, even art that loops forever, and never for
-    /// less than the turn every other Primitive gets.
-    pub(super) fn turn_ms(&self, primitive: Primitive) -> u32 {
-        let art = match primitive {
-            Primitive::React => self.react_art,
-            Primitive::Possessed => self.possessed_art,
-            _ => None,
-        };
-        art.map_or(PRIMITIVE_MS, |pass| {
-            one_pass_ms(pass.frames, pass.fps).max(PRIMITIVE_MS)
-        })
-    }
-
     /// Stop the walk under way. Its owner ends with it, so a later stride
     /// set going by physics or a new owner never inherits it.
     pub(super) fn end_walk(&mut self) {
@@ -404,89 +392,6 @@ impl Engine {
     pub(super) fn is_walking(&self) -> bool {
         matches!(self.state, State::Grounded | State::Perched) && self.velocity.x != 0.0
     }
-
-    /// True when the Primitive on screen changed, or an animation pass ended.
-    pub(super) fn advance(&mut self, elapsed_ms: u32) -> bool {
-        if self.playing_animation.is_some() {
-            if elapsed_ms >= self.primitive_ms {
-                self.playing_animation = None;
-                self.primitive_ms = 0;
-                let finished = self.playing_owner.take();
-                self.moment_holding = false;
-                self.complete_pass(finished);
-                return true;
-            }
-            self.primitive_ms -= elapsed_ms;
-            return false;
-        }
-
-        // An own-idle gesture owns the screen until its pass ends: the
-        // Primitive clock runs, but every boundary it reaches waits for it.
-        if matches!(self.own_idle, OwnIdle::Gesture { .. }) {
-            self.primitive_ms = self.primitive_ms.saturating_sub(elapsed_ms);
-            return false;
-        }
-        let mut left = elapsed_ms;
-        let mut moved_on = false;
-
-        while !self.playing.is_empty() && left >= self.primitive_ms {
-            left -= self.primitive_ms;
-            self.playing.pop();
-            self.primitive_ms = match self.playing.last() {
-                Some(next) => self.turn_ms(*next),
-                None => 0,
-            };
-            moved_on = true;
-            if self.playing.is_empty() {
-                break;
-            }
-        }
-        if self.playing.is_empty() {
-            self.primitive_ms = 0;
-            let finished = self.playing_owner.take();
-            self.moment_holding = false;
-            if self.complete_pass(finished) {
-                moved_on = true;
-            }
-        } else {
-            self.primitive_ms -= left;
-        }
-
-        moved_on
-    }
-
-    /// A named Behavior's `then` chain, or `None` when undeclared: the Primitives
-    /// that play as one queue, and the first non-flattened Behavior after that
-    /// pass. Stops at cycles: ADR-0002 promises no package can hang the frame loop.
-    pub(super) fn walk(&self, behavior: &str) -> Option<(Vec<Primitive>, Option<String>)> {
-        let mut primitives = Vec::new();
-        let mut walked: BTreeSet<&str> = BTreeSet::new();
-        let mut current = self.behaviors.get_key_value(behavior)?;
-        while walked.insert(current.0.as_str()) {
-            if current.1.animation.is_none() {
-                primitives.extend(current.1.primitives.iter().copied());
-            }
-            let Some(next) = current
-                .1
-                .then
-                .as_deref()
-                .and_then(|next| self.behaviors.get_key_value(next))
-            else {
-                break;
-            };
-            if !flattens(current.1, next.1) {
-                return Some((primitives, Some(next.0.clone())));
-            }
-            current = next;
-        }
-        Some((primitives, None))
-    }
-}
-
-/// Whether `next` joins `current`'s Primitive queue. An Animation, or a change
-/// of `type`, waits for the pass boundary so the right Behavior owns its idle.
-pub(super) fn flattens(current: &Behavior, next: &Behavior) -> bool {
-    current.animation.is_none() && next.animation.is_none() && current.idle_type == next.idle_type
 }
 
 pub(super) fn thrown_velocity(snapshot: &WorldSnapshot) -> Option<Point> {
