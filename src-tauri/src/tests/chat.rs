@@ -1018,3 +1018,62 @@ fn said(text: &str) -> Dialogue {
         source: AnimationSource::AiRequested,
     }
 }
+
+fn row(id: &str, character: &str) -> InstanceRow {
+    InstanceRow {
+        id: id.into(),
+        name: id.into(),
+        character: character.into(),
+        prompt: String::new(),
+    }
+}
+
+fn names() -> BTreeMap<String, Vec<String>> {
+    BTreeMap::from([
+        (
+            "cat".to_string(),
+            vec!["nod".to_string(), "wave".to_string()],
+        ),
+        ("mute".to_string(), Vec::new()),
+    ])
+}
+
+/// Sync commands run on the main thread. This one must stay async so a
+/// keychain prompt cannot freeze Chat and the character.
+fn select_harness_returns_a_future(
+    harness: String,
+    instance: String,
+    app: tauri::AppHandle,
+    state: tauri::State<'_, SettingsState>,
+) {
+    let fut = select_harness(harness, instance, app, state);
+    fn assert_send<T: Send>(_: &T) {}
+    assert_send(&fut);
+    let _: &dyn std::future::Future<Output = Result<String, String>> = &fut;
+}
+
+#[test]
+fn a_listed_instance_declares_its_characters_behaviors() {
+    let rows = [row("a", "mute"), row("b", "cat")];
+    assert_eq!(declared_behaviors(&rows, &names(), "b"), ["nod", "wave"]);
+}
+
+#[test]
+fn an_unlisted_instance_declares_no_behaviors() {
+    let rows = [row("a", "cat")];
+    assert_eq!(declared_behaviors(&rows, &names(), "a"), ["nod", "wave"]);
+    assert!(declared_behaviors(&rows, &names(), "zzz").is_empty());
+}
+
+#[test]
+fn a_character_without_behaviors_declares_none() {
+    let rows = [row("a", "mute"), row("b", "unknown"), row("c", "cat")];
+    assert_eq!(declared_behaviors(&rows, &names(), "c"), ["nod", "wave"]);
+    assert!(declared_behaviors(&rows, &names(), "a").is_empty());
+    assert!(declared_behaviors(&rows, &names(), "b").is_empty());
+}
+
+#[test]
+fn the_harness_selection_command_leaves_the_main_thread() {
+    let _ = select_harness_returns_a_future as fn(_, _, _, _);
+}

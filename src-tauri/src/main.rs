@@ -85,9 +85,10 @@ use menu_action::{
     bind_hide_hotkey, check_for_update, describe_menu, install_hide_hotkey, menu_caffeinate,
     quit_harness_on_interrupt, quit_now, CaffeinateShown, CaffeinateToggle,
 };
-use overlay_window::{
-    hover_delay_ms, hover_delay_placeholder, place_overlays, tracing_cadence, HOVER_DELAY_MS_VAR,
-};
+use overlay_window::{hover_delay_ms, place_overlays};
+// Still read as `crate::` paths by dev_flags.rs and the settings modules,
+// which #2311 splits; naming the module there would collide with that split.
+use overlay_window::{hover_delay_placeholder, HOVER_DELAY_MS_VAR};
 use settings_window::{present_settings, restore_not_applied};
 
 use std::collections::{BTreeMap, HashMap, HashSet};

@@ -1,31 +1,10 @@
 //! Choosing Characters and starting, naming and switching Instances.
 use super::*;
-use crate::chat::{chat_opening_from, declared_behaviors};
+use crate::chat::chat_opening_from;
 use crate::instances::*;
 use fidget_core::director::Seeded;
 use fidget_core::roster::{self, InstanceSpec};
 use std::ffi::OsStr;
-
-#[test]
-fn a_listed_instance_declares_its_characters_behaviors() {
-    let rows = [row("a", "mute"), row("b", "cat")];
-    assert_eq!(declared_behaviors(&rows, &names(), "b"), ["nod", "wave"]);
-}
-
-#[test]
-fn an_unlisted_instance_declares_no_behaviors() {
-    let rows = [row("a", "cat")];
-    assert_eq!(declared_behaviors(&rows, &names(), "a"), ["nod", "wave"]);
-    assert!(declared_behaviors(&rows, &names(), "zzz").is_empty());
-}
-
-#[test]
-fn a_character_without_behaviors_declares_none() {
-    let rows = [row("a", "mute"), row("b", "unknown"), row("c", "cat")];
-    assert_eq!(declared_behaviors(&rows, &names(), "c"), ["nod", "wave"]);
-    assert!(declared_behaviors(&rows, &names(), "a").is_empty());
-    assert!(declared_behaviors(&rows, &names(), "b").is_empty());
-}
 
 /// A first launch with no AI source opens Chat's landing.
 #[test]

@@ -38,6 +38,7 @@ use super::menu_action::{
 };
 use super::overlay_window::{
     apply_keyboard_flips, note_caffeinate_view, overlay_request_focus, place_overlays,
+    tracing_cadence,
 };
 use super::settings::{ChatAppearance, SettingsOp};
 use super::{
@@ -485,7 +486,7 @@ pub(crate) fn run_frame_loop(
         let mut ticks: u32 = 0;
         // Counted apart from `frame:` lines, so the tick rate can be read with
         // FIDGET_TRACE_FRAMES off and its per-tick print ruled out as the cause.
-        let counting_ticks = crate::tracing_cadence();
+        let counting_ticks = tracing_cadence();
 
         if dev_flags::TRACE_BUBBLE.is_on() {
             let dnd = settings

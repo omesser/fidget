@@ -8,8 +8,6 @@ mod overlay_window;
 mod settings_window;
 
 use super::*;
-use crate::chat::select_harness;
-use crate::settings_window::{settings_event, SettingsEventPayload, SettingsEventResponse};
 use fidget_core::character::{
     Character, CursorReaction, GravityScale, PackageBytes, CHARACTER_MANIFEST_FILE,
     DEFAULT_IDLE_GESTURE_EVERY_S, DEFAULT_MODEL_BASE, DEFAULT_MODEL_POWER, DEFAULT_SLEEP_AFTER_S,
@@ -17,46 +15,6 @@ use fidget_core::character::{
 };
 use fidget_core::engine::AnimationSource;
 use std::path::Path;
-
-fn row(id: &str, character: &str) -> InstanceRow {
-    InstanceRow {
-        id: id.into(),
-        name: id.into(),
-        character: character.into(),
-        prompt: String::new(),
-    }
-}
-
-fn names() -> BTreeMap<String, Vec<String>> {
-    BTreeMap::from([
-        (
-            "cat".to_string(),
-            vec!["nod".to_string(), "wave".to_string()],
-        ),
-        ("mute".to_string(), Vec::new()),
-    ])
-}
-
-/// Sync commands run on the main thread. These two must stay async so a
-/// settings save or a keychain prompt cannot freeze Chat and the character.
-fn settings_event_returns_a_future(app: tauri::AppHandle, payload: SettingsEventPayload) {
-    let fut = settings_event(app, payload);
-    fn assert_send<T: Send>(_: &T) {}
-    assert_send(&fut);
-    let _: &dyn std::future::Future<Output = Result<SettingsEventResponse, String>> = &fut;
-}
-
-fn select_harness_returns_a_future(
-    harness: String,
-    instance: String,
-    app: tauri::AppHandle,
-    state: tauri::State<'_, SettingsState>,
-) {
-    let fut = select_harness(harness, instance, app, state);
-    fn assert_send<T: Send>(_: &T) {}
-    assert_send(&fut);
-    let _: &dyn std::future::Future<Output = Result<String, String>> = &fut;
-}
 
 fn stub_character(name: &str) -> Character {
     Character {

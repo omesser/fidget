@@ -3,9 +3,8 @@ use super::*;
 use crate::settings_window::*;
 
 #[test]
-fn settings_and_harness_commands_leave_the_main_thread() {
+fn the_settings_command_leaves_the_main_thread() {
     let _ = settings_event_returns_a_future as fn(_, _);
-    let _ = select_harness_returns_a_future as fn(_, _, _, _);
 }
 
 /// Chat builds Settings, then the context menu opens it again. The menu
@@ -152,4 +151,13 @@ fn settings_opened_from_chat_stays_off_the_webview_pump() {
         let _: &dyn std::future::Future<Output = Result<names_hint::HintPush, String>> = &fut;
     }
     let _ = hint as fn(String, tauri::AppHandle, tauri::State<'_, SettingsState>);
+}
+
+/// Sync commands run on the main thread. This one must stay async so a
+/// settings save or a keychain prompt cannot freeze Chat and the character.
+fn settings_event_returns_a_future(app: tauri::AppHandle, payload: SettingsEventPayload) {
+    let fut = settings_event(app, payload);
+    fn assert_send<T: Send>(_: &T) {}
+    assert_send(&fut);
+    let _: &dyn std::future::Future<Output = Result<SettingsEventResponse, String>> = &fut;
 }
