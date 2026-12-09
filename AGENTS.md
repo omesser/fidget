@@ -56,6 +56,10 @@ After adding a workflow or changing a `uses:`, run `gh actions-lock` and commit
 `.github/workflows/actions.lock`; an uncovered `uses:` stops the workflow from
 starting. Never edit the lockfile by hand. See `docs/DEVELOPMENT.md#workflow-lockfile`.
 
+## Tests
+
+A Rust test lives beside the items it calls: `foo/tests.rs` for one module, the parent's `tests.rs` for several. See `docs/agents/tests.md`.
+
 ## Comments
 
 Comments say why, not what, and earn their length. See `docs/agents/comments.md`.
