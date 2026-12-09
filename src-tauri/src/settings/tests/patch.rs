@@ -1,4 +1,5 @@
-//! What a Settings draft turns into: patches, staged keys and frozen rows.
+//! What a Settings patch writes, and what a Settings draft turns into: patches,
+//! staged keys and frozen rows.
 use super::*;
 use crate::settings::patch::*;
 use crate::settings::session::completer_retargets;
