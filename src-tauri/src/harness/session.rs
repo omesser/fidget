@@ -432,7 +432,7 @@ enum Reach {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum SessionHistory {
+enum SessionHistory {
     Fresh,
     Loaded,
     Prompted,
@@ -441,7 +441,7 @@ pub(super) enum SessionHistory {
 pub(super) struct OpenedSession {
     pub(super) id: String,
     pub(super) opened_on: OpenInputs,
-    pub(super) history: SessionHistory,
+    history: SessionHistory,
 }
 
 #[derive(Default)]
@@ -692,7 +692,7 @@ impl Session {
     /// Take the turn lock from the wake in flight by cancelling it, or `None`
     /// for the one wake that may not. Newest-wins on one session: a reactive
     /// Poke must not give way to the next proactive wake.
-    pub(super) fn supersede(&self, request: &WakeRequest) -> Option<MutexGuard<'_, ()>> {
+    fn supersede(&self, request: &WakeRequest) -> Option<MutexGuard<'_, ()>> {
         if !request.reactive && self.serving_reactive.load(Ordering::SeqCst) {
             return None;
         }
@@ -845,7 +845,7 @@ impl Session {
     /// One `session/prompt` on the session `attach` hands over. Split out of
     /// `turn` so the load retry pays the same bookkeeping the first attempt
     /// did. `Err` is a wake that never reached the wire, already refused.
-    pub(super) fn attempt(
+    fn attempt(
         &self,
         request: &WakeRequest,
         said: &dyn Fn(&str),
@@ -1049,13 +1049,13 @@ impl Session {
     /// The wire died. Drop it, charge the loss, and let a later wake respawn.
     /// Empty the slot here. `Wire::alive` stays true until the receiver drops.
     /// Shutdown may already have cleared `inspect.alive` when it took the wire.
-    pub(super) fn lost(&self, wire: &Wire, state: &mut State) {
+    fn lost(&self, wire: &Wire, state: &mut State) {
         self.retire(wire);
         self.charge_loss(state);
     }
 
     /// Drop a wire that is gone or going, without charging for it.
-    pub(super) fn retire(&self, wire: &Wire) {
+    fn retire(&self, wire: &Wire) {
         wire.shutdown();
         if let Ok(mut slot) = self.wire.lock() {
             *slot = None;
@@ -1550,7 +1550,7 @@ impl Session {
 
     /// `session/load` when the Harness can and the file names this Harness,
     /// else `session/new`. Either way the file ends up naming what is open.
-    pub(super) fn open_session(
+    fn open_session(
         &self,
         wire: &Arc<Wire>,
         key: &SessionKey,
