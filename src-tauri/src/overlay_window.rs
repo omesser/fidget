@@ -2,10 +2,12 @@
 //! calls.
 
 use super::chat::open_chat;
+#[cfg(target_os = "windows")]
+use super::is_overlay_label;
 use super::menu_action::{do_not_disturb, CaffeinateShown, CaffeinateToggle};
 use super::{
-    chat_label, chat_surface, dev_flags, instance_title, is_overlay_label, model, overlay_label,
-    pill_focus, platform, possession, CaffeinateFrame, SettingsState,
+    chat_label, chat_surface, dev_flags, instance_title, model, overlay_label, pill_focus,
+    platform, possession, CaffeinateFrame, SettingsState,
 };
 use fidget_core::window_source::Rect;
 use tauri::{Emitter, LogicalPosition, LogicalSize, Manager, WebviewUrl, WebviewWindowBuilder};
