@@ -39,17 +39,11 @@ impl Clock for SystemClock {
     }
 
     fn local_time(&self) -> (u8, u8, u8) {
-        system_local_time()
+        clock_parts(&jiff::ZonedDateTime::now())
     }
 }
 
-/// Local weekday, hour and minute on this machine, in the user's time zone on
-/// every platform.
-fn system_local_time() -> (u8, u8, u8) {
-    clock_parts(&jiff::ZonedDateTime::now())
-}
-
-/// Weekday 0–6 from Sunday, hour 0–23 and minute 0–59 of `at`, in its zone.
+/// The `Clock::local_time` parts of `at`, in its own zone.
 fn clock_parts(at: &jiff::ZonedDateTime) -> (u8, u8, u8) {
     (
         at.weekday().to_sunday_zero_offset() as u8,
@@ -205,6 +199,7 @@ impl Clock for FakeClock {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::UNIX_EPOCH;
 
     #[test]
     fn the_clock_reads_the_local_weekday_hour_and_minute_not_utc() {
@@ -225,7 +220,6 @@ mod tests {
             "late Saturday in UTC is already Sunday, day 0, at UTC+2"
         );
     }
-    use std::time::UNIX_EPOCH;
 
     fn source(frontmost: &str) -> FakeActivitySource {
         FakeActivitySource {
