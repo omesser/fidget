@@ -362,6 +362,11 @@ jobs:
             # Every .rs file with a cfg that holds on Windows, or declared under one.
             # tests/windows-gate-paths.test.js fails when one is missing.
             src-tauri/src/main.rs
+            src-tauri/src/anchor_window.rs
+            src-tauri/src/menu_action.rs
+            src-tauri/src/overlay_window.rs
+            src-tauri/src/tests.rs
+            src-tauri/src/tests/anchor_window.rs
             src-tauri/src/harness.rs
             src-tauri/src/platform.rs
             src-tauri/src/platform/windows/**

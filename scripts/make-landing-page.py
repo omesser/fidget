@@ -25,7 +25,7 @@ command, and claims nothing when there is none.
 
 The "Live Playground" desk plays the hero until a visitor picks another
 Character, moves by constants read from the Engine's engine.rs and input.rs and
-the app's main.rs, and draws its cues with the overlay's own rules from
+the app's overlay_window.rs, and draws its cues with the overlay's own rules from
 src/main.css and src/cue.js. Its picker offers every Character, so each must
 carry every loop in PLAY_LOOPS. Its still tiles name their Characters in
 PLAY_TILES. A loop or constant it cannot find fails the build.
@@ -118,7 +118,7 @@ TITLE = re.compile(r"^\*\*(?P<title>[^*]+?):\*\*")
 # The app sources the desk reads its numbers from, by the name PLAY_TUNING uses.
 ENGINE = {"engine.rs": ROOT / "crates" / "core" / "src" / "engine.rs",
           "input.rs": ROOT / "crates" / "core" / "src" / "input.rs",
-          "main.rs": ROOT / "src-tauri" / "src" / "main.rs"}
+          "overlay_window.rs": ROOT / "src-tauri" / "src" / "overlay_window.rs"}
 CUES = ROOT / "src" / "main.css"
 CHAT_UI = ROOT / "src" / "chat-ui.css"
 # The design token blocks chat-ui.css imports, read ahead of it as the browser does.
@@ -153,7 +153,7 @@ PLAY_TUNING = {
     "dragDelayMs": ("input.rs", "DRAG_DELAY_MS"),
     "velocityWindowMs": ("input.rs", "VELOCITY_WINDOW_MS"),
     "doubleClickMs": ("input.rs", "with_double_click_ms"),
-    "hoverDelayMs": ("main.rs", "HOVER_DELAY_MS"),
+    "hoverDelayMs": ("overlay_window.rs", "HOVER_DELAY_MS"),
 }
 # The overlay's speech bubble, which the page character speaks in.
 BUBBLE_RULES = (".bubble", ".bubble.visible", ".bubble::before", ".bubble::after", ".bubble.inverted::before",
@@ -1177,7 +1177,7 @@ def self_check():
         assert desk["tuning"]["gravity"] == 1234, "the desk's gravity is not the Engine's"
         slow = dict(engine)
         slow["input.rs"] = engine["input.rs"].replace("with_double_click_ms(400)", "with_double_click_ms(333)")
-        slow["main.rs"] = re.sub(r"const HOVER_DELAY_MS: u64 = [\d_]+;", "const HOVER_DELAY_MS: u64 = 2222;", engine["main.rs"])
+        slow["overlay_window.rs"] = re.sub(r"const HOVER_DELAY_MS: u64 = [\d_]+;", "const HOVER_DELAY_MS: u64 = 2222;", engine["overlay_window.rs"])
         timing = play_data(render(readme, scratch, rust, shell, engine=slow))["tuning"]
         assert (timing["doubleClickMs"], timing["hoverDelayMs"]) == (333, 2222), \
             "the desk's double-click or hover delay is not the app's"
