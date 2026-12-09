@@ -336,67 +336,6 @@ fn the_harness_knobs_round_trip_through_a_patch() {
     assert_eq!(settings.harness_cwd, "/tmp/project");
 }
 
-/// The switch is only worth a checkbox if the read sites see it move
-/// without a relaunch, which means the patch has to reach `dev_flags`.
-#[test]
-fn a_patched_switch_moves_the_live_flag() {
-    model::tests::with_env(None, None, None, || {
-        let mut settings = Settings::default();
-        let store = MemoryStore::new();
-
-        apply_with_store(
-            &mut settings,
-            &store,
-            SettingsPatch {
-                trace_director: Some(true),
-                ..SettingsPatch::default()
-            },
-        )
-        .unwrap();
-        assert!(settings.trace_director, "the file holds it");
-        assert!(model::tracing(), "and the read site loads it");
-
-        apply_with_store(
-            &mut settings,
-            &store,
-            SettingsPatch {
-                trace_director: Some(false),
-                ..SettingsPatch::default()
-            },
-        )
-        .unwrap();
-        assert!(!model::tracing());
-
-        // Each switch is its own static, so one of them moving proves
-        // nothing about the next one being wired to anything.
-        apply_with_store(
-            &mut settings,
-            &store,
-            SettingsPatch {
-                trace_engine: Some(true),
-                ..SettingsPatch::default()
-            },
-        )
-        .unwrap();
-        assert!(settings.trace_engine, "the file holds it");
-        assert!(
-            dev_flags::TRACE_ENGINE.is_on(),
-            "and the frame loop loads it"
-        );
-
-        apply_with_store(
-            &mut settings,
-            &store,
-            SettingsPatch {
-                trace_engine: Some(false),
-                ..SettingsPatch::default()
-            },
-        )
-        .unwrap();
-        assert!(!dev_flags::TRACE_ENGINE.is_on());
-    });
-}
-
 /// A Harness credential is not logged or fingerprinted. A flag on a
 /// custom command line is somewhere a token can sit, and the key beside
 /// it is already fingerprinted.
@@ -418,4 +357,71 @@ fn a_custom_command_line_is_not_logged_verbatim() {
     );
     assert_eq!(command_line_debug("my-agent acp"), "my-agent +1 arg(s)");
     assert_eq!(command_line_debug("   "), "");
+}
+
+/// Proactive model calls are their own switch. Turning them off must not turn the
+/// Director off, or Poke would go silent with idle life.
+#[test]
+fn proactive_wakes_can_be_off_while_the_director_stays_on() {
+    let mut settings = Settings::default();
+    let mut patch = SettingsPatch::default();
+    patch.set_bool(BoolField::ProactiveWakes, false);
+    settings.apply(patch);
+
+    assert!(!settings.proactive_wakes);
+    assert!(settings.director_enabled);
+}
+
+#[test]
+fn ai_switches_and_wake_interval_commit_together() {
+    model::tests::with_env(None, None, None, || {
+        let view = director_view(false);
+        let description = form::describe();
+        let draft = AiDraft::drawn(
+            &description,
+            serde_json::json!({ "director": !view.director_enabled, "proactive": !view.proactive_wakes, "pi_project_mcp": !view.development_switches[form::PI_PROJECT_MCP_ID], "harness_memory": !view.harness_memory, "director_wake_secs": "240", "byo_harness": "hermes" }),
+        );
+        let patch = draft.patch(&view).expect("the edits are staged");
+        assert_eq!(
+            patch.completer.director_enabled,
+            Some(!view.director_enabled)
+        );
+        assert_eq!(patch.completer.proactive_wakes, Some(!view.proactive_wakes));
+        assert_eq!(
+            patch.completer.pi_project_mcp,
+            Some(!view.development_switches[form::PI_PROJECT_MCP_ID])
+        );
+        assert_eq!(patch.completer.harness_memory, Some(!view.harness_memory));
+        assert_eq!(patch.completer.director_wake_secs.as_deref(), Some("240"));
+        assert_eq!(patch.completer.byo_harness.as_deref(), Some("hermes"));
+    });
+}
+
+/// The row is a picker over one string, and the string is the grammar
+/// `FIDGET_HARNESS` already takes — so a hand-edit of the file and an
+/// export mean the same thing.
+#[test]
+fn the_completer_source_maps_a_title_to_what_launch_reads() {
+    let cases = [
+        (form::HARNESS_OFF, "", None),
+        ("Harness · hermes", "hermes", Some("hermes")),
+        ("Harness · claude", "claude", Some("claude")),
+        (form::HARNESS_CUSTOM, "custom", Some("opencode acp")),
+    ];
+    for (title, stored, source) in cases {
+        let mut settings = Settings {
+            harness_command: "opencode acp".to_string(),
+            ..Settings::default()
+        };
+        let mut patch = SettingsPatch::default();
+        assert!(patch.set_text(TextField::Harness, title));
+        settings.apply(patch);
+
+        assert_eq!(settings.harness, stored, "{title} is stored as {stored:?}");
+        assert_eq!(
+            settings.harness_source().as_deref(),
+            source,
+            "{title} names the Harness to launch"
+        );
+    }
 }

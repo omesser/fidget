@@ -1,4 +1,5 @@
-//! A Settings patch: the fields one apply changes.
+//! A Settings patch: the fields one apply changes, and the Settings draft that
+//! becomes one.
 
 use super::view::{RowValue, SettingsView};
 use super::{form, ChatAppearance, Hotkey};

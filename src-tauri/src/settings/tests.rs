@@ -387,55 +387,6 @@ fn unchecking_consent_stops_using_it_without_a_file_grant() {
     }
 }
 
-struct FailingStore;
-
-impl SecretStore for FailingStore {
-    fn get(&self, _: &str) -> Result<Option<String>, String> {
-        Err("keychain locked".into())
-    }
-    fn set(&self, _: &str, _: &str) -> Result<(), String> {
-        Err("keychain locked".into())
-    }
-    fn delete(&self, _: &str) -> Result<(), String> {
-        Err("keychain locked".into())
-    }
-}
-
-/// A store that counts its reads. Each one is a Keychain dialog on macOS,
-/// so the count is the assertion.
-struct CountingStore {
-    inner: MemoryStore,
-    reads: AtomicUsize,
-}
-
-impl CountingStore {
-    fn with_key(key: &str) -> Self {
-        let inner = MemoryStore::new();
-        inner.set(DIRECTOR_API_KEY, key).unwrap();
-        Self {
-            inner,
-            reads: AtomicUsize::new(0),
-        }
-    }
-
-    fn reads(&self) -> usize {
-        self.reads.load(Ordering::SeqCst)
-    }
-}
-
-impl SecretStore for CountingStore {
-    fn get(&self, account: &str) -> Result<Option<String>, String> {
-        self.reads.fetch_add(1, Ordering::SeqCst);
-        self.inner.get(account)
-    }
-    fn set(&self, account: &str, value: &str) -> Result<(), String> {
-        self.inner.set(account, value)
-    }
-    fn delete(&self, account: &str) -> Result<(), String> {
-        self.inner.delete(account)
-    }
-}
-
 fn endpoint_settings() -> Settings {
     Settings {
         director_base_url: "https://api.openai.com".into(),
@@ -601,4 +552,55 @@ fn a_bad_chat_appearance_token_loads_as_system_and_keeps_a_sibling() {
         assert!(!settings.director_enabled, "{json}");
         let _ = fs::remove_file(&path);
     }
+}
+
+/// A hotkey hide that does not write `hidden` comes back on restart, and a
+/// later settings patch of something else would overwrite HideRules with
+/// the stale flag. The menu already persists; the hotkey must too.
+#[test]
+fn hiding_from_the_hotkey_is_what_the_next_launch_reads() {
+    let mut rules = HideRules::default();
+    let mut settings = Settings::default();
+    assert!(!settings.hidden);
+
+    toggle_away(&mut rules, &mut settings);
+    assert!(rules.is_away());
+    assert!(
+        settings.hidden,
+        "hotkey hide must set the same flag the menu writes"
+    );
+
+    let path = temp_path();
+    settings.save(&path).expect("save");
+    let loaded = Settings::load(&path);
+    let mut restarted = HideRules::default();
+    restarted.set_away(loaded.hidden);
+    assert!(restarted.is_away());
+    let _ = fs::remove_file(&path);
+}
+
+/// The field the Input Monitoring checkbox writes, which seeds
+/// `consent::wanted`. Off ships: `DESIGN.md` decision 9 does not let a
+/// first run ask.
+#[test]
+#[cfg(target_os = "macos")]
+fn unchecking_input_monitoring_clears_store_intent() {
+    let mut settings = Settings::default();
+    assert!(!settings.wants_consent(CapabilityId::InputMonitoring));
+
+    settings.apply(SettingsPatch {
+        use_input_monitoring: Some(true),
+        ..SettingsPatch::default()
+    });
+    assert!(settings.use_input_monitoring);
+    assert!(settings.wants_consent(CapabilityId::InputMonitoring));
+
+    settings.apply(SettingsPatch {
+        use_input_monitoring: Some(false),
+        ..SettingsPatch::default()
+    });
+    assert!(
+        !settings.wants_consent(CapabilityId::InputMonitoring),
+        "unchecking has to stop the tap even though macOS keeps the grant"
+    );
 }

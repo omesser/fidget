@@ -22,70 +22,6 @@ fn applying_appearance_sends_the_op_once() {
     );
 }
 
-/// Proactive model calls are their own switch. Turning them off must not turn the
-/// Director off, or Poke would go silent with idle life.
-#[test]
-fn proactive_wakes_can_be_off_while_the_director_stays_on() {
-    let mut settings = Settings::default();
-    let mut patch = SettingsPatch::default();
-    patch.set_bool(BoolField::ProactiveWakes, false);
-    settings.apply(patch);
-
-    assert!(!settings.proactive_wakes);
-    assert!(settings.director_enabled);
-}
-
-/// A hotkey hide that does not write `hidden` comes back on restart, and a
-/// later settings patch of something else would overwrite HideRules with
-/// the stale flag. The menu already persists; the hotkey must too.
-#[test]
-fn hiding_from_the_hotkey_is_what_the_next_launch_reads() {
-    let mut rules = HideRules::default();
-    let mut settings = Settings::default();
-    assert!(!settings.hidden);
-
-    toggle_away(&mut rules, &mut settings);
-    assert!(rules.is_away());
-    assert!(
-        settings.hidden,
-        "hotkey hide must set the same flag the menu writes"
-    );
-
-    let path = temp_path();
-    settings.save(&path).expect("save");
-    let loaded = Settings::load(&path);
-    let mut restarted = HideRules::default();
-    restarted.set_away(loaded.hidden);
-    assert!(restarted.is_away());
-    let _ = fs::remove_file(&path);
-}
-
-/// The field the Input Monitoring checkbox writes, which seeds
-/// `consent::wanted`. Off ships: `DESIGN.md` decision 9 does not let a
-/// first run ask.
-#[test]
-#[cfg(target_os = "macos")]
-fn unchecking_input_monitoring_clears_store_intent() {
-    let mut settings = Settings::default();
-    assert!(!settings.wants_consent(CapabilityId::InputMonitoring));
-
-    settings.apply(SettingsPatch {
-        use_input_monitoring: Some(true),
-        ..SettingsPatch::default()
-    });
-    assert!(settings.use_input_monitoring);
-    assert!(settings.wants_consent(CapabilityId::InputMonitoring));
-
-    settings.apply(SettingsPatch {
-        use_input_monitoring: Some(false),
-        ..SettingsPatch::default()
-    });
-    assert!(
-        !settings.wants_consent(CapabilityId::InputMonitoring),
-        "unchecking has to stop the tap even though macOS keeps the grant"
-    );
-}
-
 #[test]
 fn write_director_key_sets_the_store_and_not_the_file() {
     let store = MemoryStore::new();
@@ -414,31 +350,6 @@ fn one_apply_retargets_once_for_a_new_url_and_model() {
             completer_retargets(&endpoint_settings(), &patch),
             "the one patch has to carry the one Retarget"
         );
-    });
-}
-
-#[test]
-fn ai_switches_and_wake_interval_commit_together() {
-    model::tests::with_env(None, None, None, || {
-        let view = director_view(false);
-        let description = form::describe();
-        let draft = AiDraft::drawn(
-            &description,
-            serde_json::json!({ "director": !view.director_enabled, "proactive": !view.proactive_wakes, "pi_project_mcp": !view.development_switches[form::PI_PROJECT_MCP_ID], "harness_memory": !view.harness_memory, "director_wake_secs": "240", "byo_harness": "hermes" }),
-        );
-        let patch = draft.patch(&view).expect("the edits are staged");
-        assert_eq!(
-            patch.completer.director_enabled,
-            Some(!view.director_enabled)
-        );
-        assert_eq!(patch.completer.proactive_wakes, Some(!view.proactive_wakes));
-        assert_eq!(
-            patch.completer.pi_project_mcp,
-            Some(!view.development_switches[form::PI_PROJECT_MCP_ID])
-        );
-        assert_eq!(patch.completer.harness_memory, Some(!view.harness_memory));
-        assert_eq!(patch.completer.director_wake_secs.as_deref(), Some("240"));
-        assert_eq!(patch.completer.byo_harness.as_deref(), Some("hermes"));
     });
 }
 
@@ -846,35 +757,6 @@ fn a_store_delete_error_leaves_settings_unchanged() {
     );
 }
 
-/// The row is a picker over one string, and the string is the grammar
-/// `FIDGET_HARNESS` already takes — so a hand-edit of the file and an
-/// export mean the same thing.
-#[test]
-fn the_completer_source_maps_a_title_to_what_launch_reads() {
-    let cases = [
-        (form::HARNESS_OFF, "", None),
-        ("Harness · hermes", "hermes", Some("hermes")),
-        ("Harness · claude", "claude", Some("claude")),
-        (form::HARNESS_CUSTOM, "custom", Some("opencode acp")),
-    ];
-    for (title, stored, source) in cases {
-        let mut settings = Settings {
-            harness_command: "opencode acp".to_string(),
-            ..Settings::default()
-        };
-        let mut patch = SettingsPatch::default();
-        assert!(patch.set_text(TextField::Harness, title));
-        settings.apply(patch);
-
-        assert_eq!(settings.harness, stored, "{title} is stored as {stored:?}");
-        assert_eq!(
-            settings.harness_source().as_deref(),
-            source,
-            "{title} names the Harness to launch"
-        );
-    }
-}
-
 /// A value the Harness did not take is restored in memory and in the file, and
 /// nothing else changes.
 #[test]
@@ -1222,4 +1104,114 @@ fn a_harness_source_patch_tells_an_open_chat_surface_the_inspect_mode() {
         chat_surface_reloads(&settings, &patch),
         "an already-open surface must hear the opening"
     );
+}
+
+/// The switch is only worth a checkbox if the read sites see it move
+/// without a relaunch, which means the patch has to reach `dev_flags`.
+#[test]
+fn a_patched_switch_moves_the_live_flag() {
+    model::tests::with_env(None, None, None, || {
+        let mut settings = Settings::default();
+        let store = MemoryStore::new();
+
+        apply_with_store(
+            &mut settings,
+            &store,
+            SettingsPatch {
+                trace_director: Some(true),
+                ..SettingsPatch::default()
+            },
+        )
+        .unwrap();
+        assert!(settings.trace_director, "the file holds it");
+        assert!(model::tracing(), "and the read site loads it");
+
+        apply_with_store(
+            &mut settings,
+            &store,
+            SettingsPatch {
+                trace_director: Some(false),
+                ..SettingsPatch::default()
+            },
+        )
+        .unwrap();
+        assert!(!model::tracing());
+
+        // Each switch is its own static, so one of them moving proves
+        // nothing about the next one being wired to anything.
+        apply_with_store(
+            &mut settings,
+            &store,
+            SettingsPatch {
+                trace_engine: Some(true),
+                ..SettingsPatch::default()
+            },
+        )
+        .unwrap();
+        assert!(settings.trace_engine, "the file holds it");
+        assert!(
+            dev_flags::TRACE_ENGINE.is_on(),
+            "and the frame loop loads it"
+        );
+
+        apply_with_store(
+            &mut settings,
+            &store,
+            SettingsPatch {
+                trace_engine: Some(false),
+                ..SettingsPatch::default()
+            },
+        )
+        .unwrap();
+        assert!(!dev_flags::TRACE_ENGINE.is_on());
+    });
+}
+
+struct FailingStore;
+
+impl SecretStore for FailingStore {
+    fn get(&self, _: &str) -> Result<Option<String>, String> {
+        Err("keychain locked".into())
+    }
+    fn set(&self, _: &str, _: &str) -> Result<(), String> {
+        Err("keychain locked".into())
+    }
+    fn delete(&self, _: &str) -> Result<(), String> {
+        Err("keychain locked".into())
+    }
+}
+
+/// A store that counts its reads. Each one is a Keychain dialog on macOS,
+/// so the count is the assertion.
+struct CountingStore {
+    inner: MemoryStore,
+    reads: AtomicUsize,
+}
+
+impl CountingStore {
+    fn with_key(key: &str) -> Self {
+        let inner = MemoryStore::new();
+        inner.set(DIRECTOR_API_KEY, key).unwrap();
+        Self {
+            inner,
+            reads: AtomicUsize::new(0),
+        }
+    }
+
+    fn reads(&self) -> usize {
+        self.reads.load(Ordering::SeqCst)
+    }
+}
+
+impl SecretStore for CountingStore {
+    fn get(&self, account: &str) -> Result<Option<String>, String> {
+        self.reads.fetch_add(1, Ordering::SeqCst);
+        self.inner.get(account)
+    }
+    fn set(&self, account: &str, value: &str) -> Result<(), String> {
+        self.inner.set(account, value)
+    }
+    fn delete(&self, account: &str) -> Result<(), String> {
+        self.inner.delete(account)
+    }
 }
