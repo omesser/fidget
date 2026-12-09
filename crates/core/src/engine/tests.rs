@@ -291,41 +291,6 @@ fn reaction_ms(engine: &mut Engine) -> u32 {
     (ticks + 1) * 100
 }
 
-/// Release from `at` with `verbs`, then tick until the sprite rests.
-/// Returns every cue in order, each with the State its tick ended in.
-fn released_from(
-    mut engine: Engine,
-    at: Point,
-    verbs: Vec<Verb>,
-    world: &WorldSnapshot,
-) -> (Frame, Vec<(Cue, State)>) {
-    carry(&mut engine, at, world);
-    let released = engine.tick(&WorldSnapshot {
-        cursor: at,
-        verbs,
-        ..world.clone()
-    });
-    let mut cues: Vec<(Cue, State)> = released
-        .cue
-        .map(|c| (c, released.state))
-        .into_iter()
-        .collect();
-    for _ in 0..60 {
-        let frame = engine.tick(world);
-        cues.extend(frame.cue.map(|c| (c, frame.state)));
-    }
-    (released, cues)
-}
-
-fn a_throw() -> Vec<Verb> {
-    vec![Verb::Throw {
-        velocity: Point {
-            x: 100.0,
-            y: -200.0,
-        },
-    }]
-}
-
 fn perch_at_height(y: f64) -> WorldSnapshot {
     WorldSnapshot {
         windows: vec![window(
