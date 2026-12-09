@@ -283,7 +283,7 @@ impl Engine {
     /// How long `primitive` holds the screen. `react` and `possessed` play
     /// their art through once, even art that loops forever, and never for
     /// less than the turn every other Primitive gets.
-    pub(super) fn turn_ms(&self, primitive: Primitive) -> u32 {
+    fn turn_ms(&self, primitive: Primitive) -> u32 {
         let art = match primitive {
             Primitive::React => self.react_art,
             Primitive::Possessed => self.possessed_art,

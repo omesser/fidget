@@ -279,7 +279,7 @@ impl Engine {
     }
 
     /// What a fresh window sample says about the Perch the sprite was on.
-    pub(super) fn perch_carry(&mut self, snapshot: &WorldSnapshot, sample_s: f64) -> PerchCarry {
+    fn perch_carry(&mut self, snapshot: &WorldSnapshot, sample_s: f64) -> PerchCarry {
         let Some(previous) = self
             .last_perch
             .or_else(|| perch_at(self.previous_position, &self.previous_windows))
@@ -374,7 +374,7 @@ impl Engine {
     /// Whether `window` has come to contain the sprite this tick. Already
     /// inside is not swallowing: a maximized window contains every smaller one,
     /// so raising it would fling the sprite to the top.
-    pub(super) fn swallowed_by(&self, window: &Window) -> bool {
+    fn swallowed_by(&self, window: &Window) -> bool {
         swallows(&window.rect, self.position)
             && !self.previous_windows.iter().any(|before| {
                 before.id == window.id && swallows(&before.rect, self.previous_position)
@@ -402,7 +402,7 @@ pub(super) fn thrown_velocity(snapshot: &WorldSnapshot) -> Option<Point> {
 }
 
 /// What a fresh window sample says about the Perch the sprite was standing on.
-pub(super) enum PerchCarry {
+enum PerchCarry {
     /// Dragged slowly: snap onto the new edge and coast until the next sample.
     Ride(Window),
     /// Same edge as last time: snap back if a coast overshot, then sit.
