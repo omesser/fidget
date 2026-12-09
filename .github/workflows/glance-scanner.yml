@@ -56,7 +56,7 @@ jobs:
       - &setup-node
         name: Set up Node
         # The scanner's CI pins 22; it has no engines field or .nvmrc.
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: '22'
 
