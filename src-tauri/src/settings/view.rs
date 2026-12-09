@@ -1,7 +1,14 @@
 //! What the Settings window shows, read off the Settings and the running
 //! Harness.
 
-use super::*;
+use super::{caffeinate_flags, form, ChatAppearance, ModifierWords, Settings};
+use crate::consent::ConsentRow;
+use crate::{consent, dev_flags, model};
+use serde::Deserialize;
+use serde::Serialize;
+use std::collections::BTreeMap;
+use std::collections::HashMap;
+use std::fmt;
 
 /// One running character, as settings lists it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -183,7 +190,7 @@ pub(super) fn variable_texts(settings: &Settings) -> HashMap<String, String> {
 /// One Completer limit as the window shows it. A value `dev_flags::seed` treats
 /// as unset (blank, junk, out of range, zero) shows blank, so the placeholder
 /// names the default, and a blur that saves the blank loses nothing.
-pub(super) fn limit_in_force<T>(var: &str, file: &str) -> String
+fn limit_in_force<T>(var: &str, file: &str) -> String
 where
     T: std::str::FromStr + fmt::Display + Default + PartialEq,
 {
@@ -196,7 +203,7 @@ where
 /// The Completer source rows as drawn: the popup title in force and the command
 /// line beside it. `FIDGET_HARNESS` outranks the file, as in
 /// `harness::from_settings`.
-pub(super) fn harness_in_force(settings: &Settings) -> (String, String) {
+fn harness_in_force(settings: &Settings) -> (String, String) {
     // `std::env::var` rather than `model::env_override`: exported-and-empty is
     // Off here, not a fall-through, and the window has to print what
     // `harness::from_settings` will act on.
@@ -429,7 +436,7 @@ pub(super) fn byo_registration(harness: &str, url: &str, token: &str) -> ByoRegi
 
 /// The registration box's Harness, resting on the first name the picker
 /// offers so the box is never blank on a first visit.
-pub fn byo_harness_in_force(settings: &Settings) -> String {
+fn byo_harness_in_force(settings: &Settings) -> String {
     match settings.byo_harness.trim() {
         "" => form::HARNESS_PRESETS[0].to_string(),
         picked => picked.to_string(),

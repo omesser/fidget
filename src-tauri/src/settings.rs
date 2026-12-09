@@ -13,25 +13,24 @@ mod view;
 
 #[cfg(test)]
 pub use patch::CompleterPatch;
+pub use patch::{AiDraft, DraftRows};
 pub use patch::{BoolField, SettingsPatch, TextField};
 #[cfg(test)]
 pub(crate) use session::apply_with_store;
 pub(crate) use session::restore_failed;
 #[cfg(test)]
 pub use session::write_director_key;
-pub use session::{director_settings, AiDraft, DraftRows, SettingsOp, SettingsSession};
+pub use session::{director_settings, SettingsOp, SettingsSession};
 #[cfg(test)]
 pub use view::ByoRegistration;
 pub use view::{byo_rows, InstanceRow, RowValue, SettingsView};
 
-use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 #[cfg(test)]
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 #[cfg(test)]
 use std::thread;
@@ -42,12 +41,8 @@ use fidget_core::roster::InstanceSpec;
 use fidget_core::visibility::HideRules;
 use serde::de::{self, Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Serialize};
-use tauri::AppHandle;
 
-use crate::consent::{self, CapabilityId, ConsentRow};
-use crate::dev_flags;
-use crate::model::{self, DirectorInspect, DirectorSettings};
-use crate::secrets::{SecretStore, DIRECTOR_API_KEY};
+use crate::consent::CapabilityId;
 
 /// Light or dark for Chat, or follow the computer.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]

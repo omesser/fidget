@@ -1,7 +1,28 @@
 //! The open Settings window's session: a draft applied to the Settings, the key
 //! store and the running Completer.
 
-use super::*;
+use super::patch::SettingsPatch;
+use super::view::{InstanceRow, SettingsView};
+use super::{
+    flush_settings, save_after_release, sync_pi_project_mcp, ChatAppearance, Hotkey, Settings,
+};
+use crate::consent::CapabilityId;
+use crate::model::{DirectorInspect, DirectorSettings};
+use crate::secrets::{SecretStore, DIRECTOR_API_KEY};
+use crate::{consent, dev_flags, model};
+use fidget_core::visibility::HideRules;
+use std::path::Path;
+use std::path::PathBuf;
+#[cfg(test)]
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc;
+use std::sync::Arc;
+use std::sync::Mutex;
+#[cfg(test)]
+use std::thread;
+#[cfg(test)]
+use std::time::Duration;
+use tauri::AppHandle;
 
 /// Work the settings window asks the frame loop to do.
 #[derive(Clone, Debug)]
@@ -89,7 +110,7 @@ pub(super) fn resolve_director(
 /// Fold a patch into `settings` and reseed the live development flags. A switch
 /// is live state as well as a file field; both `apply` paths go through here,
 /// so the test seam cannot pass while the seeding is gone.
-pub(super) fn apply_and_seed(settings: &mut Settings, patch: SettingsPatch) {
+fn apply_and_seed(settings: &mut Settings, patch: SettingsPatch) {
     settings.apply(patch);
     dev_flags::seed(settings);
 }
@@ -291,82 +312,6 @@ pub(super) fn harness_source_changed(settings: &Settings, patch: &SettingsPatch)
     let mut next = settings.clone();
     next.apply(patch.clone());
     next.harness_source() != settings.harness_source()
-}
-
-/// The AI tab's batched rows as the page drew them at Apply, by row id and in
-/// the shapes `row_values` hands the page. A row it did not send reads as live.
-#[derive(Clone, Debug, Default, Deserialize, PartialEq)]
-pub struct DraftRows {
-    #[serde(flatten)]
-    pub values: BTreeMap<String, RowValue>,
-    /// Clear key draws a blank field, and a blank key field is an untouched
-    /// one, so the staged delete crosses as its own flag.
-    #[serde(default)]
-    pub clear_key: bool,
-}
-
-/// What the page drew, read against the description it drew from.
-pub struct AiDraft<'a> {
-    pub rows: DraftRows,
-    pub description: &'a form::FormDescription,
-}
-
-impl<'a> AiDraft<'a> {
-    /// The AI tab as live state draws it: nothing staged.
-    pub fn live(description: &'a form::FormDescription) -> Self {
-        Self {
-            rows: DraftRows::default(),
-            description,
-        }
-    }
-
-    /// The changed AI values Apply sends, or `None` when clean. A frozen row
-    /// never applies: `model::resolve` gives the exported variable the last
-    /// word. `set_text` refuses a blank key, so a typed key beats a staged
-    /// clear.
-    pub fn patch(&self, view: &SettingsView) -> Option<SettingsPatch> {
-        let live = view.row_values();
-        let description = self.description;
-        let mut patch = SettingsPatch::default();
-        for (id, value) in &self.rows.values {
-            if !description.batched(id) || description.frozen(id) || live.get(id) == Some(value) {
-                continue;
-            }
-            match value {
-                RowValue::Bool(on) => {
-                    if let Some(field) = description.bool_write(id) {
-                        patch.set_bool(field, *on);
-                    }
-                }
-                RowValue::Text(text) => {
-                    if let Some(field) = description.text_write(id) {
-                        patch.set_text(field, text);
-                    }
-                }
-                RowValue::Instances(_) => {}
-            }
-        }
-        // Nothing stored is nothing to delete, so that clear is not an edit.
-        if self.rows.clear_key
-            && patch.completer.director_api_key.is_none()
-            && !description.frozen(form::DIRECTOR_API_KEY_ID)
-            && view.clear_key_enabled()
-        {
-            patch.completer.director_api_key = Some(String::new());
-        }
-        (patch != SettingsPatch::default()).then_some(patch)
-    }
-}
-
-#[cfg(test)]
-impl<'a> AiDraft<'a> {
-    /// The draft for `rows`, parsed the way Apply's payload is.
-    pub fn drawn(description: &'a form::FormDescription, rows: serde_json::Value) -> Self {
-        Self {
-            rows: serde_json::from_value(rows).expect("the page's draft"),
-            description,
-        }
-    }
 }
 
 /// Fingerprint plus an error string: a get `Err` is not Unset. Log like the

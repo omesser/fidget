@@ -2,22 +2,6 @@
 use super::*;
 
 #[test]
-fn a_bad_chat_appearance_token_loads_as_system_and_keeps_a_sibling() {
-    for json in [
-        r#"{"director_enabled":false,"chat_appearance":"sepia"}"#,
-        r#"{"director_enabled":false,"chat_appearance":null}"#,
-        r#"{"director_enabled":false,"chat_appearance":1}"#,
-    ] {
-        let path = temp_path();
-        fs::write(&path, json).expect("write");
-        let settings = Settings::load(&path);
-        assert_eq!(settings.chat_appearance, ChatAppearance::System, "{json}");
-        assert!(!settings.director_enabled, "{json}");
-        let _ = fs::remove_file(&path);
-    }
-}
-
-#[test]
 fn applying_appearance_sends_the_op_once() {
     let settings = Settings::default();
     let mut patch = SettingsPatch::default();

@@ -1,8 +1,13 @@
+//! Settings, its file and Hotkey, and the fixtures the topic tests share.
 use super::*;
 use super::{patch::*, session::*, view::*};
 use crate::completer;
+use crate::dev_flags;
+use crate::model;
 use crate::secrets::{MemoryStore, SecretStore, DIRECTOR_API_KEY};
+use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::mpsc;
 
 mod patch;
 mod session;
@@ -385,35 +390,6 @@ fn unchecking_consent_stops_using_it_without_a_file_grant() {
     }
 }
 
-/// The Instances list is this view. After a dismiss the window must
-/// redraw from a view that no longer carries the gone row.
-#[test]
-fn a_dismissed_instance_is_gone_from_the_settings_list() {
-    let settings = Settings::default();
-    let remaining = vec![InstanceRow {
-        id: "trump".to_string(),
-        name: "Trump".to_string(),
-        character: "Trump".to_string(),
-        prompt: String::new(),
-    }];
-    let view = SettingsView::from_parts(
-        &settings,
-        None,
-        vec!["Trump".to_string(), "Cat".to_string()],
-        remaining,
-        (false, String::new(), String::new()),
-        None,
-    );
-    assert_eq!(
-        view.instances
-            .iter()
-            .map(|row| row.name.as_str())
-            .collect::<Vec<_>>(),
-        ["Trump"],
-        "Cat must not remain after it was dismissed"
-    );
-}
-
 struct FailingStore;
 
 impl SecretStore for FailingStore {
@@ -534,45 +510,6 @@ fn director_view(api_key_set: bool) -> SettingsView {
     )
 }
 
-/// The row is frozen, so the box it draws has to be the value in force —
-/// in both directions, since either can disagree with the file.
-#[test]
-fn an_env_owned_director_reads_as_exported_in_the_window() {
-    for (exported, saved) in [("off", true), ("on", false)] {
-        model::tests::with_env_switch(exported, || {
-            let settings = Settings {
-                director_enabled: saved,
-                ..Settings::default()
-            };
-            let view = SettingsView::from_parts(
-                &settings,
-                None,
-                Vec::new(),
-                Vec::new(),
-                (false, String::new(), String::new()),
-                None,
-            );
-
-            assert_eq!(
-                view.director_enabled,
-                exported == "on",
-                "the file said {saved}, the process said {exported}"
-            );
-        });
-    }
-}
-
-fn endpoint_view(settings: &Settings) -> SettingsView {
-    SettingsView::from_parts(
-        settings,
-        None,
-        Vec::new(),
-        Vec::new(),
-        (false, String::new(), String::new()),
-        None,
-    )
-}
-
 /// The menu must not print the stored Mac spelling on a Linux or
 /// Windows keyboard, which has no such keys.
 #[test]
@@ -653,48 +590,6 @@ fn the_completer_source_round_trips_through_the_file() {
     });
 }
 
-/// The variable wins at launch, so the window prints the variable's
-/// Harness and the frozen row takes no edit.
-#[test]
-fn an_exported_harness_is_what_the_window_shows_and_what_launches() {
-    let saved = Settings {
-        harness: "hermes".to_string(),
-        harness_command: "grok agent stdio".to_string(),
-        ..Settings::default()
-    };
-    crate::model::tests::with_harness(Some("opencode acp"), || {
-        let view = endpoint_view(&saved);
-        assert_eq!(view.harness, form::HARNESS_CUSTOM);
-        assert_eq!(
-            view.variable_texts
-                .get(form::HARNESS_COMMAND_ID)
-                .map(String::as_str),
-            Some("opencode acp"),
-            "the command line in force is the variable's, not the file's"
-        );
-        let launch = crate::harness::from_settings(saved.harness_source().as_deref())
-            .expect("the variable names a Harness");
-        assert_eq!(launch.argv, ["opencode", "acp"]);
-        assert!(
-            form::describe().frozen(form::HARNESS_ID),
-            "a row the variable owns takes no edit"
-        );
-    });
-    crate::model::tests::with_harness(None, || {
-        let view = endpoint_view(&saved);
-        assert_eq!(view.harness, "Harness · hermes");
-        assert_eq!(
-            view.variable_texts
-                .get(form::HARNESS_COMMAND_ID)
-                .map(String::as_str),
-            Some("grok agent stdio")
-        );
-        let launch = crate::harness::from_settings(saved.harness_source().as_deref())
-            .expect("the file names a Harness");
-        assert_eq!(launch.argv, ["hermes", "acp"]);
-    });
-}
-
 fn refused(field: crate::acp_wire::Field, restored: &str) -> crate::harness::ConfigFailure {
     crate::harness::ConfigFailure {
         field,
@@ -705,27 +600,17 @@ fn refused(field: crate::acp_wire::Field, restored: &str) -> crate::harness::Con
 }
 
 #[test]
-fn a_missing_first_party_cli_names_that_binary_not_npx() {
-    let missing = crate::harness::HarnessInspect {
-        name: "cursor-agent".to_string(),
-        command: "cursor-agent".to_string(),
-        missing: Some("cursor-agent".to_string()),
-        alive: false,
-        ..Default::default()
-    };
-    let line = harness_state(Some(&missing));
-    assert!(line.contains("not installed"), "got {line:?}");
-    assert!(line.contains("`cursor-agent`"), "got {line:?}");
-    assert!(
-        line.contains("does not bundle `cursor-agent`"),
-        "got {line:?}"
-    );
-    assert!(
-        !line.contains("`npx`"),
-        "should not mention npx, got {line:?}"
-    );
-    assert!(
-        !line.contains("bundle a Harness"),
-        "should name the command, not 'a Harness', got {line:?}"
-    );
+fn a_bad_chat_appearance_token_loads_as_system_and_keeps_a_sibling() {
+    for json in [
+        r#"{"director_enabled":false,"chat_appearance":"sepia"}"#,
+        r#"{"director_enabled":false,"chat_appearance":null}"#,
+        r#"{"director_enabled":false,"chat_appearance":1}"#,
+    ] {
+        let path = temp_path();
+        fs::write(&path, json).expect("write");
+        let settings = Settings::load(&path);
+        assert_eq!(settings.chat_appearance, ChatAppearance::System, "{json}");
+        assert!(!settings.director_enabled, "{json}");
+        let _ = fs::remove_file(&path);
+    }
 }

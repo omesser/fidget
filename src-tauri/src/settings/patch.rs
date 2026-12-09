@@ -1,6 +1,12 @@
 //! A Settings patch: the fields one apply changes.
 
-use super::*;
+use super::view::{RowValue, SettingsView};
+use super::{form, ChatAppearance, Hotkey};
+use crate::model;
+use serde::Deserialize;
+use serde::Serialize;
+use std::collections::BTreeMap;
+use std::fmt;
 
 /// One Apply. A field left `None` is not a change, in a group or beside one.
 /// Spawn and Dismiss stay `SettingsOp`s.
@@ -296,6 +302,82 @@ impl fmt::Debug for CompleterPatch {
 /// Whether what a secure field holds is a key somebody typed. Both windows
 /// leave the field blank on refresh, and empty reaching `write_director_key`
 /// deletes the stored key, so a blur over an untouched field is not an edit.
-pub(super) fn key_was_typed(text: &str) -> bool {
+fn key_was_typed(text: &str) -> bool {
     model::trim_key(text).is_some()
+}
+
+/// The AI tab's batched rows as the page drew them at Apply, by row id and in
+/// the shapes `row_values` hands the page. A row it did not send reads as live.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq)]
+pub struct DraftRows {
+    #[serde(flatten)]
+    pub values: BTreeMap<String, RowValue>,
+    /// Clear key draws a blank field, and a blank key field is an untouched
+    /// one, so the staged delete crosses as its own flag.
+    #[serde(default)]
+    pub clear_key: bool,
+}
+
+/// What the page drew, read against the description it drew from.
+pub struct AiDraft<'a> {
+    pub rows: DraftRows,
+    pub description: &'a form::FormDescription,
+}
+
+impl<'a> AiDraft<'a> {
+    /// The AI tab as live state draws it: nothing staged.
+    pub fn live(description: &'a form::FormDescription) -> Self {
+        Self {
+            rows: DraftRows::default(),
+            description,
+        }
+    }
+
+    /// The changed AI values Apply sends, or `None` when clean. A frozen row
+    /// never applies: `model::resolve` gives the exported variable the last
+    /// word. `set_text` refuses a blank key, so a typed key beats a staged
+    /// clear.
+    pub fn patch(&self, view: &SettingsView) -> Option<SettingsPatch> {
+        let live = view.row_values();
+        let description = self.description;
+        let mut patch = SettingsPatch::default();
+        for (id, value) in &self.rows.values {
+            if !description.batched(id) || description.frozen(id) || live.get(id) == Some(value) {
+                continue;
+            }
+            match value {
+                RowValue::Bool(on) => {
+                    if let Some(field) = description.bool_write(id) {
+                        patch.set_bool(field, *on);
+                    }
+                }
+                RowValue::Text(text) => {
+                    if let Some(field) = description.text_write(id) {
+                        patch.set_text(field, text);
+                    }
+                }
+                RowValue::Instances(_) => {}
+            }
+        }
+        // Nothing stored is nothing to delete, so that clear is not an edit.
+        if self.rows.clear_key
+            && patch.completer.director_api_key.is_none()
+            && !description.frozen(form::DIRECTOR_API_KEY_ID)
+            && view.clear_key_enabled()
+        {
+            patch.completer.director_api_key = Some(String::new());
+        }
+        (patch != SettingsPatch::default()).then_some(patch)
+    }
+}
+
+#[cfg(test)]
+impl<'a> AiDraft<'a> {
+    /// The draft for `rows`, parsed the way Apply's payload is.
+    pub fn drawn(description: &'a form::FormDescription, rows: serde_json::Value) -> Self {
+        Self {
+            rows: serde_json::from_value(rows).expect("the page's draft"),
+            description,
+        }
+    }
 }
