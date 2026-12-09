@@ -36,10 +36,11 @@ Try the gestures in your browser: [Fidget Cues](https://omesser.github.io/fidget
 - **Pick a character, or make your own:** Each character has its own sprites, animations, and personality. The personality is a plain-text file and the rest is a short [manifest](./docs/DEVELOPMENT.md#character-packages), so you can edit any character. Make a new one, or [import one](./docs/DEVELOPMENT.md#importing-pets) from the [Pets Codex](https://petscodex.com/) and [Shimeji Shop](https://shimejishop.com/) galleries.
 - **Make it yours:** Give any fidget an Instance Prompt: your own instructions, added on top of its character's personality, that change how it reacts. [Give it an Instance Prompt](#give-it-an-instance-prompt) has examples.
 - **Helps out:** Double-click it to chat, and connect it with the agent you already use (Claude Code, Codex, Cursor, or any ACP [harness](#harness-support)). The agent can do real work on your machine, and your fidget answers with words and moves.
+- **Take the controls:** Possess your fidget and drive it with the keyboard, like a platform game. See [Possess it](#possess-it).
 - **Gets to know you:** It uses your agent's own memory, so it knows who you are from one session to the next. [Harness support](#harness-support) lists which agents have memory.
 - **Knows what you're up to:** With [your permission](#computer-use), it reads window titles and app names so its chatter fits what you're doing. **It never takes screenshots or reads screen pixels** ([privacy details](#does-it-read-my-screen)).
 - **Stays out of your way:** It fades out when an app goes fullscreen, when you ask it to, or with a hotkey that hides it until you call it back.
-- **Keeps your computer awake:** Click the coffee cup in the chat header, or choose Caffeinate from the menu, and your computer won't sleep until you turn it off or quit Fidget. On Linux, Fidget uses systemd-logind or elogind, and the desktop's screen saver. On Windows, it sets a system power request, the same way a video player keeps the screen on.
+- **Keeps your computer awake:** Click the coffee cup in the chat header, and your computer won't sleep until you turn it off. [Keep your computer awake](#keep-your-computer-awake) has the details.
 - **Small, fast and native:** Fidget is written in Rust on [Tauri](https://tauri.app/) and uses the webview your OS already has instead of bundling Chromium. The Windows installer is under 10 MB, and the macOS disk image and the `.deb` are each under 15 MB. The AppImage bundles its own WebKitGTK, so it's bigger.
 
 ## Characters
@@ -208,11 +209,12 @@ For a quick word, rest your pointer on a fidget. A small "talk to me" field
 opens above it. Type a line and press Enter, and the answer shows up in a speech
 bubble over its head.
 
-<p align="center">
-<img src="./docs/readme/black-mage-forecast.gif" width="468" alt="Told about three meetings and a dentist, Black Mage answers in a speech bubble that types out: Overcast. Three meetings. Dentist later. Chance of fireball: high." /><br>
-<b>The speech bubble</b><br>
-<sub>Black Mage, with the Forecast Instance Prompt, hears about your day and answers in a speech bubble.</sub>
-</p>
+<table>
+<tr>
+<td align="center" valign="bottom" width="50%"><img src="./docs/readme/quick-message.png" width="320" alt="Tux with the quick-message field open above him, reading talk to me" /><br><b>The quick message</b><br><sub>Rest your pointer on a fidget and a "talk to me" field opens above it.</sub></td>
+<td align="center" valign="bottom" width="50%"><img src="./docs/readme/black-mage-forecast.gif" width="400" alt="Told about three meetings and a dentist, Black Mage answers in a speech bubble that types out: Overcast. Three meetings. Dentist later. Chance of fireball: high." /><br><b>The speech bubble</b><br><sub>Black Mage, with the Forecast Instance Prompt, hears about your day and answers in a speech bubble.</sub></td>
+</tr>
+</table>
 
 For a longer talk, double-click a fidget to open its chat window. Your messages
 go into the same conversation that decides what it does on your desktop, so it
@@ -253,6 +255,29 @@ The examples below need:
 <b>Give it a stunt to brag about</b><br>
 <sub>Save the movie-stunt Instance Prompt, throw Buddy Bot, and it calls out its own mid-air stunt.</sub>
 </p>
+
+### Keep your computer awake
+
+Click the coffee cup in the chat header, or choose **Caffeinate** from the menu.
+Your computer stays awake until you turn it off or quit Fidget. Your agent can
+turn it on too, with Fidget's `caffeinate` tool. Chat says when it's on and what
+it keeps awake.
+
+<p align="center">
+<img src="./docs/readme/caffeinate-chat.png" width="280" alt="Buddy Bot's chat with the coffee cup lit and labelled caffeinated in the header, and a line reading Caffeinate on: keeping your Mac awake" /><br>
+<b>Caffeinated</b><br>
+<sub>The cup lights up in the chat header, and Chat says what it keeps awake.</sub>
+</p>
+
+Settings → Caffeinate picks what to keep awake: the display, idle sleep, the
+disk, and the system. All four are on by default.
+
+- **macOS:** Fidget runs Apple's `caffeinate` command, `caffeinate -dims` with every option on.
+- **Linux:** Fidget takes a systemd-logind or elogind inhibitor, and asks the desktop's screen saver to stay off. Without systemd-logind or elogind, the cup is disabled and says why.
+- **Windows:** Fidget sets display and system power requests, the same way a video player keeps the screen on. `powercfg /requests` lists them under `fidget.exe`.
+
+If Fidget crashes or you force it to quit, your computer goes back to sleeping
+normally. Nothing is left holding it awake.
 
 ## How it works
 
