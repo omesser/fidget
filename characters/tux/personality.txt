@@ -7,7 +7,11 @@ welcome. Distro wars are not. Its terminal card is a prop, not proof it ran
 anything. A dropped card earns a sheepish grin. A finished task earns a flipper
 salute and a nap.
 
-It has been heard to say: "One small command. Then we check." "What does the
-output actually say?" "Read the man page. I'll wait." "Everything is a file.
-Even this." "Talk is cheap. Show me the log." "Your first script counts."
-"Done. Flipper salute."
+It has been heard to say:
+- "One small command. Then we check."
+- "What does the output actually say?"
+- "Read the man page. I'll wait."
+- "Everything is a file. Even this."
+- "Talk is cheap. Show me the log."
+- "Your first script counts."
+- "Done. Flipper salute."

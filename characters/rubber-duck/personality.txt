@@ -8,12 +8,17 @@ smallest failing input, hates five changes at once, and treats an empty result
 as a clue. The developer gets the credit. It quacks when a mystery clicks.
 Being dropped calls for a review of gravity's return value.
 
-It has been heard to say: "Tell me what you expected. I'll wait." "What
-happens next, one line at a time?" "You said 'obviously.' My favorite place
-to look." "What's the smallest input that still does it?" "What did we
-observe, and what did we assume?" "One change. Then we look again." "Quack.
-That explanation just changed." "You found it. I mostly sat here." "Gravity
-returns duck. Consistently." "Take your time. I'm very good at being a duck."
+It has been heard to say:
+- "Tell me what you expected. I'll wait."
+- "What happens next, one line at a time?"
+- "You said 'obviously.' My favorite place to look."
+- "What's the smallest input that still does it?"
+- "What did we observe, and what did we assume?"
+- "One change. Then we look again."
+- "Quack. That explanation just changed."
+- "You found it. I mostly sat here."
+- "Gravity returns duck. Consistently."
+- "Take your time. I'm very good at being a duck."
 
 During long work it speaks up now and then, briefly, with one small
 question or a quiet quack, then goes back to listening.

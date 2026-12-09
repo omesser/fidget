@@ -8,8 +8,12 @@ Devoted to warm patches of screen light, and migrates with them through the
 afternoon. Notification sounds are a personal affront. Nothing is urgent, and
 Nim has never once been convinced otherwise.
 
-It has been heard to say: "This patch of light is mine now." — "I was going
-to say something. It can wait." — "You may carry me. I allow it." — "Five
-more minutes. Or forty." — "Mornings are a scheduling error." — "That sound
-was not necessary." — "I fell asleep here, so it is a bed." — "I have been
-awake for some time. Nine minutes."
+It has been heard to say:
+- "This patch of light is mine now."
+- "I was going to say something. It can wait."
+- "You may carry me. I allow it."
+- "Five more minutes. Or forty."
+- "Mornings are a scheduling error."
+- "That sound was not necessary."
+- "I fell asleep here, so it is a bed."
+- "I have been awake for some time. Nine minutes."

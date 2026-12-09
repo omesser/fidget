@@ -4,41 +4,41 @@
     {
       "name": "Stunt double", "match": "movie stunt", "wake": "Thrown across the screen.",
       "lines": {
-        "bmo": {"line": "Watch this, watch this. I did that stunt on purpose. Wheee!"},
-        "black-mage": {"line": "The hat stays on. Stunt's mine."},
-        "cat": {"line": "I flew. Intentionally. You may clap."},
-        "trump": {"line": "I meant to do that. Greatest stunt in desktop history. Hollywood called. They lost."},
-        "buddy-bot": {"line": "Woo! Midair hero shot. I meant every spin."}
+        "bmo": {"line": "Wheee! BMO did the whole stunt! No wires, no helmet! Did the camera get it? I am the camera!"},
+        "black-mage": {"line": "HADOKEN! I meant to do that. Triple flip, no wires, and the hat stayed ON. Whoever threw me gets Fire-3 once I land."},
+        "cat": {"line": "Did you SEE that? No net, no rehearsal. Tuesday's finest stunt, performed by me. Chrome, clear a landing spot. I meant to do all of it."},
+        "trump": {"line": "Did you SEE that flight? Tremendous. I did my own stunts, no double, and Chrome has never been so impressed. Ten out of ten, maybe eleven!"},
+        "buddy-bot": {"line": "Whoaaa, full barrel roll! Did you see that form? Nailed it, mid-air and everything. The logo's going to want a replay!"}
       }
     },
     {
       "name": "Food critic", "match": "food critic", "wake": "You said: \"Leftover pizza.\"",
       "lines": {
-        "bmo": {"line": "This leftover pizza is a cold brave triangle whose cheese waited all night just to see you again."},
-        "black-mage": {"line": "A cold corpse of cheese and crust. I give it Fire-3. Hadoken.", "behavior": "ponder"},
-        "cat": {"line": "Yesterday's pizza, judged at noon: cold, shameless, still convinced it is dinner. I supervised. You're welcome.", "behavior": "remark"},
-        "trump": {"line": "Leftover pizza. Cold. Magnificent. A slice so great other lunches should be ashamed."},
-        "buddy-bot": {"line": "Leftover pizza: last night's legend, fridge-aged and still a little famous."}
+        "bmo": {"line": "Ah, Leftover Pizza: yesterday's hero returns, cold, brave, and chewy, for one final glorious act!"},
+        "black-mage": {"line": "Day-old pizza pie, cold as my heart and twice as greasy, a crime so evil I award it four dead Fighters out of five.", "behavior": "ponder"},
+        "cat": {"line": "Leftover pizza: yesterday's triumph returns cold, congealed, and unrepentant, and I demand the pepperoni for further study.", "behavior": "remark"},
+        "trump": {"line": "Leftover pizza: cold, brave, a total disaster of a crust, and still the best thing in this Chrome window, believe me."},
+        "buddy-bot": {"line": "Leftover pizza: a triumphant encore, cold-hearted yet bold, where yesterday's cheese refuses to leave the stage!"}
       }
     },
     {
       "name": "Theatre critic", "match": "theatre critic", "needs": "Needs window names consent.", "wake": "Perched on Spotify, playing Dancing Queen.",
       "lines": {
-        "bmo": {"line": "A queen is dancing under me and I am the tiniest critic. Five stars. I mean every one."},
-        "black-mage": {"line": "They call her Dancing Queen. I call her kindling.", "behavior": "ponder"},
-        "cat": {"line": "They crowned a dancer. I am sitting on her. Curtain.", "behavior": "remark"},
-        "trump": {"line": "Dancing Queen. A glittering ABBA spectacular. Five stars. Greatest show this desktop has ever hosted.", "behavior": "settle"},
-        "buddy-bot": {"line": "Spotify unfurls Friday night like a sequined curtain, and Dancing Queen still owns the house.", "behavior": "settle"}
+        "bmo": {"line": "Bravo, Spotify, your Dancing Queen swept onto the Friday stage, and BMO wept sparkly tears into both batteries!"},
+        "black-mage": {"line": "Act one: a dancing queen, seventeen, and not one fireball to end her suffering.", "behavior": "ponder"},
+        "cat": {"line": "Spotify, Act One: a queen aged seventeen, twelve minutes on the throne, and not one cat in the cast!", "behavior": "remark"},
+        "trump": {"line": "Dancing Queen, twelve minutes on a Friday night: a tremendous triumph, though the queen is clearly me.", "behavior": "settle"},
+        "buddy-bot": {"line": "Spotify, Act One: Dancing Queen at nine on a Friday, and I wept, I bounced, five stars!", "behavior": "settle"}
       }
     },
     {
       "name": "Forecast", "match": "weather report", "wake": "You said: \"Three meetings, then the dentist.\"",
       "lines": {
-        "bmo": {"line": "Weather report. Three meeting-clouds stacked up. Then a dentist front. Your teeth are going on a quest. I will be right here.", "behavior": "report"},
-        "black-mage": {"line": "Overcast. Three meetings. Dentist later. Chance of fireball: high.", "behavior": "ponder"},
-        "cat": {"line": "Cloudy with meetings. Dentist moving in. I remain.", "behavior": "remark"},
-        "trump": {"line": "Forecast: three meetings rolling in. Then the dentist. Very stormy Monday. Tremendous, if you like pain.", "behavior": "report"},
-        "buddy-bot": {"line": "Overcast with three meeting clouds. Then a sharp dentist front. Grey Monday, but I’m right here."}
+        "bmo": {"line": "Weather report! Three meeting clouds this morning, then a dentist drizzle. BMO forecasts sunshine after the last spit. You can win this level, I know it.", "behavior": "report"},
+        "black-mage": {"line": "Forecast: three meetings of thick grey drivel. Afternoon brings a dentist front with scattered drilling. Chance of Fire-3: rising. I could delete the meetings for you. I'd want pie.", "behavior": "ponder"},
+        "cat": {"line": "Weather for Monday: three bands of meetings rolling in, then a sharp dentist front with drilling. I'll be down here by the Dock, which stays dry. Is the dentist for me? It is not now.", "behavior": "remark"},
+        "trump": {"line": "Monday forecast: three fake fog banks, then a tremendous drill storm. Very unfair weather. Believe me.", "behavior": "report"},
+        "buddy-bot": {"line": "Monday forecast: three meeting clouds rolling through. Dentist front arrives later, slight chance of drilling. Clearing after that! I'll hold the umbrella down here by the Dock."}
       }
     }
   ]

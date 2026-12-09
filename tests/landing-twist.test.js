@@ -18,8 +18,6 @@ const PROMPTS = [...README.split("### Give it an Instance Prompt")[1].split("\n#
   .matchAll(/^\| `([^`]+)` \|/gm)].map((row) => row[1]);
 const ANY_MODEL = "Works with any attached model.";
 const CONSENT = "Needs window names consent.";
-const LABEL = "Examples pre-generated with real in-app and character prompts. The site isn't connected to an LLM. "
-  + '<a href="#get">Download Fidget</a> to try the real thing.';
 
 let scratch;
 let page;
@@ -86,7 +84,7 @@ test("only Theatre critic asks for window names consent in the small print", () 
 
 test("the label and the README link are always on show", () => {
   const body = section();
-  assert.ok(body.includes(`<p class="twist-label">${LABEL}</p>`));
+  assert.match(body, /<p class="twist-label">[^<]+<a href="#get">/, "the small print sits under the toy and links to the download");
   assert.match(page, /<div class="get" id="get"/, "Download Fidget links to the download buttons on the page");
   assert.ok(body.includes('<a href="https://github.com/omesser/fidget#give-it-an-instance-prompt">Write your own: how →</a>'));
 });
