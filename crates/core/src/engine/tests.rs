@@ -262,60 +262,6 @@ fn played(engine: &mut Engine, ticks: usize) -> Vec<(&'static str, usize)> {
     run
 }
 
-/// An Engine whose `react` art is `pass`, and nothing else in its plan.
-fn reacting_in(pass: OnePass) -> Engine {
-    let mut engine = Engine::new(Point { x: 500.0, y: 100.0 });
-    engine.set_idle_plan(IdlePlan {
-        loops: Vec::new(),
-        gestures: Vec::new(),
-        digits: Vec::new(),
-        react: Some(pass),
-        possessed: None,
-        idle_gesture_every_s: DEFAULT_IDLE_GESTURE_EVERY_S,
-        sleep_after_s: DEFAULT_SLEEP_AFTER_S,
-        sleep_for_s: DEFAULT_SLEEP_FOR_S,
-    });
-    settle(&mut engine, &snapshot(100));
-    engine
-}
-
-/// How long `react` holds the screen after a Poke, in 100ms ticks.
-fn reaction_ms(engine: &mut Engine) -> u32 {
-    engine.tick(&WorldSnapshot {
-        verbs: vec![Verb::Poke],
-        ..snapshot(100)
-    });
-    let ticks = (0..100)
-        .take_while(|_| engine.tick(&snapshot(100)).animation == "react")
-        .count() as u32;
-    (ticks + 1) * 100
-}
-
-fn perch_at_height(y: f64) -> WorldSnapshot {
-    WorldSnapshot {
-        windows: vec![window(
-            1,
-            Rect {
-                x: 100.0,
-                y,
-                width: 800.0,
-                height: 200.0,
-            },
-        )],
-        displays: vec![one_display()],
-        elapsed_ms: 16,
-        ..WorldSnapshot::default()
-    }
-}
-
-/// Falls onto the window from above it and reports where it came to rest.
-/// Longer than `settle`: a sprite the window refuses falls the whole
-/// display, which takes more ticks than one that lands part way down.
-fn dropped_onto(mut engine: Engine, world: &WorldSnapshot) -> (State, f64) {
-    let frame = (0..120).map(|_| engine.tick(world)).last().unwrap();
-    (frame.state, frame.position.y)
-}
-
 fn a_long_perch() -> WorldSnapshot {
     WorldSnapshot {
         windows: vec![window(

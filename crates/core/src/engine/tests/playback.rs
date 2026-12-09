@@ -1642,3 +1642,135 @@ fn groom_pass_then(
         return;
     }
 }
+
+#[test]
+fn rush_plays_the_rush_reaction_once_on_high_velocity_approach() {
+    let mut engine = a_resting_sprite()
+        .with_cursor_reactions(CursorReaction::Indifferent, CursorReaction::React);
+
+    // The first sample is outside Near so `last_cursor` has a position to
+    // measure speed from.
+    let mut last_x = engine.position.x + 300.0;
+    for _ in 0..3 {
+        let frame = engine.tick(&WorldSnapshot {
+            cursor: Point {
+                x: last_x,
+                y: engine.position.y,
+            },
+            ..snapshot(16)
+        });
+        last_x -= 100.0;
+        if frame.animation == "react" {
+            for _ in 0..5 {
+                let _staying = engine.tick(&WorldSnapshot {
+                    cursor: Point {
+                        x: engine.position.x + 50.0,
+                        y: engine.position.y,
+                    },
+                    ..snapshot(16)
+                });
+            }
+            return;
+        }
+    }
+    panic!("Rush reaction was not triggered");
+}
+
+/// `react` plays its art through once, like an idle-gesture, rather than
+/// for a fixed turn that cuts a long wave short. Art that loops forever
+/// ends at its wrap, and a second Poke plays it again from frame 0.
+#[test]
+fn a_poke_plays_one_pass_of_the_react_art_then_idles() {
+    let mut engine = reacting_in(OnePass { frames: 6, fps: 4 });
+    assert_eq!(reaction_ms(&mut engine), 1_500, "six frames at 4 fps");
+    assert_eq!(engine.tick(&snapshot(100)).animation, "idle");
+
+    engine.tick(&WorldSnapshot {
+        verbs: vec![Verb::Poke],
+        ..snapshot(100)
+    });
+    let again = engine.tick(&WorldSnapshot {
+        verbs: vec![Verb::Poke],
+        ..snapshot(100)
+    });
+    assert_eq!((again.animation, again.animation_ms), ("react", 0));
+}
+
+#[test]
+fn dwell_addresses_the_director() {
+    let mut engine = a_resting_sprite();
+    let sprite_x = engine.position.x;
+    let sprite_y = engine.position.y;
+
+    let on_sprite = engine.tick(&WorldSnapshot {
+        cursor: Point {
+            x: sprite_x,
+            y: sprite_y,
+        },
+        ..snapshot(16)
+    });
+    assert!(!on_sprite.addressed, "not addressed yet");
+
+    // Cursor rests for half the dwell threshold.
+    let dwelling = engine.tick(&WorldSnapshot {
+        cursor: Point {
+            x: sprite_x,
+            y: sprite_y,
+        },
+        elapsed_ms: DWELL_MS / 2,
+        ..snapshot(16)
+    });
+    assert!(!dwelling.addressed, "still not addressed yet");
+
+    let addressed = engine.tick(&WorldSnapshot {
+        cursor: Point {
+            x: sprite_x,
+            y: sprite_y,
+        },
+        elapsed_ms: DWELL_MS / 2 + 1,
+        ..snapshot(16)
+    });
+    assert!(addressed.addressed, "addressed after dwell threshold");
+    assert_eq!(addressed.animation, "talk", "plays talk's first moment");
+
+    let still_dwelling = engine.tick(&WorldSnapshot {
+        cursor: Point {
+            x: sprite_x,
+            y: sprite_y,
+        },
+        ..snapshot(16)
+    });
+    assert!(
+        !still_dwelling.addressed,
+        "addressed only once per dwell session"
+    );
+}
+
+/// An Engine whose `react` art is `pass`, and nothing else in its plan.
+fn reacting_in(pass: OnePass) -> Engine {
+    let mut engine = Engine::new(Point { x: 500.0, y: 100.0 });
+    engine.set_idle_plan(IdlePlan {
+        loops: Vec::new(),
+        gestures: Vec::new(),
+        digits: Vec::new(),
+        react: Some(pass),
+        possessed: None,
+        idle_gesture_every_s: DEFAULT_IDLE_GESTURE_EVERY_S,
+        sleep_after_s: DEFAULT_SLEEP_AFTER_S,
+        sleep_for_s: DEFAULT_SLEEP_FOR_S,
+    });
+    settle(&mut engine, &snapshot(100));
+    engine
+}
+
+/// How long `react` holds the screen after a Poke, in 100ms ticks.
+fn reaction_ms(engine: &mut Engine) -> u32 {
+    engine.tick(&WorldSnapshot {
+        verbs: vec![Verb::Poke],
+        ..snapshot(100)
+    });
+    let ticks = (0..100)
+        .take_while(|_| engine.tick(&snapshot(100)).animation == "react")
+        .count() as u32;
+    (ticks + 1) * 100
+}

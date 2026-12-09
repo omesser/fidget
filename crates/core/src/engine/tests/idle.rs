@@ -1,26 +1,6 @@
 //! The own idle loop, gestures and sleep.
 use super::*;
 
-/// `react` plays its art through once, like an idle-gesture, rather than
-/// for a fixed turn that cuts a long wave short. Art that loops forever
-/// ends at its wrap, and a second Poke plays it again from frame 0.
-#[test]
-fn a_poke_plays_one_pass_of_the_react_art_then_idles() {
-    let mut engine = reacting_in(OnePass { frames: 6, fps: 4 });
-    assert_eq!(reaction_ms(&mut engine), 1_500, "six frames at 4 fps");
-    assert_eq!(engine.tick(&snapshot(100)).animation, "idle");
-
-    engine.tick(&WorldSnapshot {
-        verbs: vec![Verb::Poke],
-        ..snapshot(100)
-    });
-    let again = engine.tick(&WorldSnapshot {
-        verbs: vec![Verb::Poke],
-        ..snapshot(100)
-    });
-    assert_eq!((again.animation, again.animation_ms), ("react", 0));
-}
-
 /// `PRIMITIVE_MS` is the Primitive's turn, not the art's length, so the
 /// clock runs across Idle turns instead of restarting on each. Landing
 /// rests at 0, and the Engine's own idle after the Behavior rests again.
@@ -126,56 +106,6 @@ fn idle_behaviors_do_not_start_and_the_buddy_settles_to_sleep() {
         asleep.state,
         State::Asleep,
         "the sprite settles to sleep without Director proposals waking it"
-    );
-}
-
-#[test]
-fn dwell_addresses_the_director() {
-    let mut engine = a_resting_sprite();
-    let sprite_x = engine.position.x;
-    let sprite_y = engine.position.y;
-
-    let on_sprite = engine.tick(&WorldSnapshot {
-        cursor: Point {
-            x: sprite_x,
-            y: sprite_y,
-        },
-        ..snapshot(16)
-    });
-    assert!(!on_sprite.addressed, "not addressed yet");
-
-    // Cursor rests for half the dwell threshold.
-    let dwelling = engine.tick(&WorldSnapshot {
-        cursor: Point {
-            x: sprite_x,
-            y: sprite_y,
-        },
-        elapsed_ms: DWELL_MS / 2,
-        ..snapshot(16)
-    });
-    assert!(!dwelling.addressed, "still not addressed yet");
-
-    let addressed = engine.tick(&WorldSnapshot {
-        cursor: Point {
-            x: sprite_x,
-            y: sprite_y,
-        },
-        elapsed_ms: DWELL_MS / 2 + 1,
-        ..snapshot(16)
-    });
-    assert!(addressed.addressed, "addressed after dwell threshold");
-    assert_eq!(addressed.animation, "talk", "plays talk's first moment");
-
-    let still_dwelling = engine.tick(&WorldSnapshot {
-        cursor: Point {
-            x: sprite_x,
-            y: sprite_y,
-        },
-        ..snapshot(16)
-    });
-    assert!(
-        !still_dwelling.addressed,
-        "addressed only once per dwell session"
     );
 }
 
