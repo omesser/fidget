@@ -3,9 +3,7 @@
 
 use super::patch::SettingsPatch;
 use super::view::{InstanceRow, SettingsView};
-use super::{
-    flush_settings, save_after_release, sync_pi_project_mcp, ChatAppearance, Hotkey, Settings,
-};
+use super::{flush_settings, save_after_release, ChatAppearance, Hotkey, Settings};
 use crate::consent::CapabilityId;
 use crate::model::{DirectorInspect, DirectorSettings};
 use crate::secrets::{SecretStore, DIRECTOR_API_KEY};
@@ -63,7 +61,10 @@ pub enum SettingsOp {
 /// Write the Director API key to the secret store, never to the settings file.
 /// Empty after the env-key trim is delete, so a quoted blank never becomes a
 /// Bearer of quotes.
-pub(super) fn write_director_key(store: &dyn SecretStore, patch: &SettingsPatch) -> Result<(), String> {
+pub(super) fn write_director_key(
+    store: &dyn SecretStore,
+    patch: &SettingsPatch,
+) -> Result<(), String> {
     match patch.completer.director_api_key.as_deref() {
         None => Ok(()),
         Some(value) => match model::trim_key(value) {
@@ -599,4 +600,14 @@ impl SettingsSession {
     pub fn dismiss(&self, id: String) {
         let _ = self.ops.send(SettingsOp::Dismiss { id });
     }
+}
+
+/// The project file for an Apply that is about to attach Pi, when the hatch
+/// is on. A missing endpoint or a file we cannot edit fails the Apply before
+/// the Harness moves.
+fn sync_pi_project_mcp(settings: &Settings) -> Result<(), String> {
+    if !settings.pi_project_mcp {
+        return Ok(());
+    }
+    crate::harness::sync_pi_project_mcp(settings.harness_source().as_deref(), &settings.harness_cwd)
 }

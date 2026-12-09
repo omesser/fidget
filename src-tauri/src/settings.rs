@@ -365,16 +365,6 @@ fn default_true() -> bool {
     true
 }
 
-/// The project file for an Apply that is about to attach Pi, when the hatch
-/// is on. A missing endpoint or a file we cannot edit fails the Apply before
-/// the Harness moves.
-fn sync_pi_project_mcp(settings: &Settings) -> Result<(), String> {
-    if !settings.pi_project_mcp {
-        return Ok(());
-    }
-    crate::harness::sync_pi_project_mcp(settings.harness_source().as_deref(), &settings.harness_cwd)
-}
-
 /// Everything settings owns. Defaults are the v1 first-run answers.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
