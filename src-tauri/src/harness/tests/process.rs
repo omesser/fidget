@@ -1,5 +1,7 @@
 //! Probing the launcher, process groups, interrupts and Windows stand-ins.
 use super::*;
+use crate::harness::launch::opencode_fidget_permissions;
+use crate::harness::process::*;
 
 /// Provider login stays inherited; only scoped MCP transport or approval
 /// configuration is added to child environments.

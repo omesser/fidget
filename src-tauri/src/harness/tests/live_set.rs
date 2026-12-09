@@ -1,6 +1,8 @@
 //! Model and effort: what is sent, what the Harness confirms and what is put
 //! back.
 use super::*;
+use crate::harness::probe::probe_key;
+use crate::harness::session::SESSION_FILE;
 
 /// Blank effort sends no `session/set_config_option`. low, medium, and
 /// high are the value on `thought_level`, not on `model_config`.

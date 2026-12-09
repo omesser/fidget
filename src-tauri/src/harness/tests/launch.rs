@@ -1,6 +1,9 @@
 //! Launch argv, per-Harness config, working directories, logins and the MCP
 //! server.
 use super::*;
+use crate::harness::launch::*;
+use crate::harness::session::{BACKOFF_CAP, BACKOFF_FIRST, SESSION_FILE};
+use crate::harness::stream::{exited, not_authenticated, not_installed};
 
 #[test]
 fn the_fake_agent_launcher_sits_beside_the_test_binary() {

@@ -1,5 +1,6 @@
 //! Saved sessions: loading, replay, restarts and dropping conversations.
 use super::*;
+use crate::harness::session::{SavedSession, SESSION_FILE};
 
 /// The file is a map of remembered ids, not one pointer the next character
 /// would inherit. Instance and Character together, because a retarget

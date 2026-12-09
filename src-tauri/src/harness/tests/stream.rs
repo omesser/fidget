@@ -1,5 +1,6 @@
 //! What the session stream forwards to the Chat surface and the Action Log.
 use super::*;
+use crate::harness::stream::*;
 
 /// A thought is forwarded to the Chat surface of the Instance whose session
 /// thought it, and written nowhere. The Action Log points at the Harness's

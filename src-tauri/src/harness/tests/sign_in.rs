@@ -1,5 +1,6 @@
 //! Signing in: links, authenticate, and the forms a sign-in must not drop.
 use super::*;
+use crate::harness::stream::not_authenticated;
 
 /// The Chat button's path: `authenticate`, then a fresh
 /// `session/new`. Ok from `authenticate` is not signed-in, so the landing

@@ -1,6 +1,9 @@
 //! Turns: wakes, asks and answers, cancels, timeouts, deaths, retargets and
 //! shutdown.
 use super::*;
+use crate::harness::launch::CwdError;
+use crate::harness::session::*;
+use crate::harness::stream::parsed_fields;
 
 #[test]
 fn an_unset_timeout_gives_a_harness_turn_minutes_not_the_http_hop() {
