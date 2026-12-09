@@ -172,3 +172,6 @@ fn row_clears(xs: &[f64], spans: &[f64], stayers: &[(f64, f64)]) -> bool {
             .all(|(sx, sw)| (x - sx).abs() >= (span + sw) / 2.0)
     })
 }
+
+#[cfg(test)]
+mod tests;

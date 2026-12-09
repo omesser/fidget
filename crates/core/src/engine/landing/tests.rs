@@ -1,6 +1,7 @@
 //! Bringing Character Instances to a display and off a fullscreen one.
 use super::*;
-use crate::visibility::Desktop;
+use crate::engine::tests::*;
+use crate::engine::{Engine, State, WorldSnapshot};
 
 /// Two buddies on the primary, cursor on the second. Feet land on that
 /// floor, 64 points in from a side, spaced by their width and centred

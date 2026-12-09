@@ -4,14 +4,13 @@ use crate::character::{animation_of, DEFAULT_WEIGHT};
 use crate::window_source::DOCK_PERCH_ID;
 
 mod idle;
-mod landing;
 mod motion;
 mod perch;
 mod playback;
 mod possession;
 mod source;
 
-fn one_display() -> Rect {
+pub(super) fn one_display() -> Rect {
     Rect {
         x: 0.0,
         y: 0.0,
@@ -22,11 +21,11 @@ fn one_display() -> Rect {
 
 /// A window in a snapshot. Ids only have to differ, except in the tests
 /// that are about identity, which say so.
-fn window(id: WindowId, rect: Rect) -> Window {
+pub(super) fn window(id: WindowId, rect: Rect) -> Window {
     Window { id, rect }
 }
 
-fn snapshot(elapsed_ms: u32) -> WorldSnapshot {
+pub(super) fn snapshot(elapsed_ms: u32) -> WorldSnapshot {
     WorldSnapshot {
         displays: vec![one_display()],
         elapsed_ms,
@@ -36,7 +35,7 @@ fn snapshot(elapsed_ms: u32) -> WorldSnapshot {
 
 /// Ticks long enough for anything in flight over an 800-point display to
 /// come to rest, and returns the last frame.
-fn settle(engine: &mut Engine, snapshot: &WorldSnapshot) -> Frame {
+pub(super) fn settle(engine: &mut Engine, snapshot: &WorldSnapshot) -> Frame {
     (0..40).map(|_| engine.tick(snapshot)).last().unwrap()
 }
 
@@ -208,7 +207,7 @@ fn declared_behaviors() -> BTreeMap<String, Behavior> {
     ])
 }
 
-fn a_character_at(position: Point) -> Engine {
+pub(super) fn a_character_at(position: Point) -> Engine {
     Engine::new(position).with_behaviors(declared_behaviors())
 }
 
@@ -223,7 +222,7 @@ fn dock() -> Rect {
     }
 }
 
-fn a_resting_sprite() -> Engine {
+pub(super) fn a_resting_sprite() -> Engine {
     let mut engine = a_character_at(Point { x: 100.0, y: 0.0 });
     settle(&mut engine, &snapshot(100));
     engine
@@ -253,7 +252,7 @@ fn played(engine: &mut Engine, ticks: usize) -> Vec<(&'static str, usize)> {
     run
 }
 
-fn a_long_perch() -> WorldSnapshot {
+pub(super) fn a_long_perch() -> WorldSnapshot {
     WorldSnapshot {
         windows: vec![window(
             1,
@@ -270,7 +269,7 @@ fn a_long_perch() -> WorldSnapshot {
 
 /// The Director asking for a walk, by the name the Blip Character
 /// declares for a Behavior of one `walk` Primitive.
-fn walk() -> Option<BehaviorProposal> {
+pub(super) fn walk() -> Option<BehaviorProposal> {
     Some(BehaviorProposal {
         behavior: "walk".to_string(),
         dialogue: None,
@@ -295,7 +294,7 @@ fn perch(x: f64, y: f64) -> WorldSnapshot {
     }
 }
 
-fn monitor(x: f64, y: f64, width: f64, height: f64) -> Rect {
+pub(super) fn monitor(x: f64, y: f64, width: f64, height: f64) -> Rect {
     Rect {
         x,
         y,

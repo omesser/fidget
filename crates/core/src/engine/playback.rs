@@ -444,3 +444,6 @@ pub(super) fn animation_for(state: State) -> &'static str {
 fn flattens(current: &Behavior, next: &Behavior) -> bool {
     current.animation.is_none() && next.animation.is_none() && current.idle_type == next.idle_type
 }
+
+#[cfg(test)]
+mod tests;

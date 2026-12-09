@@ -1465,40 +1465,6 @@ fn a_summon_mid_stroll_stops_the_walk_like_a_poke() {
     );
 }
 
-/// A Poke stops the stroll. Reacting while carrying on walking read as
-/// something that happened to the animation rather than to the character,
-/// so the sprite stands for a beat and only then may move.
-#[test]
-fn a_poke_mid_stroll_stops_the_walk_for_a_beat() {
-    let mut engine = a_character_at(Point { x: 200.0, y: 0.0 });
-    settle(&mut engine, &a_long_perch());
-    engine.tick(&WorldSnapshot {
-        proposal: walk(),
-        ..a_long_perch()
-    });
-    let under_way = engine.tick(&a_long_perch());
-    assert_eq!(under_way.velocity.x, WALK_SPEED);
-
-    let poked = engine.tick(&WorldSnapshot {
-        verbs: vec![Verb::Poke],
-        ..a_long_perch()
-    });
-    assert_eq!(poked.animation, "react");
-    assert_eq!(poked.velocity.x, 0.0, "the click stops the feet");
-
-    let held: Vec<Frame> = (0..24).map(|_| engine.tick(&a_long_perch())).collect();
-    assert!(
-        held.iter()
-            .all(|frame| frame.position.x == poked.position.x),
-        "it stays put through the cooldown: {held:?}"
-    );
-    assert_eq!(
-        held.last().unwrap().animation,
-        animation_for(State::Perched),
-        "and rests the way a perched sprite does once the reaction is over"
-    );
-}
-
 /// The hold is a pause the Director cannot walk through: a proposal that
 /// moves the sprite is refused until it is over, while one that only
 /// speaks is not: the character was just addressed, and answering is fine.
@@ -2845,46 +2811,6 @@ fn rush_toward_walks_at_the_cursor_not_away() {
     assert_eq!(
         rushed.velocity.x, WALK_SPEED,
         "feet travel toward the cursor, not away from it"
-    );
-}
-
-#[test]
-fn chase_walks_toward_cursor_and_swats_on_arrival() {
-    let mut engine = a_resting_sprite();
-    let sprite_x = engine.position.x;
-
-    // Start chase with cursor close by (just outside arrival threshold), so
-    // the first tick is pursuit and not a swat.
-    engine.play(&[Primitive::Chase], AnimationSource::LocalDirector);
-
-    let chasing = engine.tick(&WorldSnapshot {
-        cursor: Point {
-            x: sprite_x + ARRIVAL_THRESHOLD + 10.0,
-            y: engine.position.y,
-        },
-        ..snapshot(100)
-    });
-    assert_eq!(chasing.animation, "walk", "chase uses walk art");
-    assert_eq!(chasing.facing, 1.0, "faces toward cursor");
-
-    for _ in 0..20 {
-        let frame = engine.tick(&WorldSnapshot {
-            cursor: Point {
-                x: sprite_x + 50.0, // Fixed target within walking distance
-                y: engine.position.y,
-            },
-            ..snapshot(100)
-        });
-
-        if frame.animation == "react" {
-            return;
-        }
-    }
-
-    panic!(
-        "Chase did not swat on arrival. Sprite position: {}, cursor at: {}",
-        engine.position.x,
-        sprite_x + 50.0
     );
 }
 

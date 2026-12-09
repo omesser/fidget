@@ -160,45 +160,6 @@ fn the_frame_carries_the_charge_while_space_is_held() {
     assert_eq!(launched.charge, None, "the bar empties on release");
 }
 
-/// A full bar aims at the height of the display under the feet. The
-/// ceiling still stops them where a climb lets go.
-#[test]
-fn a_full_bar_reaches_the_usable_top_of_displays_of_two_heights() {
-    let short = monitor(0.0, 0.0, 1000.0, 800.0);
-    let tall = monitor(0.0, 0.0, 1000.0, 1600.0);
-    let mut launch_speeds = Vec::new();
-    let half_step = GRAVITY * f64::from(FRAME_MS) / 1000.0 / 2.0;
-    let for_height =
-        |height: f64| half_step + (half_step * half_step + 2.0 * GRAVITY * height).sqrt();
-
-    for display in [short, tall] {
-        let world = on(display);
-        let mut engine = possessed_at(500.0, &world);
-        let floor = engine.position.y;
-        let usable_top =
-            ceiling_over(500.0, &world, engine.ceiling_clearance()).expect("over a display");
-
-        let launched = engine.tick(&with_possession(launching(released_after(1_000)), &world));
-        launch_speeds.push(-launched.velocity.y);
-        assert!(
-            (-launched.velocity.y - for_height(display.height)).abs() < 0.01,
-            "a full bar asks for the display height {}: {launched:?}",
-            display.height
-        );
-        let frames = flight(&mut engine, &world);
-
-        assert!(
-            (peak(&frames) - usable_top).abs() < 1.0,
-            "feet at {} reach the usable top {usable_top} from {floor}",
-            peak(&frames)
-        );
-    }
-    assert!(
-        launch_speeds[1] > launch_speeds[0],
-        "a taller display launches harder: {launch_speeds:?}"
-    );
-}
-
 /// A full bar is the display's height wherever the feet stand, not
 /// the room left above them: from a window Perch halfway up it
 /// launches as hard as from the floor, and the ceiling still stops it.
@@ -1424,4 +1385,43 @@ fn ending_the_possession_mid_jump_stops_the_drift() {
     assert_eq!(drifting, None);
     assert_eq!(frames.last().unwrap().position.x, x, "straight down");
     assert_eq!(engine.tick(&world).velocity.x, 0.0);
+}
+
+/// A full bar aims at the height of the display under the feet. The
+/// ceiling still stops them where a climb lets go.
+#[test]
+fn a_full_bar_reaches_the_usable_top_of_displays_of_two_heights() {
+    let short = monitor(0.0, 0.0, 1000.0, 800.0);
+    let tall = monitor(0.0, 0.0, 1000.0, 1600.0);
+    let mut launch_speeds = Vec::new();
+    let half_step = GRAVITY * f64::from(FRAME_MS) / 1000.0 / 2.0;
+    let for_height =
+        |height: f64| half_step + (half_step * half_step + 2.0 * GRAVITY * height).sqrt();
+
+    for display in [short, tall] {
+        let world = on(display);
+        let mut engine = possessed_at(500.0, &world);
+        let floor = engine.position.y;
+        let usable_top =
+            ceiling_over(500.0, &world, engine.ceiling_clearance()).expect("over a display");
+
+        let launched = engine.tick(&with_possession(launching(released_after(1_000)), &world));
+        launch_speeds.push(-launched.velocity.y);
+        assert!(
+            (-launched.velocity.y - for_height(display.height)).abs() < 0.01,
+            "a full bar asks for the display height {}: {launched:?}",
+            display.height
+        );
+        let frames = flight(&mut engine, &world);
+
+        assert!(
+            (peak(&frames) - usable_top).abs() < 1.0,
+            "feet at {} reach the usable top {usable_top} from {floor}",
+            peak(&frames)
+        );
+    }
+    assert!(
+        launch_speeds[1] > launch_speeds[0],
+        "a taller display launches harder: {launch_speeds:?}"
+    );
 }

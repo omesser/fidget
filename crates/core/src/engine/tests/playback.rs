@@ -636,45 +636,6 @@ fn a_menu_plays_nothing() {
     assert_eq!(menu_opened.animation, "idle");
 }
 
-/// Menu during a chase behaves like Poke during a walk: the chase is
-/// interrupted (aborted), but the sprite's current velocity persists.
-#[test]
-fn a_menu_during_a_chase_aborts_the_chase() {
-    let mut engine = a_character_at(Point { x: 200.0, y: 0.0 });
-    settle(&mut engine, &a_long_perch());
-    engine.play(&[Primitive::Chase], AnimationSource::LocalDirector);
-
-    let chasing = engine.tick(&WorldSnapshot {
-        cursor: Point {
-            x: 500.0,
-            y: engine.position.y,
-        },
-        ..a_long_perch()
-    });
-    assert_eq!(chasing.animation, "walk", "chase is under way");
-    assert!(
-        chasing.velocity.x.abs() > 0.0,
-        "sprite is moving toward cursor"
-    );
-
-    let menu_opened = engine.tick(&WorldSnapshot {
-        cursor: Point {
-            x: 500.0,
-            y: engine.position.y,
-        },
-        verbs: vec![Verb::Menu],
-        ..a_long_perch()
-    });
-    assert!(
-        engine.on_screen() != Some(Primitive::Chase),
-        "chase is aborted by Menu"
-    );
-    assert!(
-        menu_opened.velocity.x.abs() > 0.0,
-        "but velocity persists like during walk interrupt"
-    );
-}
-
 /// A Poke is the one interaction that has to be visible, and the
 /// Required Animation Set carries `react` for it.
 #[test]
@@ -1335,86 +1296,6 @@ fn near_react_plays_react_when_cursor_enters_radius() {
         ..snapshot(16)
     });
     assert_eq!(near.animation, "react", "react reaction plays react");
-}
-
-#[test]
-fn a_move_ends_the_chase_it_interrupts() {
-    let mut engine = a_resting_sprite();
-    let sprite_x = engine.position.x;
-    engine.play(&[Primitive::Chase], AnimationSource::LocalDirector);
-    engine.tick(&WorldSnapshot {
-        cursor: Point {
-            x: sprite_x + 300.0,
-            y: engine.position.y,
-        },
-        ..snapshot(100)
-    });
-
-    let heading = Extent::Distance(Distance::new(200.0).unwrap());
-    engine
-        .start_move(
-            MoveRequest::Along {
-                heading: Direction::Left,
-                extent: heading,
-            },
-            AnimationSource::AiMcp,
-        )
-        .expect("a grounded sprite takes a move");
-
-    assert!(engine.playing.is_empty(), "{:?}", engine.playing);
-}
-
-#[test]
-fn chase_times_out_if_cursor_escapes() {
-    let mut engine = a_resting_sprite();
-    let sprite_x = engine.position.x;
-
-    engine.play(&[Primitive::Chase], AnimationSource::LocalDirector);
-
-    // Chase a cursor that keeps escaping (moving away).
-    let mut cursor_x = sprite_x + 300.0;
-    let mut ticks = 0;
-    while ticks < (CHASE_TIMEOUT_MS / 100) + 5 {
-        let _frame = engine.tick(&WorldSnapshot {
-            cursor: Point {
-                x: cursor_x,
-                y: engine.position.y,
-            },
-            ..snapshot(100)
-        });
-        // Stays ahead so arrival never fires: the timeout is under test.
-        cursor_x += 50.0;
-        ticks += 1;
-
-        if ticks > (CHASE_TIMEOUT_MS / 100) && engine.on_screen() != Some(Primitive::Chase) {
-            return;
-        }
-    }
-    panic!("Chase did not time out as expected");
-}
-
-#[test]
-fn chase_aborts_on_any_verb() {
-    let mut engine = a_resting_sprite();
-    engine.play(&[Primitive::Chase], AnimationSource::LocalDirector);
-
-    let poked = engine.tick(&WorldSnapshot {
-        verbs: vec![Verb::Poke],
-        cursor: Point {
-            x: engine.position.x + 200.0,
-            y: engine.position.y,
-        },
-        ..snapshot(16)
-    });
-
-    assert_eq!(
-        poked.animation, "react",
-        "Poke aborts chase and plays react"
-    );
-    assert!(
-        engine.on_screen() != Some(Primitive::Chase),
-        "chase is no longer playing"
-    );
 }
 
 #[test]
