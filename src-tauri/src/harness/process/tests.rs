@@ -1,6 +1,8 @@
 //! Probing the launcher, process groups, interrupts and Windows stand-ins.
 use super::*;
 #[cfg(unix)]
+use crate::harness::tests::tmp_attach;
+#[cfg(unix)]
 use std::time::Instant;
 
 /// Production change that would fail this. The child stays in the app's
