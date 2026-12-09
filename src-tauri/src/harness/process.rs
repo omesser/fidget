@@ -16,7 +16,7 @@ use windows_sys::Win32::System::Threading::{CREATE_NEW_PROCESS_GROUP, CREATE_NO_
 /// Witness that Ctrl+C is ours. Only a successful handler install makes one,
 /// so a child leaves our process group only when Ctrl+C can still reach it.
 #[derive(Clone, Copy)]
-pub(crate) struct InterruptOwned(pub(super) ());
+pub(crate) struct InterruptOwned(());
 
 /// The witness from the successful install. A bare flag could be set by a
 /// refused install; only a stored witness can be minted, and `Session` reads

@@ -443,7 +443,7 @@ pub(super) fn opencode_fidget_permissions(existing: Option<&str>) -> Option<Stri
 pub(super) struct AttachCwd(pub(super) PathBuf);
 
 /// Directory we own. `create_dir_all` OK. Session file and Action Log.
-pub(super) struct SessionDataDir(pub(super) PathBuf);
+pub(super) struct SessionDataDir(PathBuf);
 
 /// Retarget identity. Launch alone would Stand on a cwd-only edit.
 #[derive(Clone, Debug, PartialEq, Eq)]
