@@ -334,11 +334,7 @@ fn probe_live_set(session: &Session, first: &str, then: &ProbeThen) -> i32 {
 /// The `session` value of the apply block: whether the conversation kept its id
 /// and what reached the wire. "Set" means a successful `session/set_config_option`
 /// response, never the Apply request.
-fn session_verdict(
-    first: &str,
-    now: &str,
-    applied: &crate::acp_wire::Applied,
-) -> String {
+fn session_verdict(first: &str, now: &str, applied: &crate::acp_wire::Applied) -> String {
     use crate::acp_wire::Outcome;
     if now != first {
         return format!("{now} (NEW, the conversation was not kept)");

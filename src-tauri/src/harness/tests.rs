@@ -48,7 +48,7 @@ fn fake_acp_agent() {
     std::process::exit(0);
 }
 
-pub(super) fn record(count: Option<&Path>, what: &str) {
+fn record(count: Option<&Path>, what: &str) {
     if let Some(path) = count {
         let mut file = std::fs::OpenOptions::new()
             .create(true)
@@ -76,7 +76,7 @@ fn open_stall_released() -> bool {
 /// Whether a leaf opened `fifo` before `bound`. Opening a FIFO's read end
 /// blocks until a writer opens it; on a timeout that open stays blocked in
 /// its thread, which the fixture's exit ends.
-pub(super) fn hold(fifo: &Path, bound: Duration) -> bool {
+fn hold(fifo: &Path, bound: Duration) -> bool {
     let (tx, rx) = mpsc::channel();
     let fifo = fifo.to_owned();
     thread::spawn(move || {
@@ -108,13 +108,13 @@ fn record_open(count: Option<&Path>, message: &Value) {
     }
 }
 
-pub(super) fn recorded(count: Option<&Path>, what: &str) -> usize {
+fn recorded(count: Option<&Path>, what: &str) -> usize {
     count
         .and_then(|path| std::fs::read_to_string(path).ok())
         .map_or(0, |text| text.lines().filter(|line| *line == what).count())
 }
 
-pub(super) fn say(value: Value) {
+fn say(value: Value) {
     // Authenticate can answer from another thread while this loop writes
     // the next reply. One line at a time, or the two JSON objects join.
     static OUT: Mutex<()> = Mutex::new(());
@@ -122,7 +122,7 @@ pub(super) fn say(value: Value) {
     println!("{value}");
 }
 
-pub(super) fn chunk(session: &str, text: &str) {
+fn chunk(session: &str, text: &str) {
     say(
         json!({"jsonrpc": "2.0", "method": "session/update", "params": {
             "sessionId": session,
@@ -145,7 +145,7 @@ fn spec_link() -> Value {
     json!({"type": "resource_link", "name": "spec", "uri": "https://example.com/spec.md"})
 }
 
-pub(super) fn screenshot() -> Value {
+fn screenshot() -> Value {
     json!({"type": "image", "data": "AAAA", "mimeType": "image/png"})
 }
 
@@ -158,7 +158,7 @@ fn user_chunk(session: &str, text: &str) {
     );
 }
 
-pub(super) fn thought(session: &str, text: &str) {
+fn thought(session: &str, text: &str) {
     say(
         json!({"jsonrpc": "2.0", "method": "session/update", "params": {
             "sessionId": session,
@@ -232,7 +232,7 @@ fn tool_calls_with_content(session: &str) {
     }));
 }
 
-pub(super) fn tool_call(session: &str, title: &str) {
+fn tool_call(session: &str, title: &str) {
     say(
         json!({"jsonrpc": "2.0", "method": "session/update", "params": {
             "sessionId": session,
@@ -292,7 +292,7 @@ fn strategy_form(session: &str) {
     );
 }
 
-pub(super) fn stop(id: &Value, reason: &str) {
+fn stop(id: &Value, reason: &str) {
     say(json!({"jsonrpc": "2.0", "id": id, "result": {"stopReason": reason}}));
 }
 
@@ -1151,7 +1151,7 @@ pub(super) struct Fixture {
     pub(super) count: PathBuf,
     pub(super) forwarded: Receiver<Forwarded>,
     /// Accepts one byte that lets a `stall-open` child answer `session/new`.
-    pub(super) release: Option<std::net::TcpListener>,
+    release: Option<std::net::TcpListener>,
 }
 
 impl Fixture {
@@ -1163,7 +1163,7 @@ impl Fixture {
         Self::build(script, true)
     }
 
-    pub(super) fn build(script: &str, split: bool) -> (Self, Session) {
+    fn build(script: &str, split: bool) -> (Self, Session) {
         let dir = std::env::temp_dir().join(format!("fidget-harness-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         let cwd = if split {
@@ -1490,7 +1490,7 @@ pub(super) fn config_lines(fx: &Fixture) -> Vec<String> {
 
 /// Apply in `SettingsSession::apply`'s order: fold and seed, save the file a
 /// Harness reads at open, then tell the attached Harness.
-pub(super) fn applied(fx: &Fixture, session: &Session, completer: crate::settings::CompleterPatch) {
+fn applied(fx: &Fixture, session: &Session, completer: crate::settings::CompleterPatch) {
     let path = crate::settings::settings_path(&fx.dir);
     let mut settings = crate::settings::Settings::load(&path);
     crate::settings::apply_with_store(
@@ -1701,7 +1701,7 @@ pub(super) fn outcomes_of(
     }
 }
 
-pub(super) fn failure(
+fn failure(
     field: crate::acp_wire::Field,
     why: NotApplied,
     tried: &str,
@@ -1715,7 +1715,7 @@ pub(super) fn failure(
     }
 }
 
-pub(super) fn opened_on(session: &Session) -> Option<(String, String, Option<String>)> {
+fn opened_on(session: &Session) -> Option<(String, String, Option<String>)> {
     session
         .state
         .lock()
