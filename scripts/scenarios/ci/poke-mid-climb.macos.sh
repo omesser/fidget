@@ -44,7 +44,7 @@ build() { # <source> <name>
 }
 
 last_frame() { grep '^frame: ' "$log" | tail -1; }
-in_state() { last_frame | grep -qE " ($1) "; }
+in_state() { grep -qE " ($1) " < <(last_frame); }
 sprite_xy() { last_frame | sed -E 's/.*sprite\((-?[0-9]+),(-?[0-9]+)\).*/\1 \2/'; }
 pokes() { grep -c '^verbs: .*Poke' "$log" || true; }
 

@@ -217,7 +217,7 @@ before=$(line_count "$log" "$kept")
 click_at "$((X + WIDTH / 2))" "$((Y + HEIGHT * 7 / 10))" || fail "click-away: Fidget saw no press; see $log"
 wait_for_count 3 "$log" "$kept" "$before" || fail "click-away: the pill did not keep \"nine\" after the click; see $log"
 typing_back_in_editor ten click-away foursixeightabcten
-! tail -n +"$((mark + 1))" "$log" | grep -qE "$closed" || fail "click-away: the pill closed after the click; see $log"
+! grep -qE "$closed" < <(tail -n +"$((mark + 1))" "$log") || fail "click-away: the pill closed after the click; see $log"
 ok "click-away: the pill kept \"nine\" and typing went to the click"
 
 echo "PASS: evidence in $out ($(($(now_ms) - start_ms))ms)" | tee -a "$results"

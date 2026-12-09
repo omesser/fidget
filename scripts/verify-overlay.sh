@@ -457,11 +457,11 @@ probe() { # $1=half-sizes into the art, 1 its centre, 0 its top-left corner  $2=
   wait_for_trace 4 "$OUT/app.log" "hit-test:.*cursor\\($x,$y\\)"
   line=$(grep -F "cursor($x,$y)" "$OUT/app.log" | tail -1)
 
-  if ! echo "$line" | grep -q "cursor($x,$y)"; then
+  if ! grep -q "cursor($x,$y)" <<< "$line"; then
     echo "  FAIL  $2 (no hit-test line for cursor($x,$y))"
     echo "        last line: $line"
     HIT_FAILED=1
-  elif echo "$line" | grep -q "$3 "; then
+  elif grep -q "$3 " <<< "$line"; then
     echo "  PASS  $2"
   else
     echo "  FAIL  $2 (expected $3)"

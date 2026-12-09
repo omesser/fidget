@@ -30,13 +30,13 @@ EOF
 
   output=$(diagnose_no_frames "$TEMP_DIR/app.log" 2>&1)
 
-  if ! echo "$output" | grep -q "Likely cause.*Keychain"; then
+  if ! grep -q "Likely cause.*Keychain" <<< "$output"; then
     echo "  FAIL: Expected Keychain hint in diagnostic output"
     echo "  Got: $output"
     return 1
   fi
 
-  if ! echo "$output" | grep -q "FIDGET_DIRECTOR_API_KEY"; then
+  if ! grep -q "FIDGET_DIRECTOR_API_KEY" <<< "$output"; then
     echo "  FAIL: Expected FIDGET_DIRECTOR_API_KEY mention in diagnostic output"
     echo "  Got: $output"
     return 1
@@ -57,7 +57,7 @@ EOF
 
   output=$(diagnose_no_frames "$TEMP_DIR/app-no-overlay.log" 2>&1)
 
-  if echo "$output" | grep -q "Keychain"; then
+  if grep -q "Keychain" <<< "$output"; then
     echo "  FAIL: Should not mention Keychain when no overlays were reported"
     echo "  Got: $output"
     return 1

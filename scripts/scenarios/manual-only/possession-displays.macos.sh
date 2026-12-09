@@ -74,7 +74,7 @@ still_for() { # <n>
 }
 # A jump frame after frame number <n>.
 jumped_after() { # <n>
-  grep '^frame: ' "$log" | tail -n +"$(($1 + 1))" | grep -qE ' Falling | jump#'
+  grep -qE ' Falling | jump#' < <(grep '^frame: ' "$log" | tail -n +"$(($1 + 1))")
 }
 key() { # <virtual key> down|up
   "$tools/possession-input" key "$1" "$2" >> "$out/input.txt" 2>&1 || fail "could not post key $1 $2"

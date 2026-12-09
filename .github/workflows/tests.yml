@@ -179,7 +179,7 @@ jobs:
         if: steps.changes.outputs.code == 'true'
         run: |
           tree=$(cargo tree -p fidget-core --target all)
-          if echo "$tree" | grep -qE '\b(tauri|objc2)'; then
+          if grep -qE '\b(tauri|objc2)' <<< "$tree"; then
             echo "core reaches a platform binding:"; echo "$tree"; exit 1
           fi
 

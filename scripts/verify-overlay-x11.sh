@@ -93,7 +93,7 @@ wait_for_line 3 "$TRACE_LOG" 'EWMH configured' || fail "configure_overlay never 
 overlay_state_events() { stdbuf -oL xprop -id "$WINDOW_ID" -spy _NET_WM_STATE; }
 wait_on_source 3 overlay_state_events grep -qEm1 'ABOVE.*SKIP_TASKBAR|SKIP_TASKBAR.*ABOVE' || true
 WINDOW_PROPS=$(xprop -id "$WINDOW_ID" _NET_WM_STATE 2> /dev/null || true)
-if echo "$WINDOW_PROPS" | grep -q "_NET_WM_STATE_ABOVE" && echo "$WINDOW_PROPS" | grep -q "_NET_WM_STATE_SKIP_TASKBAR"; then
+if grep -q "_NET_WM_STATE_ABOVE" <<< "$WINDOW_PROPS" && grep -q "_NET_WM_STATE_SKIP_TASKBAR" <<< "$WINDOW_PROPS"; then
   log_info "EWMH states verified"
 else
   log_info "WARN: EWMH properties not reflected by WM (app configured them: $(grep -c 'EWMH configured' "$TRACE_LOG") times)"
@@ -121,7 +121,7 @@ for i in $(seq 1 12); do
 done
 
 # Animation name is the token before '#'; Hold is still State::Perched.
-tail -n +"$HOLD_START_LINE" "$TRACE_LOG" | grep -qE 'frame:.*Perched pos.* hold#' ||
+grep -qE 'frame:.*Perched pos.* hold#' < <(tail -n +"$HOLD_START_LINE" "$TRACE_LOG") ||
   fail "Sprite did not ride (no Hold animation in traces after the move)"
 log_info "Ride behavior (Hold) verified"
 
