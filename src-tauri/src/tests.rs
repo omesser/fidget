@@ -64,7 +64,7 @@ const SOLID: &[u8] = include_bytes!("../../crates/core/tests/fixtures/opaque-2x2
 
 /// One Animation as these tests declare it: its name, then each frame as a
 /// file name and the bytes behind it.
-pub(super) type Declared<'a> = (&'a str, &'a [(&'a str, &'a [u8])]);
+type Declared<'a> = (&'a str, &'a [(&'a str, &'a [u8])]);
 
 /// A Character whose Animations are `animations`, plus one frame each for
 /// every required Animation they do not name.
@@ -96,7 +96,7 @@ fn character_declaring(animations: &[Declared<'_>]) -> Character {
     fidget_core::character::load(&files).expect("the package is valid")
 }
 
-pub(super) fn url(bytes: &[u8]) -> String {
+fn url(bytes: &[u8]) -> String {
     format!("data:image/png;base64,{}", STANDARD.encode(bytes))
 }
 

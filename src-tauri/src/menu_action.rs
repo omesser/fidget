@@ -441,10 +441,7 @@ enum QuitAction {
 /// What a console interrupt does, in order. Windows closes each WebView on
 /// the UI thread before the event loop ends. `process::exit` from the
 /// console handler kills that thread first, so `Chrome_WidgetWin_0` unregisters as 1411.
-fn quit_actions(
-    orderly_platform: bool,
-    already_quitting: bool,
-) -> &'static [QuitAction] {
+fn quit_actions(orderly_platform: bool, already_quitting: bool) -> &'static [QuitAction] {
     if already_quitting {
         &[QuitAction::ExitProcess]
     } else if orderly_platform {

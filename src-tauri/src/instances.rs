@@ -467,10 +467,7 @@ struct Chosen {
 
 /// A stale setting or a mistyped name still starts a fidget. Only a missing
 /// default stops startup, with the error about the name that was asked for.
-fn choose_character(
-    search_paths: &[PathBuf],
-    wanted: Option<&OsStr>,
-) -> Result<Chosen, String> {
+fn choose_character(search_paths: &[PathBuf], wanted: Option<&OsStr>) -> Result<Chosen, String> {
     let why = match load_from(search_paths, wanted) {
         Ok((character, from)) => {
             return Ok(Chosen {
