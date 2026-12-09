@@ -2,6 +2,7 @@
 //! shutdown.
 use super::*;
 use crate::acp_wire::Event;
+use crate::harness::launch::launch;
 use crate::harness::stream::parsed_fields;
 use crate::harness::tests::*;
 use crate::harness::{
@@ -1928,51 +1929,6 @@ fn saving_a_session_does_not_hold_chat_state() {
     session.shutdown();
 }
 
-/// One child serves every Instance, so character B's wake takes
-/// character A's turn without A's own slot ever having been superseded.
-/// Nothing raised A's abandon flag, so A took a wake that read as broken.
-#[test]
-fn a_turn_taken_for_another_instance_is_recorded_as_withdrawn() {
-    let (fx, session) = Fixture::new("slow");
-    let session = Arc::new(session.with_timeout(Duration::from_secs(10)));
-    let worker = {
-        let session = Arc::clone(&session);
-        thread::spawn(move || session.complete(&asking("hi"), &|_| {}))
-    };
-    assert!(fx.wait_for("prompt", 1), "the first turn never went out");
-    let poke = WakeRequest {
-        instance: "buddy-2".to_string(),
-        ..asking("again")
-    };
-    assert_eq!(session.complete(&poke, &|_| {}), Ok(Reply::whole("Hello")));
-    assert!(worker.join().unwrap().is_err(), "the turn was not taken");
-
-    // The loser's own line, written while it still held the lock, so it
-    // comes before the winner's.
-    let turns = fx.events("turn");
-    assert_eq!(turns[0]["stop"], json!("cancelled"), "{turns:?}");
-    assert_eq!(turns[0]["withdrawn_for"], json!("buddy-2"), "{turns:?}");
-
-    // And what `note_parsed` writes for the wake that lost the session.
-    // Called here rather than through the Shell's entry point, which reads
-    // the process-global attached session.
-    let withdrawn = session.claim_withdrawn_wake("buddy-1");
-    let parsed = parsed_fields(
-        "buddy-1",
-        &Wake::Failed,
-        true,
-        None,
-        None,
-        withdrawn.as_deref(),
-    );
-    assert_eq!(parsed["result"], json!("withdrawn"), "{parsed}");
-    assert_eq!(parsed["withdrawn_for"], json!("buddy-2"), "{parsed}");
-    // One wake, one withdrawal. The next wake this Instance takes is its
-    // own however that one ends.
-    assert_eq!(session.claim_withdrawn_wake("buddy-1"), None);
-    session.shutdown();
-}
-
 /// Saving an Instance Prompt cancels the reply in flight as well as
 /// tearing the conversation down. Dropping the conversation
 /// alone leaves the old ACP session generating on a replaced transcript.
@@ -2040,51 +1996,6 @@ fn saving_one_instances_prompt_leaves_another_instances_turn_alone() {
         "the turn was not cancelled"
     );
     session.shutdown();
-}
-
-/// The withdrawal a later supersede must not erase. The `parsed` line is
-/// written on the Shell side, frames after the turn ended, so a third
-/// wake may already have taken the session from a fourth.
-#[test]
-fn a_later_supersede_does_not_erase_an_unclaimed_withdrawal() {
-    let dir = std::env::temp_dir().join(format!("fidget-harness-{}", uuid::Uuid::new_v4()));
-    let launch = Launch {
-        name: "nope".into(),
-        argv: vec!["/nonexistent/fidget-no-such-harness".into()],
-    };
-    std::fs::create_dir_all(&dir).unwrap();
-    let session = isolated_session(launch, dir.clone(), silent());
-
-    session.note_withdrawal(Some("buddy-2".to_string()));
-    assert_eq!(
-        session
-            .claim_withdrawn_turn("buddy-1", CANCELLED)
-            .as_deref(),
-        Some("buddy-2")
-    );
-
-    // buddy-3 takes it from someone else, and the handover it does not win
-    // clears the pending slot. Neither is buddy-1's.
-    session.note_withdrawal(Some("buddy-3".to_string()));
-    session.note_withdrawal(None);
-
-    let withdrawn = session.claim_withdrawn_wake("buddy-1");
-    assert_eq!(withdrawn.as_deref(), Some("buddy-2"));
-    let parsed = parsed_fields(
-        "buddy-1",
-        &Wake::Failed,
-        true,
-        None,
-        None,
-        withdrawn.as_deref(),
-    );
-    assert_eq!(parsed["result"], json!("withdrawn"), "{parsed}");
-    assert_eq!(
-        session.claim_withdrawn_wake("buddy-1"),
-        None,
-        "claimed twice"
-    );
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 /// The one wake that waits instead. A proactive wake cancelling the Poke
@@ -2220,4 +2131,166 @@ fn assert_caller_still_pending(returned: &mpsc::Receiver<()>) {
         matches!(returned.try_recv(), Err(mpsc::TryRecvError::Empty)),
         "the caller returned before shutdown was accepted"
     );
+}
+
+/// A binary that `PATH` has not got is not charged the respawn ladder. The
+/// next wake asks again. The ladder itself is untouched, which the three
+/// `backoff` reads below still hold.
+#[test]
+fn a_missing_binary_says_so_instead_of_backing_off() {
+    const NOPE: &str = "/nonexistent/fidget-no-such-harness";
+    let dir = std::env::temp_dir().join(format!("fidget-harness-{}", uuid::Uuid::new_v4()));
+    let launch = Launch {
+        name: "nope".into(),
+        argv: vec![NOPE.into()],
+    };
+    std::fs::create_dir_all(&dir).unwrap();
+    let session = isolated_session(launch, dir.clone(), silent());
+    assert_eq!(
+        session.complete(&asking("hi"), &|_| {}),
+        Err(not_installed(NOPE)),
+        "the wake was answered with an errno"
+    );
+    assert!(
+        session.state.lock().unwrap().spawn_wait_until.is_none(),
+        "a binary that is not there was charged a respawn wait"
+    );
+    // No wait means the next wake asks again rather than being refused, so
+    // installing the CLI is picked up without a relaunch.
+    assert_eq!(
+        session.complete(&asking("hi"), &|_| {}),
+        Err(not_installed(NOPE)),
+        "the second wake was refused by a backoff"
+    );
+    let inspect = session.inspect();
+    assert_eq!(inspect.missing.as_deref(), Some(NOPE));
+    assert!(!inspect.alive);
+    assert_eq!(session.backoff(1), BACKOFF_FIRST);
+    assert_eq!(session.backoff(2), Duration::from_secs(10));
+    assert_eq!(session.backoff(40), BACKOFF_CAP);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// `missing` has to be cleared by a spawn that fails, not only by one
+/// that works. Otherwise Settings tells the user to install what they
+/// just installed and never names the real failure.
+#[test]
+fn a_spawn_that_fails_for_another_reason_stops_saying_not_installed() {
+    let (fx, session) = Fixture::new("die-initializing");
+    session.note_missing();
+    let reply = session.complete(&asking("hi"), &|_| {});
+    assert!(
+        reply.as_ref().is_err_and(|why| why.contains("initialize")),
+        "{reply:?}"
+    );
+    let inspect = session.inspect();
+    assert_eq!(inspect.missing, None, "the row still says not installed");
+    assert!(!inspect.alive);
+    // The child did start, so the ladder is still the right answer for it.
+    assert!(session.state.lock().unwrap().spawn_wait_until.is_some());
+    session.shutdown();
+    let _ = std::fs::remove_dir_all(&fx.dir);
+}
+
+/// `codex` attaches through `npx` and logs in through `codex`, so `argv[0]`
+/// being present says nothing about the vendor CLI. What is named is the
+/// file that was looked for, never the preset.
+#[test]
+fn a_missing_launcher_is_not_a_missing_vendor_cli() {
+    let launch = launch(Some("codex")).unwrap();
+    assert_eq!(launch.argv[0], "npx", "the codex preset stopped using npx");
+    let dir = std::env::temp_dir().join(format!("fidget-harness-{}", uuid::Uuid::new_v4()));
+    let session = isolated_session(launch, dir, silent());
+    assert_eq!(session.note_missing(), not_installed("npx"));
+    assert_eq!(session.inspect().missing.as_deref(), Some("npx"));
+}
+
+/// One child serves every Instance, so character B's wake takes
+/// character A's turn without A's own slot ever having been superseded.
+/// Nothing raised A's abandon flag, so A took a wake that read as broken.
+#[test]
+fn a_turn_taken_for_another_instance_is_recorded_as_withdrawn() {
+    let (fx, session) = Fixture::new("slow");
+    let session = Arc::new(session.with_timeout(Duration::from_secs(10)));
+    let worker = {
+        let session = Arc::clone(&session);
+        thread::spawn(move || session.complete(&asking("hi"), &|_| {}))
+    };
+    assert!(fx.wait_for("prompt", 1), "the first turn never went out");
+    let poke = WakeRequest {
+        instance: "buddy-2".to_string(),
+        ..asking("again")
+    };
+    assert_eq!(session.complete(&poke, &|_| {}), Ok(Reply::whole("Hello")));
+    assert!(worker.join().unwrap().is_err(), "the turn was not taken");
+
+    // The loser's own line, written while it still held the lock, so it
+    // comes before the winner's.
+    let turns = fx.events("turn");
+    assert_eq!(turns[0]["stop"], json!("cancelled"), "{turns:?}");
+    assert_eq!(turns[0]["withdrawn_for"], json!("buddy-2"), "{turns:?}");
+
+    // And what `note_parsed` writes for the wake that lost the session.
+    // Called here rather than through the Shell's entry point, which reads
+    // the process-global attached session.
+    let withdrawn = session.claim_withdrawn_wake("buddy-1");
+    let parsed = parsed_fields(
+        "buddy-1",
+        &Wake::Failed,
+        true,
+        None,
+        None,
+        withdrawn.as_deref(),
+    );
+    assert_eq!(parsed["result"], json!("withdrawn"), "{parsed}");
+    assert_eq!(parsed["withdrawn_for"], json!("buddy-2"), "{parsed}");
+    // One wake, one withdrawal. The next wake this Instance takes is its
+    // own however that one ends.
+    assert_eq!(session.claim_withdrawn_wake("buddy-1"), None);
+    session.shutdown();
+}
+
+/// The withdrawal a later supersede must not erase. The `parsed` line is
+/// written on the Shell side, frames after the turn ended, so a third
+/// wake may already have taken the session from a fourth.
+#[test]
+fn a_later_supersede_does_not_erase_an_unclaimed_withdrawal() {
+    let dir = std::env::temp_dir().join(format!("fidget-harness-{}", uuid::Uuid::new_v4()));
+    let launch = Launch {
+        name: "nope".into(),
+        argv: vec!["/nonexistent/fidget-no-such-harness".into()],
+    };
+    std::fs::create_dir_all(&dir).unwrap();
+    let session = isolated_session(launch, dir.clone(), silent());
+
+    session.note_withdrawal(Some("buddy-2".to_string()));
+    assert_eq!(
+        session
+            .claim_withdrawn_turn("buddy-1", CANCELLED)
+            .as_deref(),
+        Some("buddy-2")
+    );
+
+    // buddy-3 takes it from someone else, and the handover it does not win
+    // clears the pending slot. Neither is buddy-1's.
+    session.note_withdrawal(Some("buddy-3".to_string()));
+    session.note_withdrawal(None);
+
+    let withdrawn = session.claim_withdrawn_wake("buddy-1");
+    assert_eq!(withdrawn.as_deref(), Some("buddy-2"));
+    let parsed = parsed_fields(
+        "buddy-1",
+        &Wake::Failed,
+        true,
+        None,
+        None,
+        withdrawn.as_deref(),
+    );
+    assert_eq!(parsed["result"], json!("withdrawn"), "{parsed}");
+    assert_eq!(
+        session.claim_withdrawn_wake("buddy-1"),
+        None,
+        "claimed twice"
+    );
+    let _ = std::fs::remove_dir_all(dir);
 }

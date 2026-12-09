@@ -415,7 +415,7 @@ pub(super) fn apply_codex_launch_trust(command: &mut Command, argv: &[String], d
     }
 }
 
-pub(super) fn opencode_fidget_permissions(existing: Option<&str>) -> Option<String> {
+fn opencode_fidget_permissions(existing: Option<&str>) -> Option<String> {
     let mut config: Value =
         existing.map_or_else(|| Some(json!({})), |text| serde_json::from_str(text).ok())?;
     let permissions = config

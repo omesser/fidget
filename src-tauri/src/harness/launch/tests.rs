@@ -3,7 +3,7 @@
 use super::*;
 use crate::action_log;
 use crate::harness::process::without_console_window;
-use crate::harness::session::{Forward, Session, BACKOFF_CAP, BACKOFF_FIRST, SESSION_FILE};
+use crate::harness::session::{Forward, Session, SESSION_FILE};
 use crate::harness::tests::*;
 use crate::harness::{reattach, Reattach};
 use fidget_core::director::{Completer, Reply};
@@ -870,78 +870,6 @@ fn an_auth_refusal_on_the_turn_names_the_login_and_the_next_answer_clears_it() {
     }
 }
 
-/// A binary that `PATH` has not got is not charged the respawn ladder. The
-/// next wake asks again. The ladder itself is untouched, which the three
-/// `backoff` reads below still hold.
-#[test]
-fn a_missing_binary_says_so_instead_of_backing_off() {
-    const NOPE: &str = "/nonexistent/fidget-no-such-harness";
-    let dir = std::env::temp_dir().join(format!("fidget-harness-{}", uuid::Uuid::new_v4()));
-    let launch = Launch {
-        name: "nope".into(),
-        argv: vec![NOPE.into()],
-    };
-    std::fs::create_dir_all(&dir).unwrap();
-    let session = isolated_session(launch, dir.clone(), silent());
-    assert_eq!(
-        session.complete(&asking("hi"), &|_| {}),
-        Err(not_installed(NOPE)),
-        "the wake was answered with an errno"
-    );
-    assert!(
-        session.state.lock().unwrap().spawn_wait_until.is_none(),
-        "a binary that is not there was charged a respawn wait"
-    );
-    // No wait means the next wake asks again rather than being refused, so
-    // installing the CLI is picked up without a relaunch.
-    assert_eq!(
-        session.complete(&asking("hi"), &|_| {}),
-        Err(not_installed(NOPE)),
-        "the second wake was refused by a backoff"
-    );
-    let inspect = session.inspect();
-    assert_eq!(inspect.missing.as_deref(), Some(NOPE));
-    assert!(!inspect.alive);
-    assert_eq!(session.backoff(1), BACKOFF_FIRST);
-    assert_eq!(session.backoff(2), Duration::from_secs(10));
-    assert_eq!(session.backoff(40), BACKOFF_CAP);
-    let _ = std::fs::remove_dir_all(dir);
-}
-
-/// `missing` has to be cleared by a spawn that fails, not only by one
-/// that works. Otherwise Settings tells the user to install what they
-/// just installed and never names the real failure.
-#[test]
-fn a_spawn_that_fails_for_another_reason_stops_saying_not_installed() {
-    let (fx, session) = Fixture::new("die-initializing");
-    session.note_missing();
-    let reply = session.complete(&asking("hi"), &|_| {});
-    assert!(
-        reply.as_ref().is_err_and(|why| why.contains("initialize")),
-        "{reply:?}"
-    );
-    let inspect = session.inspect();
-    assert_eq!(inspect.missing, None, "the row still says not installed");
-    assert!(!inspect.alive);
-    // The child did start, so the ladder is still the right answer for it.
-    assert!(session.state.lock().unwrap().spawn_wait_until.is_some());
-    session.shutdown();
-    let _ = std::fs::remove_dir_all(&fx.dir);
-}
-
-/// `codex` attaches through `npx` and logs in through `codex`, so `argv[0]`
-/// being present says nothing about the vendor CLI. What is named is the
-/// file that was looked for, never the preset.
-#[test]
-fn a_missing_launcher_is_not_a_missing_vendor_cli() {
-    let launch = launch(Some("codex")).unwrap();
-    assert_eq!(launch.argv[0], "npx", "the codex preset stopped using npx");
-    let dir = std::env::temp_dir().join(format!("fidget-harness-{}", uuid::Uuid::new_v4()));
-    let session = isolated_session(launch, dir, silent());
-    assert_eq!(session.note_missing(), not_installed("npx"));
-    assert_eq!(session.inspect().missing.as_deref(), Some("npx"));
-}
-
 /// Documents the missing-binary contract: `missing` = `argv[0]` for every
 /// preset: npx adapters report `npx`, first-party CLIs report their name
 /// (copilot, cursor-agent, goose, grok, hermes, opencode).
@@ -1367,4 +1295,100 @@ fn sidecar(dir: &Path) -> PathBuf {
     } else {
         "fidget-mcp"
     })
+}
+
+/// Provider login stays inherited; only scoped MCP transport or approval
+/// configuration is added to child environments.
+#[test]
+fn child_command_passes_only_scoped_env_and_no_bare() {
+    for name in [
+        "claude",
+        "codex",
+        "copilot",
+        "cursor-agent",
+        "goose",
+        "grok",
+        "hermes",
+        "opencode",
+        "pi",
+        "antigravity",
+    ] {
+        let launch = launch(Some(name)).unwrap();
+        let endpoint_was_served = crate::mcp_http::endpoint().is_some();
+        let inline_config = std::env::var("OPENCODE_CONFIG_CONTENT").ok();
+        let codex_config = launch.codex_mcp_config();
+        let command = launch.command(&tmp_attach(), true, None, true);
+        let mut env: Vec<_> = command
+            .get_envs()
+            .map(|(key, _)| key.to_string_lossy().into_owned())
+            .collect();
+        env.sort();
+        // The memory switches are pinned in memory_toggle_sets_each_harness_switch.
+        env.retain(|key| {
+            !matches!(
+                key.as_str(),
+                "CLAUDE_CODE_DISABLE_AUTO_MEMORY" | "GROK_MEMORY"
+            )
+        });
+        if name == "pi" {
+            let expected = vec![
+                fidget_mcp_server::TOKEN_VAR.to_string(),
+                fidget_mcp_server::URL_VAR.to_string(),
+            ];
+            if endpoint_was_served {
+                assert_eq!(env, expected);
+            } else {
+                assert!(env.is_empty() || env == expected);
+            }
+        } else if name == "codex" {
+            let sent = command
+                .get_envs()
+                .find(|(key, _)| *key == "CODEX_CONFIG")
+                .and_then(|(_, value)| value)
+                .and_then(|value| value.to_str())
+                .map(|value| serde_json::from_str::<Value>(value).unwrap());
+            // Another test may serve the endpoint between the two reads,
+            // so the command's own token says which shape it took.
+            if env.iter().any(|key| key == fidget_mcp_server::TOKEN_VAR) {
+                assert_eq!(env, ["CODEX_CONFIG", fidget_mcp_server::TOKEN_VAR]);
+                let (config, _) = codex_config.or_else(|| launch.codex_mcp_config()).unwrap();
+                let config: Value = serde_json::from_str(&config).unwrap();
+                assert_eq!(sent.unwrap()["mcp_servers"], config["mcp_servers"]);
+            } else {
+                assert_eq!(env, ["CODEX_CONFIG"]);
+                assert!(sent.unwrap().get("mcp_servers").is_none());
+            }
+        } else if name == "opencode" {
+            let expected = endpoint_was_served
+                .then(|| opencode_fidget_permissions(inline_config.as_deref()))
+                .flatten();
+            let expected_env: Vec<String> = if expected.is_some() {
+                vec!["OPENCODE_CONFIG_CONTENT".into()]
+            } else {
+                Vec::new()
+            };
+            assert_eq!(env, expected_env);
+            if let Some(expected) = expected {
+                assert_eq!(
+                    command
+                        .get_envs()
+                        .next()
+                        .and_then(|(_, value)| value)
+                        .and_then(|value| value.to_str()),
+                    Some(expected.as_str())
+                );
+            }
+        } else {
+            assert!(env.is_empty(), "{name} sets {env:?}");
+        }
+        assert_eq!(command.get_current_dir(), Some(Path::new("/tmp")));
+        assert!(
+            !launch.argv.iter().any(|arg| arg == "--bare"),
+            "{name} passes --bare"
+        );
+        assert!(!launch
+            .argv
+            .iter()
+            .any(|arg| arg.contains("CLAUDE_CONFIG_DIR") || arg.contains("ANTHROPIC_API_KEY")));
+    }
 }

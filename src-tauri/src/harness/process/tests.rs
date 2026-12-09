@@ -1,110 +1,12 @@
 //! Probing the launcher, process groups, interrupts and Windows stand-ins.
 use super::*;
-use crate::harness::launch::{opencode_fidget_permissions, SessionDataDir};
+use crate::harness::launch::SessionDataDir;
 use crate::harness::session::Session;
 use crate::harness::tests::*;
 use crate::harness::{launch, AttachCwd};
 use fidget_core::director::Completer;
-use serde_json::Value;
-use std::path::Path;
 #[cfg(unix)]
 use std::time::Instant;
-
-/// Provider login stays inherited; only scoped MCP transport or approval
-/// configuration is added to child environments.
-#[test]
-fn child_command_passes_only_scoped_env_and_no_bare() {
-    for name in [
-        "claude",
-        "codex",
-        "copilot",
-        "cursor-agent",
-        "goose",
-        "grok",
-        "hermes",
-        "opencode",
-        "pi",
-        "antigravity",
-    ] {
-        let launch = launch(Some(name)).unwrap();
-        let endpoint_was_served = crate::mcp_http::endpoint().is_some();
-        let inline_config = std::env::var("OPENCODE_CONFIG_CONTENT").ok();
-        let codex_config = launch.codex_mcp_config();
-        let command = launch.command(&tmp_attach(), true, None, true);
-        let mut env: Vec<_> = command
-            .get_envs()
-            .map(|(key, _)| key.to_string_lossy().into_owned())
-            .collect();
-        env.sort();
-        // The memory switches are pinned in memory_toggle_sets_each_harness_switch.
-        env.retain(|key| {
-            !matches!(
-                key.as_str(),
-                "CLAUDE_CODE_DISABLE_AUTO_MEMORY" | "GROK_MEMORY"
-            )
-        });
-        if name == "pi" {
-            let expected = vec![
-                fidget_mcp_server::TOKEN_VAR.to_string(),
-                fidget_mcp_server::URL_VAR.to_string(),
-            ];
-            if endpoint_was_served {
-                assert_eq!(env, expected);
-            } else {
-                assert!(env.is_empty() || env == expected);
-            }
-        } else if name == "codex" {
-            let sent = command
-                .get_envs()
-                .find(|(key, _)| *key == "CODEX_CONFIG")
-                .and_then(|(_, value)| value)
-                .and_then(|value| value.to_str())
-                .map(|value| serde_json::from_str::<Value>(value).unwrap());
-            // Another test may serve the endpoint between the two reads,
-            // so the command's own token says which shape it took.
-            if env.iter().any(|key| key == fidget_mcp_server::TOKEN_VAR) {
-                assert_eq!(env, ["CODEX_CONFIG", fidget_mcp_server::TOKEN_VAR]);
-                let (config, _) = codex_config.or_else(|| launch.codex_mcp_config()).unwrap();
-                let config: Value = serde_json::from_str(&config).unwrap();
-                assert_eq!(sent.unwrap()["mcp_servers"], config["mcp_servers"]);
-            } else {
-                assert_eq!(env, ["CODEX_CONFIG"]);
-                assert!(sent.unwrap().get("mcp_servers").is_none());
-            }
-        } else if name == "opencode" {
-            let expected = endpoint_was_served
-                .then(|| opencode_fidget_permissions(inline_config.as_deref()))
-                .flatten();
-            let expected_env: Vec<String> = if expected.is_some() {
-                vec!["OPENCODE_CONFIG_CONTENT".into()]
-            } else {
-                Vec::new()
-            };
-            assert_eq!(env, expected_env);
-            if let Some(expected) = expected {
-                assert_eq!(
-                    command
-                        .get_envs()
-                        .next()
-                        .and_then(|(_, value)| value)
-                        .and_then(|value| value.to_str()),
-                    Some(expected.as_str())
-                );
-            }
-        } else {
-            assert!(env.is_empty(), "{name} sets {env:?}");
-        }
-        assert_eq!(command.get_current_dir(), Some(Path::new("/tmp")));
-        assert!(
-            !launch.argv.iter().any(|arg| arg == "--bare"),
-            "{name} passes --bare"
-        );
-        assert!(!launch
-            .argv
-            .iter()
-            .any(|arg| arg.contains("CLAUDE_CONFIG_DIR") || arg.contains("ANTHROPIC_API_KEY")));
-    }
-}
 
 #[cfg(unix)]
 #[test]

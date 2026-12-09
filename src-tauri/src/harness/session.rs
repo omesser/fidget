@@ -31,9 +31,9 @@ pub(super) const SESSION_FILE: &str = "harness-session.json";
 /// Respawn backoff after a wake the child could not serve. Doubles from the
 /// first up to the cap, so a missing binary costs one attempt every five
 /// minutes, not a loop.
-pub(super) const BACKOFF_FIRST: Duration = Duration::from_secs(5);
+const BACKOFF_FIRST: Duration = Duration::from_secs(5);
 
-pub(super) const BACKOFF_CAP: Duration = Duration::from_secs(5 * 60);
+const BACKOFF_CAP: Duration = Duration::from_secs(5 * 60);
 
 /// How long a superseding wake waits for the cancelled turn to hand the lock
 /// back, and how often it looks. Generous for a Harness that answers
@@ -276,7 +276,7 @@ pub struct Session {
     /// Off drops the handle while `spawn_preflight` may still be opening a
     /// wire. `shutdown` clears this first so a spawn that lands afterwards
     /// kills the child instead of storing it.
-    pub(super) wanted: AtomicBool,
+    wanted: AtomicBool,
     /// `authenticate` is in flight. A second click is refused, and the flag
     /// clears on the way out so a panic cannot leave the landing stuck.
     signing_in: AtomicBool,
@@ -452,7 +452,7 @@ pub(super) struct State {
     pub(super) login: Option<String>,
     auth_tried: Option<Instant>,
     spawn_failures: u32,
-    pub(super) spawn_wait_until: Option<Instant>,
+    spawn_wait_until: Option<Instant>,
     /// Per Instance, bumped when its conversation is dropped. An open that
     /// started earlier must not store its id afterwards.
     conversation_gen: HashMap<String, u64>,
@@ -1070,7 +1070,7 @@ impl Session {
     /// Record that the binary we spawn is not on `PATH`. The name is
     /// `argv[0]`, never the preset. `codex` attaches through `npx` and logs
     /// in through `codex`, so naming the preset would accuse the wrong binary.
-    pub(super) fn note_missing(&self) -> String {
+    fn note_missing(&self) -> String {
         let command = self.launch.argv[0].clone();
         self.update_inspect(|inspect| {
             inspect.alive = false;

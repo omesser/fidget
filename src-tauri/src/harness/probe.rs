@@ -106,7 +106,7 @@ pub(super) struct ProbeThen {
 
 impl ProbeThen {
     /// `FIDGET_PROBE_THEN_CONFIGURE`. Unset or blank is no second turn.
-    pub(super) fn from_env() -> Result<Option<Self>, String> {
+    fn from_env() -> Result<Option<Self>, String> {
         match std::env::var("FIDGET_PROBE_THEN_CONFIGURE") {
             Ok(value) if !value.trim().is_empty() => Self::parse(&value).map(Some),
             _ => Ok(None),
