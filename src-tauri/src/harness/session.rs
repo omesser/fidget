@@ -73,7 +73,7 @@ pub(super) struct SavedSlot {
     /// file written before the mode existed loads as a session opened with a
     /// Character Prompt in it.
     #[serde(default)]
-    pub(super) blank: bool,
+    blank: bool,
     pub(super) session_id: String,
 }
 
@@ -82,8 +82,8 @@ pub(super) struct SavedSlot {
 /// applied to any Character Instance.
 #[derive(Deserialize, Serialize)]
 pub(super) struct SavedSession {
-    pub(super) harness: String,
-    pub(super) agent: Option<String>,
+    harness: String,
+    agent: Option<String>,
     #[serde(default)]
     pub(super) sessions: Vec<SavedSlot>,
     #[serde(default, skip_serializing)]
@@ -93,7 +93,7 @@ pub(super) struct SavedSession {
 impl SavedSlot {
     /// The identity half of a remembered slot. One place, so the three sites
     /// that match a slot against a key cannot drift when the key gains a field.
-    pub(super) fn key(&self) -> SessionKey {
+    fn key(&self) -> SessionKey {
         SessionKey {
             instance: self.instance.clone(),
             character: self.character.clone(),
@@ -237,7 +237,7 @@ pub struct Session {
     /// One prompt in flight. A newer wake cancels the turn holding this and
     /// takes it; only the wake that may not do that is told "harness busy",
     /// and nothing is ever queued.
-    pub(super) turn: Mutex<()>,
+    turn: Mutex<()>,
     /// Whether the turn holding `turn` answers something the user did. Beside
     /// the lock rather than inside it because it is read exactly when the lock
     /// cannot be taken, which is the moment the ordering rule is decided.
@@ -249,18 +249,18 @@ pub struct Session {
     /// Open questions by request id to the asking session (or `Turn`). Owners
     /// resolve through `owners` when `awaiting_user` reads, so an ask that
     /// arrives before open resolves. The wire raises, `end_turn` clears.
-    pub(super) asked: Arc<Mutex<HashMap<String, Asker>>>,
+    asked: Arc<Mutex<HashMap<String, Asker>>>,
     /// Instance behind each session id this child opened, so the wire's
     /// reader thread can name whose a thought or an ask is without taking
     /// `state`. Filled at open, so work between turns has an owner too.
-    pub(super) owners: Arc<Mutex<HashMap<String, String>>>,
+    owners: Arc<Mutex<HashMap<String, String>>>,
     /// The Instance a cancel has just gone out for, until the turn it cancels
     /// names itself. One slot, because one prompt is in flight at a time.
     withdrawing: Mutex<Option<String>>,
     /// Withdrawn turn to the Instance whose wake took the session, until the
     /// `parsed` line for that wake. Keyed by loser so a later cancel cannot
     /// pair a withdrawn `turn` line with a `parsed` line that says failed.
-    pub(super) withdrawn: Mutex<HashMap<String, (String, Instant)>>,
+    withdrawn: Mutex<HashMap<String, (String, Instant)>>,
     /// Bookkeeping only. Chat and the frame loop take this while a handshake
     /// is in flight, so the blocking hop lives on `attach_gate` instead.
     pub(super) state: Mutex<State>,
@@ -271,8 +271,8 @@ pub struct Session {
     /// loop: those wait on `state`, and this one is held across the wire.
     pub(super) attach_gate: Mutex<()>,
     /// Separate from `state` so `shutdown` never waits on an attach in flight.
-    pub(super) wire: Mutex<Option<Arc<Wire>>>,
-    pub(super) inspect: Mutex<HarnessInspect>,
+    wire: Mutex<Option<Arc<Wire>>>,
+    inspect: Mutex<HarnessInspect>,
     /// Off drops the handle while `spawn_preflight` may still be opening a
     /// wire. `shutdown` clears this first so a spawn that lands afterwards
     /// kills the child instead of storing it.
@@ -282,11 +282,11 @@ pub struct Session {
     signing_in: AtomicBool,
     /// Turn beats the frame loop has not played yet. The wire thread pushes,
     /// the frame loop drains, so the two never share the roster.
-    pub(super) plays: Arc<Mutex<VecDeque<(String, fidget_core::turn_motion::Moment)>>>,
+    plays: Arc<Mutex<VecDeque<(String, fidget_core::turn_motion::Moment)>>>,
     /// What the first attach wrote into `cursor-agent`'s config, for
     /// `shutdown` to take back. The first record is kept across respawns:
     /// it is the one that knows what did not exist before us.
-    pub(super) cursor: Mutex<Option<crate::cursor_mcp::Installed>>,
+    cursor: Mutex<Option<crate::cursor_mcp::Installed>>,
 }
 
 /// The model and effort set on a conversation through `session/set_config_option`,
@@ -301,7 +301,7 @@ pub(super) struct OpenInputs {
 
 impl OpenInputs {
     /// This field's value as Settings holds it: blank is the Harness default.
-    pub(super) fn value(&self, field: crate::acp_wire::Field) -> String {
+    fn value(&self, field: crate::acp_wire::Field) -> String {
         match field {
             crate::acp_wire::Field::Model => self.model.clone(),
             crate::acp_wire::Field::Effort => self.effort.clone().unwrap_or_default(),
@@ -309,7 +309,7 @@ impl OpenInputs {
     }
 
     /// Take `field` from `other`, and nothing else.
-    pub(super) fn take(&mut self, field: crate::acp_wire::Field, other: &OpenInputs) {
+    fn take(&mut self, field: crate::acp_wire::Field, other: &OpenInputs) {
         match field {
             crate::acp_wire::Field::Model => self.model = other.model.clone(),
             crate::acp_wire::Field::Effort => self.effort = other.effort.clone(),
@@ -465,7 +465,7 @@ pub(super) struct State {
     /// refused value is restored to this.
     last_good: OpenInputs,
     /// The failures Settings still shows, one per field.
-    pub(super) failures: Vec<ConfigFailure>,
+    failures: Vec<ConfigFailure>,
 }
 
 impl State {
@@ -476,7 +476,7 @@ impl State {
     /// The child answered, so no earlier death is a death in a row any more.
     /// Every outcome but a loss proves it. A stop reason, and even a turn we
     /// gave up waiting on, came back from a process that is still there.
-    pub(super) fn answered(&mut self) {
+    fn answered(&mut self) {
         self.spawn_failures = 0;
         self.spawn_wait_until = None;
     }
@@ -488,7 +488,7 @@ impl State {
 struct Serving<'a>(&'a Session);
 
 impl<'a> Serving<'a> {
-    pub(super) fn new(session: &'a Session, instance: &str) -> Self {
+    fn new(session: &'a Session, instance: &str) -> Self {
         if let Ok(mut slot) = session.serving_instance.lock() {
             *slot = Some(instance.to_string());
         }
@@ -586,7 +586,7 @@ impl Session {
         }
     }
 
-    pub(super) fn backoff(&self, failures: u32) -> Duration {
+    fn backoff(&self, failures: u32) -> Duration {
         self.backoff_first
             .saturating_mul(1u32 << failures.saturating_sub(1).min(16))
             .min(BACKOFF_CAP)
@@ -1034,7 +1034,7 @@ impl Session {
     /// A wake that never reached `session/prompt`. Logged because the Shell
     /// writes a `parsed` line for every reply it takes, this refusal included.
     /// A `parsed` with no line of its own would join the last logged wake.
-    pub(super) fn refused(&self, request: &WakeRequest, why: &str) -> String {
+    fn refused(&self, request: &WakeRequest, why: &str) -> String {
         action_log::append(
             self.data.as_path(),
             "refused",

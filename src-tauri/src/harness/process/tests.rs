@@ -8,39 +8,6 @@ use fidget_core::director::Completer;
 #[cfg(unix)]
 use std::time::Instant;
 
-#[cfg(unix)]
-#[test]
-fn a_hold_ends_when_the_leaf_opens_the_fifo_or_at_the_bound() {
-    let fifo = std::env::temp_dir().join(format!("fidget-hold-{}", uuid::Uuid::new_v4()));
-    assert!(Command::new("mkfifo")
-        .arg(&fifo)
-        .status()
-        .unwrap()
-        .success());
-
-    let started = Instant::now();
-    assert!(!hold(&fifo, Duration::from_millis(300)));
-    assert!(started.elapsed() >= Duration::from_millis(300));
-
-    let leaf = fifo.clone();
-    thread::spawn(move || {
-        thread::sleep(Duration::from_millis(200));
-        // What `exec 3<> fifo` does: it never blocks, with or without a reader.
-        let open = std::fs::OpenOptions::new()
-            .read(true)
-            .write(true)
-            .open(leaf);
-        thread::sleep(Duration::from_secs(5));
-        drop(open);
-    });
-    let started = Instant::now();
-    assert!(hold(&fifo, Duration::from_secs(3)));
-    let took = started.elapsed();
-    assert!(took >= Duration::from_millis(200), "{took:?}");
-    assert!(took < Duration::from_secs(2), "{took:?}");
-    let _ = std::fs::remove_file(&fifo);
-}
-
 /// Production change that would fail this. The child stays in the app's
 /// process group, so Ctrl+C SIGINTs Claude's adapter and it dumps
 /// `Query closed before response received` on the way down.
@@ -605,4 +572,27 @@ mod console_window_tests {
             String::from_utf8_lossy(&output.stderr)
         );
     }
+}
+
+#[cfg(unix)]
+fn pgid_of(pid: u32) -> Option<i32> {
+    let n = unsafe { libc::getpgid(pid as libc::pid_t) };
+    (n >= 0).then_some(n)
+}
+
+#[cfg(unix)]
+fn live_pids_in_group(pgid: i32) -> Vec<u32> {
+    let output = std::process::Command::new("ps")
+        .args(["-axo", "pid=,pgid="])
+        .output()
+        .expect("ps");
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .filter_map(|line| {
+            let mut cols = line.split_whitespace();
+            let pid: u32 = cols.next()?.parse().ok()?;
+            let group: i32 = cols.next()?.parse().ok()?;
+            (group == pgid && alive(pid)).then_some(pid)
+        })
+        .collect()
 }

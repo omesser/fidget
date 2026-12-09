@@ -301,7 +301,7 @@ impl MemorySwitch {
     /// Puts the switch on the command Fidget is about to spawn. Only
     /// `Launch::command` calls this, so `Failed` reaches the log once no
     /// matter how often the header asks what the switch is.
-    pub(super) fn apply(&self, command: &mut Command, args: &mut Vec<String>) {
+    fn apply(&self, command: &mut Command, args: &mut Vec<String>) {
         match self {
             Self::Env(key, value) => {
                 command.env(key, value);
@@ -702,7 +702,7 @@ pub(super) fn mcp_server(handshake: &Handshake) -> Option<McpChoice> {
 /// The choice itself, with both candidates handed in. A test binary is not
 /// named `fidget` and has no sidecar beside it, so `mcp_stdio` finds nothing
 /// there and the stdio branch would never be exercised.
-pub(super) fn choose_mcp(
+fn choose_mcp(
     handshake: &Handshake,
     endpoint: Option<crate::mcp_http::Endpoint>,
     stdio: Option<McpLaunch>,

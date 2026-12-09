@@ -1434,31 +1434,8 @@ fn only_the_source_row_moves_the_attachment_and_only_off_drops_it() {
 }
 
 #[cfg(unix)]
-pub(super) fn pgid_of(pid: u32) -> Option<i32> {
-    let n = unsafe { libc::getpgid(pid as libc::pid_t) };
-    (n >= 0).then_some(n)
-}
-
-#[cfg(unix)]
 pub(super) fn alive(pid: u32) -> bool {
     unsafe { libc::kill(pid as libc::pid_t, 0) == 0 }
-}
-
-#[cfg(unix)]
-pub(super) fn live_pids_in_group(pgid: i32) -> Vec<u32> {
-    let output = std::process::Command::new("ps")
-        .args(["-axo", "pid=,pgid="])
-        .output()
-        .expect("ps");
-    String::from_utf8_lossy(&output.stdout)
-        .lines()
-        .filter_map(|line| {
-            let mut cols = line.split_whitespace();
-            let pid: u32 = cols.next()?.parse().ok()?;
-            let group: i32 = cols.next()?.parse().ok()?;
-            (group == pgid && alive(pid)).then_some(pid)
-        })
-        .collect()
 }
 
 pub(super) fn write_completer_model(dir: &std::path::Path, model: &str) {
@@ -1512,54 +1489,6 @@ pub(super) fn prompt_sessions(fx: &Fixture) -> Vec<Value> {
         .map(|prompt| prompt["session_id"].clone())
         .collect()
 }
-
-/// Instance B's session is open and has never had a turn. While Instance
-/// A's turn runs, B's session speaks and asks. Returns the ask once it
-/// reached Chat, every inbound wake forwarded before it, and A's turn.
-pub(super) fn crosstalk() -> Crosstalk {
-    let (fx, session) = Fixture::new("crosstalk");
-    let session = Arc::new(session);
-    let b = SessionKey {
-        instance: "buddy-b".to_string(),
-        character: "bmo".to_string(),
-        blank: false,
-    };
-    let (_, opened) = session.attach(Some(&b)).expect("B's session opens");
-    assert_eq!(opened, "fresh-id");
-    let worker = {
-        let session = Arc::clone(&session);
-        thread::spawn(move || session.complete(&asking_as("buddy-a", "bmo", "hi"), &|_| {}))
-    };
-    let mut wakes = Vec::new();
-    let ask = loop {
-        match fx.forwarded.recv_timeout(Duration::from_secs(5)) {
-            Ok(Forwarded::Ask { ask, .. }) => break ask,
-            Ok(Forwarded::InboundWake(wake)) => wakes.push((wake.instance, wake.dialogue)),
-            Ok(_) => {}
-            Err(_) => panic!("B's ask never reached Chat"),
-        }
-    };
-    Crosstalk {
-        fx,
-        session,
-        ask,
-        wakes,
-        worker,
-    }
-}
-
-pub(super) struct Crosstalk {
-    pub(super) fx: Fixture,
-    pub(super) session: Arc<Session>,
-    pub(super) ask: PermissionAsk,
-    /// Instance and dialogue of each inbound wake before the ask.
-    pub(super) wakes: Vec<(String, String)>,
-    pub(super) worker: thread::JoinHandle<Result<Reply, String>>,
-}
-
-/// The Instance every slot test wakes. One character is enough: the rule
-/// under test is per-Instance.
-pub(super) const WOKEN: &str = "buddy-1";
 
 pub(super) fn woken(happened: Happened) -> Context {
     Context {
@@ -1740,4 +1669,80 @@ pub(super) fn then(model: &str, effort: &str) -> ProbeThen {
 
 pub(super) fn touch(path: &Path) {
     std::fs::write(path, []).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn a_hold_ends_when_the_leaf_opens_the_fifo_or_at_the_bound() {
+    let fifo = std::env::temp_dir().join(format!("fidget-hold-{}", uuid::Uuid::new_v4()));
+    assert!(Command::new("mkfifo")
+        .arg(&fifo)
+        .status()
+        .unwrap()
+        .success());
+
+    let started = Instant::now();
+    assert!(!hold(&fifo, Duration::from_millis(300)));
+    assert!(started.elapsed() >= Duration::from_millis(300));
+
+    let leaf = fifo.clone();
+    thread::spawn(move || {
+        thread::sleep(Duration::from_millis(200));
+        // What `exec 3<> fifo` does: it never blocks, with or without a reader.
+        let open = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(leaf);
+        thread::sleep(Duration::from_secs(5));
+        drop(open);
+    });
+    let started = Instant::now();
+    assert!(hold(&fifo, Duration::from_secs(3)));
+    let took = started.elapsed();
+    assert!(took >= Duration::from_millis(200), "{took:?}");
+    assert!(took < Duration::from_secs(2), "{took:?}");
+    let _ = std::fs::remove_file(&fifo);
+}
+
+#[test]
+#[should_panic(expected = "hold the attachment slot")]
+fn a_test_retarget_without_the_slot_hold_is_refused() {
+    retarget(None, false);
+}
+
+#[test]
+fn reattach_stands_on_the_same_resolved_cwd_and_opens_on_a_different_one() {
+    crate::model::tests::with_env(None, None, None, || {
+        let hermes = launched("hermes");
+        let data = fidget_core::paths::data_dir();
+        let data_row = data.to_string_lossy().into_owned();
+        let same_data = Target::from_settings(Some("hermes"), &data_row).unwrap();
+        assert_eq!(
+            reattach(Some(&hermes), Some(same_data)),
+            Reattach::Stand,
+            "empty and an explicit data_dir resolve equal"
+        );
+
+        let home = fidget_core::paths::home_dir().expect("the test user has a home");
+        let home_row = home.to_string_lossy().into_owned();
+        let named_home = Target::from_settings(Some("hermes"), &home_row).unwrap();
+        assert!(
+            matches!(reattach(Some(&hermes), Some(named_home)), Reattach::Open(_)),
+            "explicit home is a different project from empty"
+        );
+
+        let other_dir = std::env::temp_dir();
+        let other = Target {
+            launch: hermes.launch.clone(),
+            cwd: AttachCwd::resolve(&other_dir.to_string_lossy()),
+        };
+        assert!(
+            matches!(
+                reattach(Some(&hermes), Some(other.clone())),
+                Reattach::Open(_)
+            ),
+            "same Launch plus a different cwd must rebuild"
+        );
+        assert_eq!(reattach(Some(&other), Some(other.clone())), Reattach::Stand);
+    });
 }

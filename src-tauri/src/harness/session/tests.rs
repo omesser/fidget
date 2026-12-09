@@ -1653,12 +1653,6 @@ fn a_budget_caller_that_starts_before_the_hold_is_already_done() {
 }
 
 #[test]
-#[should_panic(expected = "hold the attachment slot")]
-fn a_test_retarget_without_the_slot_hold_is_refused() {
-    retarget(None, false);
-}
-
-#[test]
 fn two_retargets_each_shut_down_their_own_session() {
     for iteration in 0..4 {
         let run = |name: &'static str| {
@@ -2294,3 +2288,51 @@ fn a_later_supersede_does_not_erase_an_unclaimed_withdrawal() {
     );
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Instance B's session is open and has never had a turn. While Instance
+/// A's turn runs, B's session speaks and asks. Returns the ask once it
+/// reached Chat, every inbound wake forwarded before it, and A's turn.
+fn crosstalk() -> Crosstalk {
+    let (fx, session) = Fixture::new("crosstalk");
+    let session = Arc::new(session);
+    let b = SessionKey {
+        instance: "buddy-b".to_string(),
+        character: "bmo".to_string(),
+        blank: false,
+    };
+    let (_, opened) = session.attach(Some(&b)).expect("B's session opens");
+    assert_eq!(opened, "fresh-id");
+    let worker = {
+        let session = Arc::clone(&session);
+        thread::spawn(move || session.complete(&asking_as("buddy-a", "bmo", "hi"), &|_| {}))
+    };
+    let mut wakes = Vec::new();
+    let ask = loop {
+        match fx.forwarded.recv_timeout(Duration::from_secs(5)) {
+            Ok(Forwarded::Ask { ask, .. }) => break ask,
+            Ok(Forwarded::InboundWake(wake)) => wakes.push((wake.instance, wake.dialogue)),
+            Ok(_) => {}
+            Err(_) => panic!("B's ask never reached Chat"),
+        }
+    };
+    Crosstalk {
+        fx,
+        session,
+        ask,
+        wakes,
+        worker,
+    }
+}
+
+struct Crosstalk {
+    fx: Fixture,
+    session: Arc<Session>,
+    pub(super) ask: PermissionAsk,
+    /// Instance and dialogue of each inbound wake before the ask.
+    wakes: Vec<(String, String)>,
+    worker: thread::JoinHandle<Result<Reply, String>>,
+}
+
+/// The Instance every slot test wakes. One character is enough: the rule
+/// under test is per-Instance.
+const WOKEN: &str = "buddy-1";

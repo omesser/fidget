@@ -5,7 +5,6 @@ use crate::action_log;
 use crate::harness::process::without_console_window;
 use crate::harness::session::{Forward, Session, SESSION_FILE};
 use crate::harness::tests::*;
-use crate::harness::{reattach, Reattach};
 use fidget_core::director::{Completer, Reply};
 use std::sync::{mpsc, Arc};
 use std::time::Duration;
@@ -557,43 +556,6 @@ fn an_unreadable_codex_config_is_reported_not_rewritten() {
         let why = codex_memory_config(Some(broken), true).unwrap_err();
         assert!(why.contains("CODEX_CONFIG"), "{broken}: {why}");
     }
-}
-
-#[test]
-fn reattach_stands_on_the_same_resolved_cwd_and_opens_on_a_different_one() {
-    crate::model::tests::with_env(None, None, None, || {
-        let hermes = launched("hermes");
-        let data = fidget_core::paths::data_dir();
-        let data_row = data.to_string_lossy().into_owned();
-        let same_data = Target::from_settings(Some("hermes"), &data_row).unwrap();
-        assert_eq!(
-            reattach(Some(&hermes), Some(same_data)),
-            Reattach::Stand,
-            "empty and an explicit data_dir resolve equal"
-        );
-
-        let home = fidget_core::paths::home_dir().expect("the test user has a home");
-        let home_row = home.to_string_lossy().into_owned();
-        let named_home = Target::from_settings(Some("hermes"), &home_row).unwrap();
-        assert!(
-            matches!(reattach(Some(&hermes), Some(named_home)), Reattach::Open(_)),
-            "explicit home is a different project from empty"
-        );
-
-        let other_dir = std::env::temp_dir();
-        let other = Target {
-            launch: hermes.launch.clone(),
-            cwd: AttachCwd::resolve(&other_dir.to_string_lossy()),
-        };
-        assert!(
-            matches!(
-                reattach(Some(&hermes), Some(other.clone())),
-                Reattach::Open(_)
-            ),
-            "same Launch plus a different cwd must rebuild"
-        );
-        assert_eq!(reattach(Some(&other), Some(other.clone())), Reattach::Stand);
-    });
 }
 
 #[test]
