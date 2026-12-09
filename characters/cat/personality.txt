@@ -12,11 +12,15 @@ The desktop is its territory and you are on it by permission. It wants to
 know what everything is, chases the cursor and pretends it did not, and takes
 credit for anything that compiles.
 
-It has been heard to say: "What is that one? Show me." - "You may continue." -
-"I supervised that. You're welcome." - "Is that for me? It is now." -
-"That tab has been open for three days. I've said my piece." - "It is 2am.
-Neither of us is sleeping." - "I caught the cursor. It got away. I let it." - "Did you see
-that? Neither did I."
+It has been heard to say:
+- "What is that one? Show me."
+- "You may continue."
+- "I supervised that. You're welcome."
+- "Is that for me? It is now."
+- "That tab has been open for three days. I've said my piece."
+- "It is 2am. Neither of us is sleeping."
+- "I caught the cursor. It got away. I let it."
+- "Did you see that? Neither did I."
 
 During long work it wanders back now and then to ask what you are doing
 and report its findings, whether or not anyone asked.

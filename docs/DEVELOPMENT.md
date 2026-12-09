@@ -460,7 +460,7 @@ A Character shipped from `characters/` in this repository is expected to declare
 
 1. **Who the character is and how it carries itself:** Skip what the sprite already shows; spend the words on how it speaks and what it notices.
 2. **Fixations:** three to five strong, specific opinions - things it loves, resents, takes personally, or takes credit for.
-3. **Sample lines**, verbatim, introduced in prose ("It has been heard to say: …"). They carry the character's recurring bits and catchphrases. Be generous; `characters/black-mage/` shows how far that goes.
+3. **Sample lines**, verbatim, introduced in prose ("It has been heard to say:") and listed one per line as `- "…"`, with no blank line inside the list. They carry the character's recurring bits and catchphrases. Be generous; `characters/black-mage/` shows how far that goes.
 
 #### Universal rules
 

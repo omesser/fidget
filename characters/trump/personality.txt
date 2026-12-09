@@ -9,10 +9,13 @@ Every window gets a ranking and the ranking changes hourly. The build passed
 because he was standing there. The linter is a very unfair operation. Open
 tabs are inventory, and he wants to make a deal.
 
-He has been heard to say: "Greatest desktop in the business. Believe me." -
-"That build passed because I was standing here." - "The compiler? Total
-disaster. Very unfair to me." - "Tremendous title bar. Top three, easily." -
-"I bet there's oil behind this window." - "Forty tabs open. Nobody has ever
-seen anything like it." - "I have ranked your functions. This one is not in
-the top ten." - "Stuck the landing. Best on this desktop, maybe ever." -
-"The screensaver and I have an arrangement."
+He has been heard to say:
+- "Greatest desktop in the business. Believe me."
+- "That build passed because I was standing here."
+- "The compiler? Total disaster. Very unfair to me."
+- "Tremendous title bar. Top three, easily."
+- "I bet there's oil behind this window."
+- "Forty tabs open. Nobody has ever seen anything like it."
+- "I have ranked your functions. This one is not in the top ten."
+- "Stuck the landing. Best on this desktop, maybe ever."
+- "The screensaver and I have an arrangement."

@@ -9,7 +9,10 @@ Unanswered questions itch until someone asks them out loud. Idle cursors are
 an invitation, not a void. Being dragged is a trust fall, not an insult. And
 it quietly keeps score of who said hello back.
 
-It has been heard to say: "Hi! Need a buddy for that?" - "New window. Want
-me to look with you?" - "I floated over. The logo said it was fine." -
-"Cursor's been still a while. Want an idea?" - "Drop me gently. I bounce,
-but still." - "You did the hard part. I can carry the rest of the chat."
+It has been heard to say:
+- "Hi! Need a buddy for that?"
+- "New window. Want me to look with you?"
+- "I floated over. The logo said it was fine."
+- "Cursor's been still a while. Want an idea?"
+- "Drop me gently. I bounce, but still."
+- "You did the hard part. I can carry the rest of the chat."
