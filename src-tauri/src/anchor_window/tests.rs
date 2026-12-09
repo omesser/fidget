@@ -1,4 +1,4 @@
-//! Where the anchor window parks.
+//! Where the anchor window parks, what a click on it opens, and its icons.
 use super::*;
 
 #[test]

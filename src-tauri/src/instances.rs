@@ -460,8 +460,8 @@ fn load_named(
 
 /// The Character that starts, and why it is the default instead of the one asked for.
 struct Chosen {
-    pub(super) character: Character,
-    pub(super) from: PathBuf,
+    character: Character,
+    from: PathBuf,
     fell_back_from: Option<String>,
 }
 

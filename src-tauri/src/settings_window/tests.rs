@@ -1,4 +1,5 @@
-//! Opening, loading and reloading the Settings window.
+//! Opening the Settings window, its commands, and what the page's settings
+//! events do.
 use super::*;
 
 #[test]

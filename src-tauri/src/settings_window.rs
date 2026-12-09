@@ -35,14 +35,14 @@ pub(super) fn settings_session(app: &tauri::AppHandle, state: &SettingsState) ->
 /// this machine's and pin nothing.
 #[derive(serde::Serialize)]
 pub(super) struct SettingsSnapshot {
-    pub(super) form: settings::form::FormDescription,
+    form: settings::form::FormDescription,
     /// Keyed by form row id, which is what `src/settings.js` indexes.
-    pub(super) view: std::collections::BTreeMap<String, settings::RowValue>,
+    view: std::collections::BTreeMap<String, settings::RowValue>,
     /// One shot, cleared by this read. Absent when nothing asked to point.
-    pub(super) reveal: Option<settings::form::RevealTarget>,
+    reveal: Option<settings::form::RevealTarget>,
     /// `std::env::consts::OS`, as `ChatOpening` sends it, so Settings tints
     /// Glass the way Chat does.
-    pub(super) platform: &'static str,
+    platform: &'static str,
 }
 
 #[tauri::command]
@@ -112,7 +112,7 @@ pub(super) enum SettingsEventPayload {
 
 #[derive(serde::Deserialize, Debug)]
 pub(super) struct PickFills {
-    pub(super) row: String,
+    row: String,
 }
 
 /// What the webview must do about a gesture.
@@ -262,7 +262,7 @@ fn shortcut_event(
 /// The wire answer for each `Outcome`, with the live-session parts handed in so
 /// a test can pin the mapping. `Apply` answers `Refresh` because the page
 /// redraws each tab switch from its snapshot, and `Nothing` would undo a write.
-pub(super) fn respond(
+fn respond(
     outcome: settings::controller::Outcome,
     mut apply: impl FnMut(settings::SettingsPatch) -> Result<(), String>,
     run: impl FnOnce(settings::form::RowOperation) -> Result<SettingsEventResponse, String>,
@@ -298,7 +298,7 @@ pub(super) fn respond(
 /// What a button press performs, so `run_operation` can be tested.
 /// `SettingsSession` is the real one and needs a live `AppHandle`. Without this
 /// seam a test cannot see a press that reaches no method at all.
-pub(super) trait Operations {
+trait Operations {
     fn open_action_log(&self) -> Result<(), String>;
     fn spawn(&self, character: String, name: String);
     fn dismiss(&self, id: String);

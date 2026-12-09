@@ -556,29 +556,29 @@ pub(super) fn note_happened(happened: &mut Happened, what: Happened) {
 /// What a Chat surface needs to draw itself before anything is typed.
 #[derive(Clone, Serialize)]
 pub(super) struct ChatOpening {
-    pub(super) name: String,
+    name: String,
     pub(super) character: String,
     /// Whether a Completer exists at all — a key, or a local host.
-    pub(super) configured: bool,
+    configured: bool,
     /// Whether the switch is on as well. Configured and switched off is a
     /// different sentence from never configured, and the surface says which.
-    pub(super) enabled: bool,
+    enabled: bool,
     /// Which mind answers here, or would: the Harness that was named,
     /// whether the child is up, and the session that proves it. `None` when
     /// none was named, and the HTTP rows below are the answer instead.
-    pub(super) harness: Option<ChatHarness>,
+    harness: Option<ChatHarness>,
     /// The HTTP Completer in force: model and host, never a credential.
-    pub(super) model: String,
-    pub(super) host: String,
+    model: String,
+    host: String,
     /// Which Chat UI design the user picked: "minimal", "terminal", or "glass".
-    pub(super) chat_ui: String,
-    pub(super) chat_appearance: ChatAppearance,
+    chat_ui: String,
+    chat_appearance: ChatAppearance,
     /// `std::env::consts::OS`. Glass tints harder on "linux" and "windows",
     /// where the webview cannot blur the desktop behind Chat.
-    pub(super) platform: &'static str,
+    platform: &'static str,
     /// A Harness is attached but not signed in. Names the login command for
     /// the user's own terminal.
-    pub(super) login: Option<String>,
+    login: Option<String>,
     /// Agent methods the landing can run in-app. Omitted when there are none.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(super) sign_in: Vec<harness::SignIn>,
@@ -588,14 +588,14 @@ pub(super) struct ChatOpening {
     /// App-level instructions as sent: voice rules, Behavior roster, reply
     /// contract. Empty under Blank AI. The Prompt tab draws this frozen so an
     /// emptied control run is a visible Empty, not a missing block.
-    pub(super) instructions: String,
+    instructions: String,
     /// The Character's frozen Personality Prompt, for the Prompt tab
     /// (ADR-0012). Empty when the package shipped none, and empty under
     /// Blank AI: the flag empties the layer rather than hiding the tab.
-    pub(super) personality: String,
+    personality: String,
     /// This Instance's own layer, as it stands. Empty by default. Still sent
     /// under Blank AI, so a control run can iterate a prompt.
-    pub(super) instance_prompt: String,
+    instance_prompt: String,
     /// What the tab may not exceed, so the box can say so before the save
     /// surface has to.
     prompt_limit: usize,
@@ -605,25 +605,25 @@ pub(super) struct ChatOpening {
 /// the window's, and `chat-status.js` is where it has a test.
 #[derive(Clone, Serialize)]
 pub(super) struct ChatHarness {
-    pub(super) name: String,
+    name: String,
     /// Attached but not signed in. Names the login command for the user's
     /// own terminal.
-    pub(super) login: Option<String>,
+    login: Option<String>,
     /// Whether the child is up. Set and dead must not read as attached.
-    pub(super) alive: bool,
-    pub(super) session: Option<String>,
+    alive: bool,
+    session: Option<String>,
     /// The binary `PATH` has not got, when that is why nothing is running.
     /// Settings already names it; Chat must not say `not running` instead.
-    pub(super) missing: Option<String>,
+    missing: Option<String>,
     /// The page that installs `missing`, from the table Settings names it from.
-    pub(super) install: Option<String>,
+    install: Option<String>,
     /// Whether ACP handshake/spawn is in progress. Gates chat until ready or failed.
-    pub(super) initializing: bool,
+    initializing: bool,
     /// Why a launcher that was there gave no wire: its command, the reason,
     /// and what it printed, which the landing draws apart.
-    pub(super) failed: Option<harness::LaunchFailure>,
+    failed: Option<harness::LaunchFailure>,
     /// Why preflight refused the launcher. Drawn as `failed` is.
-    pub(super) unhealthy: Option<harness::LaunchFailure>,
+    unhealthy: Option<harness::LaunchFailure>,
 }
 
 fn chat_harness(inspect: &model::DirectorInspect) -> Option<ChatHarness> {

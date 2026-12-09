@@ -57,7 +57,7 @@ pub(super) fn stub_inspect() -> model::DirectorInspect {
 }
 
 /// A 2x2 RGBA frame whose top-left pixel is transparent.
-pub(super) const PATCHY: &[u8] = include_bytes!("../../crates/core/tests/fixtures/alpha-2x2.png");
+const PATCHY: &[u8] = include_bytes!("../../crates/core/tests/fixtures/alpha-2x2.png");
 
 /// A 2x2 RGBA frame with every pixel drawn, so its URL is told apart from
 /// `PATCHY`'s.

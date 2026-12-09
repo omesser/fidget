@@ -492,7 +492,7 @@ fn perform_quit_action(action: QuitAction, host: &mut impl QuitHost) {
     }
 }
 
-struct AppQuit<'a>(pub(super) &'a tauri::AppHandle);
+struct AppQuit<'a>(&'a tauri::AppHandle);
 
 impl QuitHost for AppQuit<'_> {
     fn announce(&mut self) {
