@@ -1,5 +1,3 @@
-# SC2337 (shellcheck 0.12) flags `cmd | grep -q` under pipefail: grep can exit
-# before cmd writes everything, and cmd's SIGPIPE then fails the pipe. Every
-# such pipe here is a yes/no check on a log, a dump or a short string, where
-# that race does not change the answer.
+# SC2337 (shellcheck 0.12): `cmd | grep -q` under pipefail can fail by SIGPIPE.
+# Off until the log-tail checks in scripts/scenarios move to `< <(cmd)` (#2327).
 disable=SC2337
