@@ -184,7 +184,7 @@ fn a_typed_key_beats_a_staged_clear() {
         let description = form::describe();
         let patch = AiDraft::drawn(
             &description,
-            serde_json::json!({ "director_api_key": "sk-typed-after-clear", "clear_key": true }),
+            serde_json::json!({ "director_api_key": "sk-typed-after-clear", "clear_key": true }), // pragma: allowlist secret
         )
         .patch(&view)
         .expect("a typed key is dirty");
