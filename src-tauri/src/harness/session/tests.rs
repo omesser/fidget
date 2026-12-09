@@ -2029,7 +2029,7 @@ fn scenario_asking_fixture_asks_for_permission() {
 }
 
 /// Each ask, form and plan row, and the Chats out of A's and B's that
-/// `main.rs` draws it in.
+/// `chat.rs` draws it in.
 fn chat_rows(row: &Forwarded) -> Option<(String, Vec<&'static str>)> {
     let (row, owner) = match row {
         Forwarded::Ask { owner, ask } => (

@@ -1,7 +1,6 @@
 use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::Ordering;
-use std::sync::mpsc;
-use std::sync::{Arc, Mutex};
+use std::sync::{mpsc, Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -20,30 +19,35 @@ use fidget_core::overlay::{
 use fidget_core::possession::{digit_animations, Intent};
 use fidget_core::quick_message::speaking_for;
 use fidget_core::roster::{InstanceId, Roster};
-use fidget_core::scheduler;
 use fidget_core::sensing::{Activity, DesktopSense, SystemClock};
 use fidget_core::snapshot::SnapshotAssembler;
-use fidget_core::speech;
 use fidget_core::visibility::{fullscreen_displays, Change, Desktop, HideRules};
 use fidget_core::window_source::{Rect, WindowSource};
+use fidget_core::{scheduler, speech};
 use tauri::{Emitter, Manager};
 
+use super::chat::{
+    behavior_names_of, cancelled_caret, chat_status, close_chat, emit_chat_notice, open_chat,
+    personality_of, push_chat_opening, push_chat_openings, ChatMsg, ChatReply, ChatStatusPush,
+};
 use super::chat_surface::{CHAT_APPEARANCE_EVENT, CHAT_EVENT, CHAT_STATUS_EVENT, CHAT_UI_EVENT};
-use super::session_log;
+use super::instances::{publish_instances, remember_instances, sprite_width, switch_instance};
+use super::menu_action::{
+    apply_menu_action, bring_roster_off_fullscreen, describe_menu, menu_caffeinate, quit_now,
+    set_away, set_do_not_disturb, MenuEffect,
+};
+use super::overlay_window::{
+    apply_keyboard_flips, hover_delay_ms, note_caffeinate_view, overlay_request_focus,
+    place_overlays, tracing_cadence,
+};
 use super::settings::{ChatAppearance, SettingsOp};
 use super::{
-    apply_keyboard_flips, apply_menu_action, bring_roster_off_fullscreen, cancelled_caret,
-    chat_label, chat_status, close_chat, completer, describe_menu, dev_flags, harness, mcp_http,
-    mcp_resources, menu, menu_caffeinate, model, note_caffeinate_view, note_happened, open_chat,
-    overlay_label, overlay_request_focus, paced, place_overlays, platform, possession,
-    publish_instances, push_chat_opening, push_chat_openings, quit_now, remember_instances,
-    spawn_live, sprite_width, switch_instance, tray, ChatMsg, ChatReply, ChatStatusPush,
-    DirectorRun, Drawn, FrameExtras, InstanceState, MenuChannel, MenuEffect, MenuHold, MenuSignal,
-    Placed, Placement, QuickMessageAside, SpritePlacement, Traced, TrayHandle, WorkArea,
-    ENGINE_TICK, FRAME_EVENT, MENU_HOLD_TIMEOUT, SENSE_INTERVAL,
+    caffeinate_frame, chat_label, completer, dev_flags, harness, mcp_http, mcp_resources, menu,
+    model, overlay_label, paced, platform, possession, session_log, spawn_live, tray, DirectorRun,
+    Drawn, FrameExtras, InstanceState, MenuChannel, MenuHold, MenuSignal, Placed, Placement,
+    QuickMessageAside, SpritePlacement, Traced, TrayHandle, WorkArea, ENGINE_TICK, FRAME_EVENT,
+    MENU_HOLD_TIMEOUT, SENSE_INTERVAL,
 };
-use super::{caffeinate_frame, emit_chat_notice};
-use super::{set_away, set_do_not_disturb};
 
 /// How long an overlay may go without being told anything.
 /// A webview that begins listening mid-silence hears nothing until the sprite
@@ -482,7 +486,7 @@ pub(crate) fn run_frame_loop(
         let mut ticks: u32 = 0;
         // Counted apart from `frame:` lines, so the tick rate can be read with
         // FIDGET_TRACE_FRAMES off and its per-tick print ruled out as the cause.
-        let counting_ticks = crate::tracing_cadence();
+        let counting_ticks = tracing_cadence();
 
         if dev_flags::TRACE_BUBBLE.is_on() {
             let dnd = settings
@@ -1210,7 +1214,7 @@ pub(crate) fn run_frame_loop(
                             let _ = app.emit_to(
                                 chat_label(&wake.instance),
                                 CHAT_EVENT,
-                                super::ChatReply {
+                                ChatReply {
                                     said: Some(wake.dialogue),
                                     busy: false,
                                     reacting_to: Some(director::unprompted_ai()),
@@ -1943,7 +1947,7 @@ pub(crate) fn run_frame_loop(
                         let _ = app.emit_to(
                             chat_label(&live.id),
                             CHAT_EVENT,
-                            super::ChatReply {
+                            ChatReply {
                                 said: Some(line),
                                 busy: false,
                                 reacting_to: None,
@@ -2764,7 +2768,7 @@ pub(crate) fn run_frame_loop(
                     visible: presence.visible,
                     fade_ms: presence.fade_ms,
                     sound: sound_allowed,
-                    hover_delay_ms: crate::hover_delay_ms(),
+                    hover_delay_ms: hover_delay_ms(),
                     do_not_disturb,
                     aside,
                     chat_ui: &chat_ui,
@@ -3624,7 +3628,7 @@ fn answer_tool_call<'c>(
             };
             InstanceInfo {
                 app_instructions: director::app_instructions(
-                    super::behavior_names_of(characters, instance),
+                    behavior_names_of(characters, instance),
                     blank,
                     // Only a Harness can call this tool, and it has tools.
                     true,
@@ -3632,7 +3636,7 @@ fn answer_tool_call<'c>(
                 ),
                 personality_prompt: match blank {
                     true => String::new(),
-                    false => super::personality_of(characters, instance),
+                    false => personality_of(characters, instance),
                 },
                 instance_prompt: instance.prompt().to_string(),
                 id,
@@ -3754,6 +3758,15 @@ fn streamed_line(line: String) -> BehaviorProposal {
     }
 }
 
+/// Record what just happened, unless a typed line is still waiting.
+/// `happened` is one slot: a Poke between a line arriving and the wake
+/// would replace the question and answer one nobody asked.
+fn note_happened(happened: &mut Happened, what: Happened) {
+    if !matches!(happened, Happened::Chat(_)) {
+        *happened = what;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3766,6 +3779,29 @@ mod tests {
     use fidget_core::window_source::{Capabilities, WorldGeometry};
     use serde_json::json;
     use std::collections::BTreeMap;
+
+    /// Losing a line that is waiting in `happened` would answer a question
+    /// the user never asked and drop the one they are waiting on.
+    #[test]
+    fn a_waiting_typed_line_survives_everything_else_that_happens() {
+        let mut happened = Happened::Chat("what are you standing on?".to_string());
+        note_happened(&mut happened, Happened::Poke);
+        note_happened(&mut happened, Happened::Perch);
+
+        assert_eq!(
+            happened,
+            Happened::Chat("what are you standing on?".to_string())
+        );
+    }
+
+    #[test]
+    fn with_nothing_waiting_the_latest_moment_wins() {
+        let mut happened = Happened::Proactive;
+        note_happened(&mut happened, Happened::Poke);
+        note_happened(&mut happened, Happened::Throw);
+
+        assert_eq!(happened, Happened::Throw);
+    }
 
     #[test]
     fn the_first_run_tour_is_onboarding_talk_with_no_behavior() {

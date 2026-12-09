@@ -1520,7 +1520,7 @@ pub(super) fn surface_tick(session: &Arc<Session>) -> (Duration, Vec<SignIn>) {
     // which asks for the buttons itself.
     SIGN_IN_SESSION.with(|slot| *slot.borrow_mut() = Some(Arc::clone(session)));
     let _clear = Clear;
-    let opening = crate::chat_opening_layers(
+    let opening = crate::chat::chat_opening_layers(
         roster.get(&id).expect("still there"),
         &crate::model::DirectorInspect {
             enabled: true,
