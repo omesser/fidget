@@ -5,7 +5,7 @@
     python3 scripts/make-landing-page.py --self-check
 
 A Generated page under ADR-0038. The headline, opening paragraph, feature list,
-How It Works labels, Harness names, install notes, FAQ and opening hero video
+How it works labels, Harness names, install notes, FAQ and opening hero video
 are read from README.md;
 the cast, count and sprites are read from Character Manifests. The page shell
 is website/landing.html, with double-brace slots this script fills. A
@@ -20,7 +20,7 @@ carries up to three lines from that release file's body: the bold title of each
 of the first three bullets under a `## Highlights` heading. A release without one
 shows no strip — GitHub's own notes for it are commit subjects and "by @author in
 <pull request>", which read as housekeeping to a visitor — and so does a release
-file with no tag. The macOS Homebrew line is read from the Get It section fenced
+file with no tag. The macOS Homebrew line is read from the Get it section fenced
 command, and claims nothing when there is none.
 
 The "Live Playground" desk plays the hero until a visitor picks another
@@ -69,7 +69,7 @@ HERO = "buddy-bot"
 # The twist toy's lines; its prompts come from the README's Instance Prompt table.
 TWISTS = ROOT / "website" / "twists.json"
 # What the README's Instance Prompt setup list names, so the page's small print stays true.
-TWIST_SETUP = ("[Harness]", "Model API", "**Window and application names** consent")
+TWIST_SETUP = ("[Harness]", "Model API", "**Window and application names**")
 # The small print under a prompt that names no setup of its own in twists.json.
 TWIST_NEEDS = "Works with any attached model."
 # The small print under the twist toy.
@@ -83,7 +83,7 @@ RELEASES = f"{REPO}/releases"
 DOWNLOADS = (("macos", "_aarch64.dmg"), ("windows", "-setup.exe"), ("linux", ".AppImage"))
 COUNT = ("No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight",
          "Nine", "Ten", "Eleven", "Twelve")
-# README `- **Name:** caption` → slot suffix. Extras are Malformed. "Your fidget"
+# README `- **Name.** caption` → slot suffix. Extras are Malformed. "Your fidget"
 # is the sink the lanes feed: a name, no caption.
 HOW_NODES = {
     "Frame loop": "frame_loop",
@@ -206,7 +206,7 @@ def sentence(lines, needle):
         for said in re.split(r"(?<=[.!?:])\s+", paragraph):
             if needle in said:
                 return said
-    raise Malformed(f"README.md Get It says nothing containing {needle!r}")
+    raise Malformed(f"README.md Get it says nothing containing {needle!r}")
 
 
 def inline(markdown):
@@ -239,28 +239,28 @@ def read_readme(text):
         raise Malformed("README.md has no paragraph under its H1")
 
     features = []
-    for line in section(found, "What It Does"):
-        bullet = re.match(r"- \*\*(.+?):\*\* (.+)", line)
+    for line in section(found, "What it does"):
+        bullet = re.match(r"- \*\*(.+?)[:.]\*\* (.+)", line)
         if bullet:
             features.append((bullet.group(1), bullet.group(2)))
     if not features:
-        raise Malformed("README.md What It Does lists no `- **Feature:** text` bullets")
+        raise Malformed("README.md What it does lists no `- **Feature.** text` bullets")
 
     harnesses = re.findall(
         r"<tr>\s*<td[^>]*>(?:(?!</td>).)*?<code>([^<]+)</code>\s*</td>",
-        "\n".join(section(found, "Harness Support")),
+        "\n".join(section(found, "Harness support")),
         re.S,
     )
     if not harnesses:
-        raise Malformed("README.md Harness Support names no Harness")
+        raise Malformed("README.md Harness support names no Harness")
 
-    get_it = section(found, "Get It")
-    opening = text.split("## What It Does", 1)[0]
+    get_it = section(found, "Get it")
+    opening = text.split("## What it does", 1)[0]
     video = ATTACHMENT.search(opening)
     # sections() drops code fences, so the command is read from the raw text;
     # an absent command renders nothing, since the page cannot claim what the
     # README does not.
-    get_it_only = text.split("## Get It", 1)[1].split("\n## ", 1)[0]
+    get_it_only = text.split("## Get it", 1)[1].split("\n## ", 1)[0]
     brew = re.search(r"^brew install --cask \S+$", get_it_only, re.M)
     return {
         "video": video and video.group(1),
@@ -268,7 +268,7 @@ def read_readme(text):
         "lede": lede[0],
         "features": features,
         "harnesses": harnesses,
-        "notes": [sentence(get_it, "not signed"), sentence(get_it, "works offline")],
+        "notes": [sentence(get_it, "signed yet"), sentence(get_it, "works offline")],
         "brew": brew.group(0) if brew else "",
         "how": read_how(text, found),
         "faq": read_faq(found),
@@ -277,21 +277,21 @@ def read_readme(text):
 
 
 def instance_prompts(text):
-    """The Give It an Instance Prompt table's prompts, word for word.
+    """The Give it an Instance Prompt table's prompts, word for word.
 
     The page's small print names the setup the README says the examples
     need, so the build stops when the README stops asking for it.
     """
-    if "### Give It an Instance Prompt" not in text:
-        raise Malformed("README.md has no 'Give It an Instance Prompt' section")
-    body = re.split(r"^#{1,3} ", text.split("### Give It an Instance Prompt", 1)[1], maxsplit=1, flags=re.M)[0]
+    if "### Give it an Instance Prompt" not in text:
+        raise Malformed("README.md has no 'Give it an Instance Prompt' section")
+    body = re.split(r"^#{1,3} ", text.split("### Give it an Instance Prompt", 1)[1], maxsplit=1, flags=re.M)[0]
     for needed in TWIST_SETUP:
         if needed not in body:
-            raise Malformed(f"README.md Give It an Instance Prompt no longer asks for {needed!r}, "
+            raise Malformed(f"README.md Give it an Instance Prompt no longer asks for {needed!r}, "
                             "which the page's small print names")
     prompts = re.findall(r"^\| `([^`]+)` \|", body, re.M)
     if not prompts:
-        raise Malformed("README.md Give It an Instance Prompt has no `prompt` rows")
+        raise Malformed("README.md Give it an Instance Prompt has no `prompt` rows")
     return prompts
 
 
@@ -322,15 +322,15 @@ def read_faq(found):
 
 
 def read_how(text, found):
-    """How It Works as lanes, nodes, mermaid, and wake sample, or Malformed.
+    """How it works as lanes, nodes, mermaid, and wake sample, or Malformed.
 
     Bullets and lane titles come from sections(); fences are read from the raw
-    slice because sections() drops them, the same way Get It reads brew.
+    slice because sections() drops them, the same way Get it reads brew.
     """
-    body = section(found, "How It Works")
+    body = section(found, "How it works")
     paras = paragraphs(body)
     if len(paras) < 2:
-        raise Malformed("README.md How It Works has no opening paragraph and sample lead-in")
+        raise Malformed("README.md How it works has no opening paragraph and sample lead-in")
 
     lanes = {}
     for line in body:
@@ -340,36 +340,36 @@ def read_how(text, found):
             lanes[HOW_LANES[title]] = title
     for title, suffix in HOW_LANES.items():
         if suffix not in lanes:
-            raise Malformed(f"README.md How It Works is missing lane {title!r}")
+            raise Malformed(f"README.md How it works is missing lane {title!r}")
 
     nodes = {}
     for line in body:
-        bullet = re.match(r"- \*\*(.+?):\*\* (.+)", line)
+        bullet = re.match(r"- \*\*(.+?)[:.]\*\* (.+)", line)
         if not bullet:
             continue
         name, caption = bullet.group(1), bullet.group(2)
         if name not in HOW_NODES:
-            raise Malformed(f"README.md How It Works has unknown bullet {name!r}")
+            raise Malformed(f"README.md How it works has unknown bullet {name!r}")
         if name == "Your fidget":
-            raise Malformed("README.md How It Works must not caption Your fidget")
+            raise Malformed("README.md How it works must not caption Your fidget")
         nodes[HOW_NODES[name]] = caption
     for name, slot in HOW_NODES.items():
         if slot == "fidget":
             nodes[slot] = ""
             continue
         if slot not in nodes:
-            raise Malformed(f"README.md How It Works is missing bullet {name!r}")
+            raise Malformed(f"README.md How it works is missing bullet {name!r}")
 
-    how_only = text.split("## How It Works", 1)[1].split("\n## ", 1)[0]
+    how_only = text.split("## How it works", 1)[1].split("\n## ", 1)[0]
     fences = re.findall(r"```(\w*)\n(.*?)```", how_only, re.S)
     if len(fences) != 2 or {lang for lang, _ in fences} != {"mermaid", "text"}:
-        raise Malformed("README.md How It Works allows only a mermaid fence and one text sample")
+        raise Malformed("README.md How it works allows only a mermaid fence and one text sample")
     found_fences = {lang: body for lang, body in fences}
     # The lead-in is the paragraph the sample introduces: the last one before
     # the text fence, and a colon is what a lead-in ends with.
     lead = paragraphs(how_only.split("```text", 1)[0].splitlines())[-1]
     if not lead.endswith(":"):
-        raise Malformed("README.md How It Works puts no lead-in before its wake sample")
+        raise Malformed("README.md How it works puts no lead-in before its wake sample")
     return {
         "sub": paras[0],
         "wake_lead": lead,
@@ -432,7 +432,7 @@ def how_slots(how, shell):
                 if how["nodes"][slot].rstrip(".") not in how["mermaid"]]
     if missing:
         raise Malformed(
-            "README.md How It Works mermaid does not name "
+            "README.md How it works mermaid does not name "
             + ", ".join(repr(item) for item in missing)
         )
     slots = {
@@ -1038,18 +1038,18 @@ def self_check():
     assert "no H1" in (fails(headless) or ""), "a README with no H1 built a page"
     assert "no H1" in (fails("```sh\n# a shell comment\n```\n" + headless) or ""), \
         "a `#` line inside a code fence became the headline"
-    assert fails(readme.replace("## What It Does", "## What It Is")), \
-        "a README with no What It Does section built a page"
-    assert "How It Works" in (fails(readme.replace("## How It Works", "## How It Happens")) or ""), \
-        "a README with no How It Works section built a page"
-    assert fails(readme.replace("- **Director:** Wakes now and then and decides what's next.\n", "")), \
-        "a README that drops a How It Works bullet built a page"
-    assert fails(readme.replace('|"attach over ACP on stdio"|', '|"stdio"|')), \
+    assert fails(readme.replace("## What it does", "## What it is")), \
+        "a README with no What it does section built a page"
+    assert "How it works" in (fails(readme.replace("## How it works", "## How it happens")) or ""), \
+        "a README with no How it works section built a page"
+    assert fails(readme.replace("- **Director.** Wakes up every so often and decides what to do next.\n", "")), \
+        "a README that drops a How it works bullet built a page"
+    assert fails(readme.replace('|"Fidget attaches to your agent over ACP on stdio"|', '|"stdio"|')), \
         "a mermaid that drops the ACP caption built a page"
     assert fails(readme.replace("```text\n", "```json\n")), \
-        "a How It Works slice with no text sample built a page"
+        "a How it works slice with no text sample built a page"
     assert fails(readme.replace("```mermaid", "```")), \
-        "a fence-poor How It Works built a page"
+        "a fence-poor How it works built a page"
     assert fails(readme.replace("<code>", "<kbd>")), "a Harness table with no names built a page"
     assert "FAQ" in (fails(readme.replace("## FAQ", "## Asked Often")) or ""), \
         "a README with no FAQ section built a page"
@@ -1088,24 +1088,25 @@ def self_check():
     assert "claude" in words["harnesses"] and "anything else" not in words["harnesses"]
     assert 5 <= len(words["faq"]) <= 10, f"the README FAQ asks {len(words['faq'])} questions, not 5 to 10"
     how = words["how"]
-    assert how["sub"] == "A pet first. The AI is the part that makes it someone."
+    assert how["sub"] == ("Fidget is a pet first. Everything it does on screen runs on your machine, with no AI. "
+                          "Connect an AI, and it can talk and decide what to do next.")
     assert how["lanes"]["always"] == "Always on. No AI needed."
     assert how["lanes"]["director"] == "Optional: the Director"
     assert how["nodes"]["fidget"] == ""
-    assert how["nodes"]["frame_loop"] == "Walks, falls, lands, perches. Every frame, on your machine."
-    assert how["nodes"]["you"] == "Poke, throw, drag, summon."
-    assert how["nodes"]["personality"] == "Who it is. A plain text file."
-    assert how["nodes"]["instance_prompt"] == "Your own twist, on top."
-    assert how["nodes"]["window_titles"] == "Only if you say yes. Never pixels."
-    assert how["nodes"]["director"] == "Wakes now and then and decides what's next."
-    assert how["nodes"]["behavior"] == "nap, prowl, patrol…"
-    assert how["nodes"]["line"] == "in character."
-    assert how["nodes"]["your_agent"] == "Attach the one you already use. It can talk and use tools."
-    assert how["nodes"]["acp"] == "attach over ACP on stdio."
-    assert how["nodes"]["mcp"] == "the Harness calls back over MCP."
-    assert how["wake_lead"] == "A sample of an opening wake and a later follow-up, not a live dump:"
-    assert fails(readme.replace("A sample of an opening wake and a later follow-up, not a live dump:", "")), \
-        "a How It Works with no sample lead-in built a page"
+    assert how["nodes"]["frame_loop"] == "Walking, falling, landing, and perching, every frame, on your machine."
+    assert how["nodes"]["you"] == "Poke, throw, drag, and summon."
+    assert how["nodes"]["personality"] == "Who the character is, in a plain-text file."
+    assert how["nodes"]["instance_prompt"] == "Your own instructions, added on top."
+    assert how["nodes"]["window_titles"] == "Only if you allow it. Never pixels."
+    assert how["nodes"]["director"] == "Wakes up every so often and decides what to do next."
+    assert how["nodes"]["behavior"] == "Nap, prowl, patrol, and so on."
+    assert how["nodes"]["line"] == "Something it says, in character."
+    assert how["nodes"]["your_agent"] == "The AI agent you already use. Attach it, and your fidget can talk and use tools."
+    assert how["nodes"]["acp"] == "Fidget attaches to your agent over ACP on stdio."
+    assert how["nodes"]["mcp"] == "Your agent calls back into Fidget over MCP."
+    assert how["wake_lead"] == "Here's a made-up example of what the Director sees on its first wake and on a later one:"
+    assert fails(readme.replace("Here's a made-up example of what the Director sees on its first wake and on a later one:", "")), \
+        "a How it works with no sample lead-in built a page"
     dim = list(re.finditer(r"([^{]*)\[data-light\][^{]*\{[^}]*opacity[^}]*\}", shell))
     assert dim, "the shell has no [data-light] opacity rule"
     assert all(".how.how-motion" in m.group(1) for m in dim), \
@@ -1115,15 +1116,15 @@ def self_check():
     attachment = "https://github.com/user-attachments/assets/0a1b2c3d-4e5f-6789-abcd-ef0123456789"
     readme_without_attachments = ATTACHMENT.sub("", readme)
     opening_video = readme_without_attachments.replace(
-        "## What It Does", f"{attachment}\n\n## What It Does")
+        "## What it does", f"{attachment}\n\n## What it does")
     showcase_video = readme_without_attachments.replace(
         "## Characters", f"## Characters\n\n{attachment}")
     assert read_readme(opening_video)["video"] == attachment, \
         "an opening attachment stopped becoming the website hero video"
     assert read_readme(showcase_video)["video"] is None, \
         "a Character showcase attachment became the website hero video"
-    fenced = sections("## Get It\nClone and run:\n\n```sh\ncargo run\n```\n\nIt works offline.\n")
-    assert sentence(fenced["Get It"], "offline") \
+    fenced = sections("## Get it\nClone and run:\n\n```sh\ncargo run\n```\n\nIt works offline.\n")
+    assert sentence(fenced["Get it"], "offline") \
         == "It works offline.", "an install note ran across a code fence into the paragraph before it"
     greets = {"animations": {"react": {}, "talk": {}}, "behaviors": {"greet": {"play": ["talk"]}}}
     assert gesture_names(greets) == ["react"], "a greet that only talks became the hover gesture"
@@ -1203,16 +1204,16 @@ def self_check():
             assert name in page, f"{name} did not reach the page"
         for title in HOW_LANES:
             assert title in page, f"{title} did not reach the page"
-        assert "attach over ACP on stdio" in page and "the Harness calls back over MCP" in page
+        assert "Fidget attaches to your agent over ACP on stdio" in page and "Your agent calls back into Fidget over MCP" in page
         assert "Opening wake" in page
-        assert "not a live dump" in page, "the wake sample lost its sample lead-in"
+        assert "made-up example" in page, "the wake sample lost its sample lead-in"
         labels = re.findall(r'aria-label="([^"]*)"', page)
         assert ("Always on. No AI needed. Frame loop, You, Your fidget" in labels
                 and any(label.startswith("Optional: the Director.")
                         and label.endswith("ACP, MCP, Your fidget") for label in labels)
                 and '<dt>Your fidget</dt>' not in page), \
             "the picture's labels lost the sink or the sheet kept an empty term"
-        assert "A pet first. The AI is the part that makes it someone." in page
+        assert "Fidget is a pet first." in page
         assert not re.search(r"<script[^>]*mermaid", page) and 'class="mermaid"' not in page
         assert "Six characters ship with Fidget" in page, "the cast count is not the package count"
         assert "<figcaption>Solo</figcaption>" in page
@@ -1396,7 +1397,7 @@ def self_check():
         (lambda d: d["prompts"][2].pop("wake"), "no wake"),
     ):
         assert wanted in (twist_fails(change) or ""), f"a broken twists.json passed, wanting {wanted!r}"
-    unset = readme.replace("**Window and application names** consent", "**Window names** setting")
+    unset = readme.replace("**Window and application names**", "**Window names**")
     assert "no longer asks for" in (twist_fails(lambda d: None, unset) or ""), \
         "a README that dropped the consent kept the page's small print"
 

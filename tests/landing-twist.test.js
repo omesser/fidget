@@ -14,7 +14,7 @@ import { tempDir } from "./temp-path.js";
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const TWISTS = JSON.parse(readFileSync(join(ROOT, "website", "twists.json"), "utf8"));
 const README = readFileSync(join(ROOT, "README.md"), "utf8");
-const PROMPTS = [...README.split("### Give It an Instance Prompt")[1].split("\n## ")[0]
+const PROMPTS = [...README.split("### Give it an Instance Prompt")[1].split("\n## ")[0]
   .matchAll(/^\| `([^`]+)` \|/gm)].map((row) => row[1]);
 const ANY_MODEL = "Works with any attached model.";
 const CONSENT = "Needs window names consent.";

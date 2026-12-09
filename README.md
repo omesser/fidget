@@ -260,8 +260,8 @@ flowchart LR
   end
   D -- "A Behavior" --> Y
   D -- "A line" --> Y
-  H["Your agent"] -.->|"attach over ACP on stdio"| D
-  D -.->|"the Harness calls back over MCP"| H
+  H["Your agent"] -.->|"Fidget attaches to your agent over ACP on stdio"| D
+  D -.->|"Your agent calls back into Fidget over MCP"| H
 ```
 
 ### Always on. No AI needed.
