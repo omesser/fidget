@@ -7,7 +7,7 @@ use super::launch::{
 };
 use super::process::{owned_interrupt, probe_launcher, ProbeOutcome};
 use super::stream::{exited, not_authenticated, not_installed, note_event, wake_kind};
-use super::{turn_timeout, HarnessInspect, AUTH_RETRY, LOST, REAP};
+use super::{turn_timeout, HarnessInspect, AUTH_RETRY, LOST};
 use crate::acp_wire::{
     ElicitationAnswer, ElicitationForm, Handshake, McpChoice, OpenError, PermissionAsk, PlanStep,
     Replayed, SignIn, SpawnError, TurnError, Wire,
@@ -53,6 +53,9 @@ const EFFORT_REJECTED: &str = "reasoning effort: ";
 /// Shell writes that line frames after the turn ended, so this only has to
 /// outlast one frame. Being wrong mislabels one wake and does not leak.
 const WITHDRAWAL_GRACE: Duration = Duration::from_secs(30);
+
+/// How long shutdown waits for the child to be reaped before saying so.
+const REAP: Duration = Duration::from_secs(2);
 
 /// The stop reason a cancelled turn comes back with. A turn the Completer gave
 /// up waiting on is `TurnError::Timeout` instead, so this reason on a turn is

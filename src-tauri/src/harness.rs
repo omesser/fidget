@@ -118,9 +118,6 @@ pub struct HarnessInspect {
     pub not_applied: Vec<NotAppliedNotice>,
 }
 
-/// How long shutdown waits for the child to be reaped before saying so.
-const REAP: Duration = Duration::from_secs(2);
-
 #[cfg(test)]
 static FAIL_SWITCH_SPAWN: AtomicBool = AtomicBool::new(false);
 
