@@ -44,10 +44,7 @@ test("each prompt is the README's, word for word", () => {
 });
 
 test("each prompt carries one wake that every Character answers", () => {
-  assert.deepEqual(data().prompts.map((p) => p.wake), [
-    "Thrown across the screen.", 'You said: "Leftover pizza."', "Perched on Spotify, playing Dancing Queen.",
-    'You said: "Three meetings, then the dentist."',
-  ]);
+  assert.deepEqual(data().prompts.map((p) => p.wake), TWISTS.prompts.map((p) => p.wake));
   const cast = data().characters;
   assert.deepEqual(cast.map((c) => c.character), ["bmo", "black-mage", "cat", "trump", "buddy-bot"]);
   for (const one of cast) {

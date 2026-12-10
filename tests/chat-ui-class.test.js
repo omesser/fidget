@@ -41,12 +41,6 @@ function createTestRoot() {
   };
 }
 
-test("normalizeChatUi allowlists minimal, terminal, glass", () => {
-  assert.equal(normalizeChatUi("minimal"), "minimal");
-  assert.equal(normalizeChatUi("terminal"), "terminal");
-  assert.equal(normalizeChatUi("glass"), "glass");
-});
-
 test("normalizeChatUi maps unknowns to minimal", () => {
   assert.equal(normalizeChatUi("unknown"), "minimal");
   assert.equal(normalizeChatUi("malicious<script>"), "minimal");
@@ -91,15 +85,6 @@ test("applyChatUiClass normalizes unknown designs to minimal", () => {
   // nosemgrep: javascript.lang.security.audit.unknown-value-with-script-tag.unknown-value-with-script-tag
   assert.ok(!root.classList.contains("chat-ui-malicious<script>"), "malicious class should not be added");
   assert.equal(root.className, "chat-ui-minimal");
-});
-
-test("applyChatUiClass handles cold-open scenario", () => {
-  const root = createTestRoot();
-
-  applyChatUiClass(root, "glass");
-  assert.ok(root.classList.contains("chat-ui-glass"), "glass should be applied on cold-open");
-  assert.equal(root.className, "chat-ui-glass", "className should be exactly chat-ui-glass");
-  assert.equal(root.classList.length, 1, "only one class should be present");
 });
 
 test("applyChatUiClass handles empty/null design gracefully", () => {

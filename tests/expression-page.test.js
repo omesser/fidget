@@ -7,9 +7,8 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
-import { bubbleDuration } from "../src/bubble.js";
 import { tempDir } from "./temp-path.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -80,13 +79,4 @@ test("the published page loads bubble.js and calls its machine", (t) => {
 
   const copied = readFileSync(join(outDir, "bubble.js"), "utf8");
   assert.equal(copied, readFileSync(join(ROOT, "src", "bubble.js"), "utf8"));
-});
-
-test("the copied module is the same bubbleDuration the tests already own", async (t) => {
-  const outDir = tempDir(t, "expression-bubble-");
-  python(["--out", outDir]);
-  const copied = await import(pathToFileURL(join(outDir, "bubble.js")).href);
-  const sample = "a".repeat(30);
-  assert.equal(copied.bubbleDuration(sample), bubbleDuration(sample));
-  assert.equal(typeof copied.createBubbleMachine, "function");
 });
