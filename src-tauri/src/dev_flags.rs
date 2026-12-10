@@ -190,7 +190,7 @@ pub(crate) fn test_vars() -> Vec<&'static str> {
             harness::TURN_TIMEOUT_SECS,
             harness::MCP_BIN,
             harness::CWD,
-            crate::HOVER_DELAY_MS_VAR,
+            crate::overlay_window::HOVER_DELAY_MS_VAR,
         ])
         .collect()
 }
@@ -249,10 +249,13 @@ pub fn seed(settings: &Settings) {
         Ordering::Relaxed,
     );
     HOVER_DELAY_MS.store(
-        model::env_or_file(crate::HOVER_DELAY_MS_VAR, &settings.hover_delay_ms)
-            .trim()
-            .parse()
-            .unwrap_or(0),
+        model::env_or_file(
+            crate::overlay_window::HOVER_DELAY_MS_VAR,
+            &settings.hover_delay_ms,
+        )
+        .trim()
+        .parse()
+        .unwrap_or(0),
         Ordering::Relaxed,
     );
     *REASONING_EFFORT
@@ -471,7 +474,7 @@ mod tests {
             env_value: "/tmp/from-the-env",
         },
         Precedence {
-            var: crate::HOVER_DELAY_MS_VAR,
+            var: crate::overlay_window::HOVER_DELAY_MS_VAR,
             set_file: |v| Settings {
                 hover_delay_ms: v.to_string(),
                 ..Settings::default()

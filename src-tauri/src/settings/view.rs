@@ -180,7 +180,10 @@ fn variable_texts(settings: &Settings) -> HashMap<String, String> {
         ),
         (
             form::HOVER_DELAY_MS_ID.to_string(),
-            limit_in_force::<u64>(crate::HOVER_DELAY_MS_VAR, &settings.hover_delay_ms),
+            limit_in_force::<u64>(
+                crate::overlay_window::HOVER_DELAY_MS_VAR,
+                &settings.hover_delay_ms,
+            ),
         ),
     ])
 }

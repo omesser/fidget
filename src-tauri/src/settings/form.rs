@@ -1622,8 +1622,10 @@ fn development_sections(live: &Live) -> Vec<FormSection> {
         env_row_parts("MCP server binary", crate::harness::MCP_BIN);
     let (harness_cwd_label, harness_cwd_frozen, harness_cwd_status) =
         env_row_parts("Working directory", crate::harness::CWD);
-    let (hover_delay_label, hover_delay_frozen, hover_delay_status) =
-        env_row_parts("Hover delay, in milliseconds", crate::HOVER_DELAY_MS_VAR);
+    let (hover_delay_label, hover_delay_frozen, hover_delay_status) = env_row_parts(
+        "Hover delay, in milliseconds",
+        crate::overlay_window::HOVER_DELAY_MS_VAR,
+    );
 
     vec![
         FormSection {
@@ -1772,13 +1774,13 @@ fn development_sections(live: &Live) -> Vec<FormSection> {
             comment: Some("Also for development and testing. Leave empty for the default.".to_string()),
             disclosure: Some(format!(
                 "Hover delay: how long the pointer rests on the Character before the quick message opens. Leave empty for {} milliseconds (the default). A change applies to the next hover.",
-                crate::hover_delay_placeholder()
+                crate::overlay_window::hover_delay_placeholder()
             )),
             status: None,
             rows: vec![FormRow::TextField {
                 id: HOVER_DELAY_MS_ID.to_string(),
                 label: Some(hover_delay_label),
-                placeholder: crate::hover_delay_placeholder(),
+                placeholder: crate::overlay_window::hover_delay_placeholder(),
                 writes: TextField::HoverDelayMs,
                 frozen: hover_delay_frozen,
                 batched: false,
@@ -3451,9 +3453,9 @@ pub(crate) mod tests {
                 Some(TextField::HoverDelayMs)
             );
 
-            std::env::set_var(crate::HOVER_DELAY_MS_VAR, "300");
+            std::env::set_var(crate::overlay_window::HOVER_DELAY_MS_VAR, "300");
             let description = describe();
-            std::env::remove_var(crate::HOVER_DELAY_MS_VAR);
+            std::env::remove_var(crate::overlay_window::HOVER_DELAY_MS_VAR);
             assert_eq!(
                 hover_row(&description),
                 (

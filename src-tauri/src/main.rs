@@ -86,11 +86,6 @@ use menu_action::{
     quit_harness_on_interrupt, quit_now, CaffeinateToggle,
 };
 use overlay_window::{place_overlays, CaffeinateShown};
-// Still read as `crate::` paths by dev_flags.rs and the settings modules,
-// which #2311 splits; naming the module there would collide with that split.
-#[cfg(test)]
-use overlay_window::hover_delay_ms;
-use overlay_window::{hover_delay_placeholder, HOVER_DELAY_MS_VAR};
 use settings_window::{present_settings, restore_not_applied};
 
 use std::collections::{BTreeMap, HashMap, HashSet};
