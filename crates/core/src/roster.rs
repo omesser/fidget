@@ -116,6 +116,20 @@ impl Instance {
         }
     }
 
+    /// See `Engine::still_for`. A proposal waiting for the next tick is not still.
+    pub fn still_for(&self) -> Option<u32> {
+        if self.pending.is_some() {
+            None
+        } else {
+            self.engine.still_for()
+        }
+    }
+
+    /// See `Engine::coast`.
+    pub fn coast(&mut self, ms: u32) {
+        self.engine.coast(ms);
+    }
+
     /// Enqueue a BehaviorProposal to be applied on the next tick.
     pub fn enqueue(&mut self, proposal: BehaviorProposal) {
         self.pending = Some(proposal);

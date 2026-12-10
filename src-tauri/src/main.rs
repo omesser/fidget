@@ -39,6 +39,7 @@ mod content_mark;
 mod cursor_mcp;
 mod debug;
 mod dev_flags;
+mod doorbell;
 mod frame_loop;
 mod glass;
 mod harness;
@@ -1212,7 +1213,9 @@ fn main() {
             // decide what to put in `session/new`'s `mcpServers` and the
             // preflight thread can reach that within a tick of this line.
             let (mcp_tx, mcp_rx) = mpsc::channel();
+            let mcp_rx = doorbell::relay(mcp_rx); // a resting loop answers at once
             let (caffeinate_tx, caffeinate_rx) = mpsc::channel();
+            let caffeinate_rx = doorbell::relay(caffeinate_rx);
             app.manage(CaffeinateToggle(caffeinate_tx));
             app.manage(CaffeinateShown(Mutex::new(None)));
             mcp_resources::publish_excluded(&settings.excluded_applications);
@@ -1343,7 +1346,9 @@ fn main() {
             }
             let instance_rows = Arc::new(Mutex::new(Vec::new()));
             let (ops_tx, ops_rx) = mpsc::channel();
+            let ops_rx = doorbell::relay(ops_rx);
             let (chat_tx, chat_rx) = mpsc::channel();
+            let chat_rx = doorbell::relay(chat_rx);
             app.manage(ChatChannel(chat_tx));
             app.manage(SettingsState {
                 settings: Arc::clone(&settings),
@@ -1442,6 +1447,7 @@ fn main() {
             // menu is on screen, and the click arrives later on this channel.
             // The hook forwards ids to the frame loop, which knows the open menu.
             let (menu_sender, menu_receiver) = mpsc::channel();
+            let menu_receiver = doorbell::relay(menu_receiver);
             let hook_sender = menu_sender.clone();
             let quit_generation = Arc::new(AtomicU64::new(0));
             let live_quit = Arc::clone(&quit_generation);

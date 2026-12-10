@@ -192,7 +192,7 @@ mod tests {
             mode(&frame, true, false),
             ScheduleMode::Idle,
             "state-based check: grounded with no behavior → Idle.
-             frame_loop adds animation + sleep-accrual checks to stay Active."
+             frame_loop then sleeps to the Engine's rest deadline."
         );
     }
 
@@ -204,7 +204,7 @@ mod tests {
             mode(&frame, true, false),
             ScheduleMode::Idle,
             "state-based check: perched with no behavior → Idle.
-             frame_loop adds animation + sleep-accrual checks to stay Active."
+             frame_loop then sleeps to the Engine's rest deadline."
         );
     }
 

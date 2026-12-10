@@ -228,14 +228,18 @@ warm_up() { # <home> <log file>
   return 1
 }
 
-# True when the newest five frame lines all show the sprite resting: Grounded
-# or Perched, in one spot, on an idle loop. A gesture, a sit, or a walk is
-# still in motion even when the feet have not moved. The frame index may change.
+# True when the newest frame rests (Grounded or Perched, on an idle loop) and
+# the loop then slept to its next change (`rest:`), or five frames in a row rest
+# in one spot, for a sprite that keeps ticking. The frame index may change.
 sprite_at_rest() { # <log>
-  grep '^frame: ' "$1" 2> /dev/null | tail -5 | awk '
-    !/ (Grounded|Perched) / || !/ idle#[0-9]+($| )/ { bad = 1 }
-    { match($0, /sprite\(-?[0-9]+,-?[0-9]+\)/); at = substr($0, RSTART, RLENGTH); if (n++ && at != last) bad = 1; last = at }
-    END { exit (bad || n < 5) }'
+  grep -E '^(frame|rest): ' "$1" 2> /dev/null | tail -10 | awk '
+    /^rest: / { rested = ok; next }
+    {
+      ok = / (Grounded|Perched) / && / idle#[0-9]+($| )/; rested = 0
+      match($0, /sprite\(-?[0-9]+,-?[0-9]+\)/); at = substr($0, RSTART, RLENGTH)
+      run = (ok && at == last) ? run + 1 : ok; last = at
+    }
+    END { exit !(rested || run >= 5) }'
 }
 
 # A sprite can stand still for seconds without resting: a launch holds the spawn

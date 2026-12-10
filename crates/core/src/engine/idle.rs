@@ -1,7 +1,8 @@
 //! The own idle loop: gestures between loops, and when the sprite falls asleep.
 
-use super::{Engine, State, Verb, WorldSnapshot, DWELL_RADIUS, SLEEP_DWELL_MS};
+use super::{Engine, Point, State, Verb, WorldSnapshot, DWELL_RADIUS, SLEEP_DWELL_MS};
 use crate::character::{IdleBeat, Primitive};
+use crate::snapshot::MAX_ELAPSED_MS;
 
 /// Where the Engine's own idle is. `Off` for a Behavior's ordinary idle and
 /// for every other Animation.
@@ -36,6 +37,71 @@ pub(super) fn one_pass_ms(frames: u32, fps: u32) -> u32 {
 }
 
 impl Engine {
+    /// Milliseconds a resting sprite can go untouched before a tick would change
+    /// it: the next idle-gesture, the end of its pass, falling asleep or waking.
+    /// `None` while anything on it needs every tick. Art frames are not counted.
+    pub fn still_for(&self) -> Option<u32> {
+        let busy = self.velocity != Point::default()
+            || self.riding
+            || !self.playing.is_empty()
+            || self.playing_animation.is_some()
+            || self.possessed
+            || self.cursor_near
+            || self.feet_held
+            || self.poke_cooldown_ms > 0
+            || !self.moment_queue.is_empty()
+            || self.possession_cue.is_some()
+            || self.menu_held
+            || self.destination.is_some();
+        if busy {
+            return None;
+        }
+        if self.state == State::Asleep {
+            return Some(self.asleep_left_ms);
+        }
+        let idle = match &self.own_idle {
+            OwnIdle::Off => return None,
+            OwnIdle::Loop { gap_left_ms, .. } if !self.idle_gestures.is_empty() => *gap_left_ms,
+            OwnIdle::Loop { .. } => u32::MAX,
+            OwnIdle::Gesture { pass_ms, .. } => pass_ms.saturating_sub(self.animation_ms),
+        };
+        // Not yet rolled: the shortest limit the range allows.
+        let limit = self
+            .sleep_after_ms
+            .unwrap_or(self.sleep_after_s.0.saturating_mul(1000));
+        let until_sleep = limit.saturating_sub(self.awake_ms);
+        match self.state {
+            State::Grounded => Some(idle.min(until_sleep)),
+            // A Perch can start moving at any window-list read, and a ride
+            // needs the ticks from the first one.
+            State::Perched => Some(idle.min(until_sleep).min(MAX_ELAPSED_MS)),
+            _ => None,
+        }
+    }
+
+    /// Run the clocks of a rest across `ms` that no tick saw: a wait the frame
+    /// loop slept to `still_for`, past the slice a capped tick hands over. Does
+    /// nothing unless the sprite is resting.
+    pub fn coast(&mut self, ms: u32) {
+        if self.still_for().is_none() {
+            return;
+        }
+        match self.state {
+            State::Asleep => {
+                self.asleep_left_ms = self.asleep_left_ms.saturating_sub(ms);
+                self.animation_ms = self.animation_ms.saturating_add(ms);
+            }
+            State::Grounded | State::Perched => {
+                self.awake_ms = self.awake_ms.saturating_add(ms);
+                if self.state == State::Perched {
+                    self.perched_rest_ms = self.perched_rest_ms.saturating_add(ms);
+                }
+                self.advance_own_idle(ms);
+            }
+            _ => {}
+        }
+    }
+
     /// Inclusive seconds, as milliseconds. A fixed `[n, n]` is exactly `n`.
     pub(super) fn roll_seconds(&mut self, range: (u32, u32)) -> u32 {
         let (min, max) = range;

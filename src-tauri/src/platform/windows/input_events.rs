@@ -99,6 +99,7 @@ unsafe extern "system" fn heard(code: i32, wparam: WPARAM, lparam: LPARAM) -> LR
             if let Some(sender) = WAKE.get() {
                 let _ = sender.try_send(());
             }
+            crate::doorbell::ring();
         }
     }
     // SAFETY: a null hook handle asks for the next proc. Swallowing the
