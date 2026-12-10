@@ -40,6 +40,7 @@ workflows:
     '.github/workflows/secret-scanning.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-python@v7.1.0'
+        - 'trufflesecurity/trufflehog@v3.100.1'
     '.github/workflows/security.yml':
         - 'actions/cache@v6.1.0'
         - 'actions/checkout@v7.0.1'
@@ -119,3 +120,8 @@ dependencies:
         commit: 'sha1-9426d40962ed5378910ee2e21d5f8c6fcbf2dd96'
         owner_id: 67116787
         repo_id: 344672439
+    'trufflesecurity/trufflehog@v3.100.1':
+        ref: 'v3.100.1'
+        commit: 'sha1-4ef51f69ca6347aaa76a5e64a87eac9c0c909f71'
+        owner_id: 79229934
+        repo_id: 77726177
