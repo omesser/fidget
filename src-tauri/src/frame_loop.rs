@@ -582,11 +582,13 @@ pub(crate) fn run_frame_loop(
                     let deadline =
                         rest_wait.map_or(quiet_deadline, |rest| rest.min(quiet_deadline));
                     // No motion listener (Wayland, Windows, macOS without Input
-                    // Monitoring): poll at 100ms within 48px of a sprite, else 1s,
-                    // so a drag is hit-tested where the button went down.
+                    // Monitoring): poll at 100ms during a rest or within 48px of a
+                    // sprite, else 1s, since click-through flips from this read.
                     let deadline = if input_events.is_some() {
                         deadline
-                    } else if cursor_near_sprite(last_cursor, &last_sprite_rects) {
+                    } else if rest_wait.is_some()
+                        || cursor_near_sprite(last_cursor, &last_sprite_rects)
+                    {
                         deadline.min(Duration::from_millis(100))
                     } else {
                         deadline.min(Duration::from_secs(1))
@@ -598,6 +600,11 @@ pub(crate) fn run_frame_loop(
                         eprintln!("rest: {}", deadline.as_millis());
                     }
                     doorbell::wait(deadline);
+                    // A ring per motion event would otherwise turn the loop at the
+                    // mouse's rate; no faster than an Active tick.
+                    thread::sleep(
+                        (turn_started + ENGINE_TICK).saturating_duration_since(Instant::now()),
+                    );
                 }
             }
 
@@ -2152,9 +2159,7 @@ pub(crate) fn run_frame_loop(
                     scheduler::mode(&frame, presence.visible, behavior_playing)
                         == scheduler::ScheduleMode::Active;
 
-                // A resting sprite waits for its next change: a new frame of its
-                // art, the next gesture, the end of a pass, or sleep. Anything
-                // this one tick carries needs the next tick too.
+                // Anything this one tick carries needs the next tick too.
                 let art_changes_in =
                     characters
                         .get(instance.character_name())

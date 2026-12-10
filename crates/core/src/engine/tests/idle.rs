@@ -219,10 +219,8 @@ fn a_sprite_coasted_across_its_rest_falls_asleep_and_wakes_on_time() {
         "the sleep deadline bounds the wait"
     );
 
-    let mut frame = coast_to_deadline(&mut engine);
-    while frame.state != State::Asleep {
-        frame = coast_to_deadline(&mut engine);
-    }
+    let asleep = (0..10).any(|_| coast_to_deadline(&mut engine).state == State::Asleep);
+    assert!(asleep, "asleep within a few rests");
     assert_eq!(
         engine.still_for(),
         Some(300_000),
