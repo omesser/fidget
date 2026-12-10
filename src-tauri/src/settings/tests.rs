@@ -642,7 +642,7 @@ fn the_hover_delay_round_trips_and_the_view_shows_the_env() {
         apply_with_store(&mut settings, &MemoryStore::new(), patch).unwrap();
         assert_eq!(settings.hover_delay_ms, "800");
         assert_eq!(
-            crate::hover_delay_ms(),
+            crate::overlay_window::hover_delay_ms(),
             800,
             "the overlay's next frame carries it"
         );
@@ -650,9 +650,9 @@ fn the_hover_delay_round_trips_and_the_view_shows_the_env() {
         let view = endpoint_view(&settings);
         assert_eq!(view.variable_texts[form::HOVER_DELAY_MS_ID], "800");
 
-        std::env::set_var(crate::HOVER_DELAY_MS_VAR, "300");
+        std::env::set_var(crate::overlay_window::HOVER_DELAY_MS_VAR, "300");
         let view = endpoint_view(&settings);
-        std::env::remove_var(crate::HOVER_DELAY_MS_VAR);
+        std::env::remove_var(crate::overlay_window::HOVER_DELAY_MS_VAR);
         assert_eq!(view.variable_texts[form::HOVER_DELAY_MS_ID], "300");
         dev_flags::seed(&Settings::default());
     });

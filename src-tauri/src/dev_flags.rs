@@ -8,6 +8,7 @@ use std::sync::Mutex;
 
 use crate::harness;
 use crate::model;
+use crate::overlay_window;
 use crate::settings::Settings;
 
 /// One boolean development switch and the variable that can own it.
@@ -190,7 +191,7 @@ pub(crate) fn test_vars() -> Vec<&'static str> {
             harness::TURN_TIMEOUT_SECS,
             harness::MCP_BIN,
             harness::CWD,
-            crate::HOVER_DELAY_MS_VAR,
+            overlay_window::HOVER_DELAY_MS_VAR,
         ])
         .collect()
 }
@@ -249,7 +250,7 @@ pub fn seed(settings: &Settings) {
         Ordering::Relaxed,
     );
     HOVER_DELAY_MS.store(
-        model::env_or_file(crate::HOVER_DELAY_MS_VAR, &settings.hover_delay_ms)
+        model::env_or_file(overlay_window::HOVER_DELAY_MS_VAR, &settings.hover_delay_ms)
             .trim()
             .parse()
             .unwrap_or(0),
@@ -471,7 +472,7 @@ mod tests {
             env_value: "/tmp/from-the-env",
         },
         Precedence {
-            var: crate::HOVER_DELAY_MS_VAR,
+            var: overlay_window::HOVER_DELAY_MS_VAR,
             set_file: |v| Settings {
                 hover_delay_ms: v.to_string(),
                 ..Settings::default()

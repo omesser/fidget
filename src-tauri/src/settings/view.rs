@@ -3,7 +3,7 @@
 
 use super::{caffeinate_flags, form, ChatAppearance, ModifierWords, Settings};
 use crate::consent::ConsentRow;
-use crate::{consent, dev_flags, model};
+use crate::{consent, dev_flags, model, overlay_window};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
@@ -180,7 +180,7 @@ fn variable_texts(settings: &Settings) -> HashMap<String, String> {
         ),
         (
             form::HOVER_DELAY_MS_ID.to_string(),
-            limit_in_force::<u64>(crate::HOVER_DELAY_MS_VAR, &settings.hover_delay_ms),
+            limit_in_force::<u64>(overlay_window::HOVER_DELAY_MS_VAR, &settings.hover_delay_ms),
         ),
     ])
 }
