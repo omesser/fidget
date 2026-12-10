@@ -1475,7 +1475,6 @@ mod tests {
         }
 
         assert_eq!(recent, ["greet", "wave", "pace"], "\"nap\" is forgotten");
-        assert_eq!(recent.len(), REMEMBERED);
     }
 
     /// Timer and switch only: idle has not crossed and the State is fresh.

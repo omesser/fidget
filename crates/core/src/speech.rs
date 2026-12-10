@@ -24,11 +24,6 @@ struct Line {
 }
 
 impl SpeechBubble {
-    /// Whether the bubble is still showing at `now`.
-    pub fn visible_at(&self, now: Instant) -> bool {
-        self.source_at(now).is_some()
-    }
-
     /// Who the bubble speaks for at `now`, while it is still showing.
     pub fn source_at(&self, now: Instant) -> Option<AnimationSource> {
         self.line
@@ -97,13 +92,17 @@ mod tests {
         }
     }
 
+    fn showing(bubble: &SpeechBubble, now: Instant) -> bool {
+        bubble.source_at(now).is_some()
+    }
+
     #[test]
     fn a_short_line_stays_up_for_two_seconds() {
         let now = Instant::now();
         let mut bubble = SpeechBubble::default();
         note_dialogue(&mut bubble, now, Some(&said("hi")), false, true, false);
-        assert!(bubble.visible_at(now + Duration::from_millis(1999)));
-        assert!(!bubble.visible_at(now + Duration::from_millis(2000)));
+        assert!(showing(&bubble, now + Duration::from_millis(1999)));
+        assert!(!showing(&bubble, now + Duration::from_millis(2000)));
     }
 
     #[test]
@@ -118,8 +117,8 @@ mod tests {
             true,
             false,
         );
-        assert!(bubble.visible_at(now + Duration::from_millis(2549)));
-        assert!(!bubble.visible_at(now + Duration::from_millis(2550)));
+        assert!(showing(&bubble, now + Duration::from_millis(2549)));
+        assert!(!showing(&bubble, now + Duration::from_millis(2550)));
     }
 
     #[test]
@@ -134,8 +133,8 @@ mod tests {
             true,
             false,
         );
-        assert!(bubble.visible_at(now + Duration::from_millis(7999)));
-        assert!(!bubble.visible_at(now + Duration::from_millis(8000)));
+        assert!(showing(&bubble, now + Duration::from_millis(7999)));
+        assert!(!showing(&bubble, now + Duration::from_millis(8000)));
     }
 
     #[test]
@@ -143,8 +142,8 @@ mod tests {
         let now = Instant::now();
         let mut bubble = SpeechBubble::default();
         note_dialogue(&mut bubble, now, None, true, true, false);
-        assert!(bubble.visible_at(now + Duration::from_millis(7999)));
-        assert!(!bubble.visible_at(now + Duration::from_millis(8000)));
+        assert!(showing(&bubble, now + Duration::from_millis(7999)));
+        assert!(!showing(&bubble, now + Duration::from_millis(8000)));
     }
 
     #[test]
@@ -152,9 +151,9 @@ mod tests {
         let now = Instant::now();
         let mut bubble = SpeechBubble::default();
         note_dialogue(&mut bubble, now, Some(&said("hi")), false, true, false);
-        assert!(bubble.visible_at(now));
+        assert!(showing(&bubble, now));
         note_dialogue(&mut bubble, now, Some(&said("hi")), false, true, true);
-        assert!(!bubble.visible_at(now));
+        assert!(!showing(&bubble, now));
     }
 
     #[test]
@@ -162,8 +161,8 @@ mod tests {
         let now = Instant::now();
         let mut bubble = SpeechBubble::default();
         note_dialogue(&mut bubble, now, Some(&said("hi")), false, false, false);
-        assert!(!bubble.visible_at(now));
-        assert!(!bubble.visible_at(now + Duration::from_millis(1999)));
+        assert!(!showing(&bubble, now));
+        assert!(!showing(&bubble, now + Duration::from_millis(1999)));
     }
 
     #[test]
@@ -173,8 +172,8 @@ mod tests {
         note_dialogue(&mut bubble, now, Some(&said("hi")), false, true, false);
         let later = now + Duration::from_millis(100);
         note_dialogue(&mut bubble, later, None, false, true, false);
-        assert!(bubble.visible_at(now + Duration::from_millis(1999)));
-        assert!(!bubble.visible_at(now + Duration::from_millis(2000)));
+        assert!(showing(&bubble, now + Duration::from_millis(1999)));
+        assert!(!showing(&bubble, now + Duration::from_millis(2000)));
     }
 
     #[test]
@@ -191,8 +190,8 @@ mod tests {
             true,
             false,
         );
-        assert!(bubble.visible_at(now2 + Duration::from_millis(7999)));
-        assert!(!bubble.visible_at(now2 + Duration::from_millis(8000)));
+        assert!(showing(&bubble, now2 + Duration::from_millis(7999)));
+        assert!(!showing(&bubble, now2 + Duration::from_millis(8000)));
     }
 
     #[test]
@@ -202,7 +201,7 @@ mod tests {
         let line = format!("{}👍", "a".repeat(20));
         note_dialogue(&mut bubble, now, Some(&said(&line)), false, true, false);
         // 22 UTF-16 units: 900 + 55 * 22. `chars` would count the emoji as one.
-        assert!(bubble.visible_at(now + Duration::from_millis(2109)));
-        assert!(!bubble.visible_at(now + Duration::from_millis(2110)));
+        assert!(showing(&bubble, now + Duration::from_millis(2109)));
+        assert!(!showing(&bubble, now + Duration::from_millis(2110)));
     }
 }

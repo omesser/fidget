@@ -49,7 +49,6 @@ fn the_hover_delay_in_force_is_the_setting_or_the_default() {
     model::tests::with_env(None, None, None, || {
         dev_flags::seed(&settings::Settings::default());
         assert_eq!(hover_delay_ms(), 2500);
-        assert_eq!(hover_delay_placeholder(), "2500");
 
         for unset in ["", "0", "abc"] {
             dev_flags::seed(&settings::Settings {

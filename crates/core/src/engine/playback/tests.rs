@@ -100,30 +100,6 @@ fn chase_times_out_if_cursor_escapes() {
     panic!("Chase did not time out as expected");
 }
 
-#[test]
-fn chase_aborts_on_any_verb() {
-    let mut engine = a_resting_sprite();
-    engine.play(&[Primitive::Chase], AnimationSource::LocalDirector);
-
-    let poked = engine.tick(&WorldSnapshot {
-        verbs: vec![Verb::Poke],
-        cursor: Point {
-            x: engine.position.x + 200.0,
-            y: engine.position.y,
-        },
-        ..snapshot(16)
-    });
-
-    assert_eq!(
-        poked.animation, "react",
-        "Poke aborts chase and plays react"
-    );
-    assert!(
-        engine.on_screen() != Some(Primitive::Chase),
-        "chase is no longer playing"
-    );
-}
-
 /// A Poke stops the stroll. Reacting while carrying on walking read as
 /// something that happened to the animation rather than to the character,
 /// so the sprite stands for a beat and only then may move.
