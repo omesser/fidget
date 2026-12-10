@@ -313,7 +313,7 @@ impl Animation {
 
     /// Milliseconds from `elapsed_ms` until `frame_at` moves on, or `None`
     /// when the frame on screen is the last one this Animation shows.
-    pub fn next_change_ms(&self, elapsed_ms: u32) -> Option<u32> {
+    fn next_change_ms(&self, elapsed_ms: u32) -> Option<u32> {
         let count = self.frames.len() as u64;
         if self.fps == 0 || count < 2 {
             return None;

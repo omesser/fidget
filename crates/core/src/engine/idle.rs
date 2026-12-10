@@ -40,7 +40,7 @@ impl Engine {
     /// Milliseconds a resting sprite can go untouched before a tick would change
     /// it: the next idle-gesture, the end of its pass, falling asleep or waking.
     /// `None` while anything on it needs every tick. Art frames are not counted.
-    pub fn still_for(&self) -> Option<u32> {
+    pub(crate) fn still_for(&self) -> Option<u32> {
         let busy = self.velocity != Point::default()
             || self.riding
             || !self.playing.is_empty()
@@ -65,11 +65,16 @@ impl Engine {
             OwnIdle::Loop { .. } => u32::MAX,
             OwnIdle::Gesture { pass_ms, .. } => pass_ms.saturating_sub(self.animation_ms),
         };
-        // Not yet rolled: the shortest limit the range allows.
+        // Not yet rolled: the shortest limit the range allows. Sleep waits
+        // out a gesture's pass, so the pass end bounds the wait alone.
         let limit = self
             .sleep_after_ms
             .unwrap_or(self.sleep_after_s.0.saturating_mul(1000));
-        let until_sleep = limit.saturating_sub(self.awake_ms);
+        let until_sleep = if self.gesture_mid_pass() {
+            u32::MAX
+        } else {
+            limit.saturating_sub(self.awake_ms)
+        };
         match self.state {
             State::Grounded => Some(idle.min(until_sleep)),
             // A Perch can start moving at any window-list read, and a ride
@@ -82,7 +87,7 @@ impl Engine {
     /// Run the clocks of a rest across `ms` that no tick saw: a wait the frame
     /// loop slept to `still_for`, past the slice a capped tick hands over. Does
     /// nothing unless the sprite is resting.
-    pub fn coast(&mut self, ms: u32) {
+    pub(crate) fn coast(&mut self, ms: u32) {
         if self.still_for().is_none() {
             return;
         }

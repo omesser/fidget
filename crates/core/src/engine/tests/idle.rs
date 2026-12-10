@@ -209,6 +209,31 @@ fn a_gesture_coasted_to_its_deadline_plays_one_pass_and_rests_again() {
 }
 
 #[test]
+fn a_gesture_past_the_awake_limit_rests_to_its_pass_end_then_sleeps() {
+    let mut engine = resting_with_gestures(3);
+    engine.tick(&snapshot(100));
+    coast_to_deadline(&mut engine);
+    for _ in 0..3 {
+        engine.tick(&snapshot(100));
+    }
+    engine.set_sleep_after_s((0, 0));
+    assert_eq!(
+        engine.still_for(),
+        Some(700),
+        "sleep waits for the pass, so the wait runs to the pass end"
+    );
+
+    coast_to_deadline(&mut engine);
+    assert_eq!(
+        engine.still_for(),
+        Some(0),
+        "the pass is over: sleep is due"
+    );
+    let asleep = engine.tick(&snapshot(100));
+    assert_eq!(asleep.state, State::Asleep, "asleep once the pass ends");
+}
+
+#[test]
 fn a_sprite_coasted_across_its_rest_falls_asleep_and_wakes_on_time() {
     let mut engine = a_resting_sprite();
     engine.set_sleep_after_s((5, 5));
