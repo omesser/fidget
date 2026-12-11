@@ -4,7 +4,8 @@
 #   mousepad on a scratch file, and Fidget as a standing BMO with the fixture
 #   Harness.
 # Input: xdotool cursor moves, clicks, typed words, Enter, Escape, Ctrl+S.
-# Duration: about 4 s; every wait gives up 3 s after its trigger.
+# Duration: about 4 s; every wait gives up 3 s after its trigger, except the
+#   Poke's showThinking line, which gets 5 s.
 # Grants: Xvfb, xfwm4, mousepad, xdotool, xprop and inotifywait (inotify-tools).
 # Asserts: a sprite click leaves typing in the editor; the pill opens on hover
 #   and takes typing with no click (#1565); Enter and Escape hand typing back
