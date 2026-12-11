@@ -654,7 +654,7 @@ impl Character {
         choice: impl Into<RingChoice<'c>>,
         heading: f64,
     ) -> Option<u32> {
-        let (_, animation) = self.drawn_animation(animation, choice.into(), heading)?;
+        let (_, animation) = self.drawn_animation(animation, choice.into(), facing(heading))?;
         animation.next_change_ms(animation_ms)
     }
 
@@ -668,7 +668,7 @@ impl Character {
         heading: f64,
     ) -> Option<Drawn<'_>> {
         let travel = facing(heading);
-        let (name, animation) = self.drawn_animation(animation, choice.into(), heading)?;
+        let (name, animation) = self.drawn_animation(animation, choice.into(), travel)?;
         let index = animation.frame_at(animation_ms);
         let art = self.art.get(animation.frames.get(index)?)?;
 
@@ -681,13 +681,12 @@ impl Character {
         })
     }
 
-    /// The Animation `draw` plays: the choice picks the member, then a
-    /// leftward heading swaps in its left strip.
+    /// The Animation `draw` plays.
     fn drawn_animation(
         &self,
         animation: &str,
         choice: RingChoice<'_>,
-        heading: f64,
+        travel: Facing,
     ) -> Option<(&str, &Animation)> {
         let (name, animation) = match choice {
             RingChoice::Weighed(draw) => self.resolve(animation, draw)?,
@@ -699,15 +698,17 @@ impl Character {
                 .get_key_value(member)
                 .map(|(name, animation)| (name.as_str(), animation))?,
         };
-        match animation
-            .left_strip
-            .as_deref()
-            .filter(|_| facing(heading) == Facing::Left)
-            .and_then(|left| self.animations.get_key_value(left))
-        {
-            Some((left_name, left)) => Some((left_name.as_str(), left)),
-            None => Some((name, animation)),
-        }
+        Some(
+            match animation
+                .left_strip
+                .as_deref()
+                .filter(|_| travel == Facing::Left)
+                .and_then(|left| self.animations.get_key_value(left))
+            {
+                Some((left_name, left)) => (left_name.as_str(), left),
+                None => (name, animation),
+            },
+        )
     }
 
     /// The Animation asked for, or its fallback. A missing optional wants the
