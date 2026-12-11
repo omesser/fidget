@@ -174,13 +174,16 @@ fn probe_missing_launcher() {
 
 #[test]
 fn probe_launcher_exits_nonzero() {
+    // Windows has no `false`. Its `whoami` rejects `--version` with a nonzero exit.
+    let program = if cfg!(windows) { "whoami" } else { "false" };
     let launch = Launch {
-        name: "false".into(),
-        argv: vec!["false".into()],
+        name: program.into(),
+        argv: vec![program.into()],
     };
     match probe_launcher(&launch) {
         ProbeOutcome::Unhealthy(failure) => {
-            assert_eq!(failure.command.as_deref(), Some("false --version"));
+            let command = format!("{program} --version");
+            assert_eq!(failure.command.as_deref(), Some(command.as_str()));
             assert!(failure.reason.starts_with("exited with"), "{failure:?}");
         }
         other => panic!("expected Unhealthy, got {other:?}"),
@@ -189,9 +192,12 @@ fn probe_launcher_exits_nonzero() {
 
 #[test]
 fn probe_healthy_launcher() {
+    // `echo` is a cmd builtin on Windows. `cmd` itself prints its banner and
+    // exits 0 once its null stdin ends.
+    let program = if cfg!(windows) { "cmd" } else { "echo" };
     let launch = Launch {
-        name: "echo".into(),
-        argv: vec!["echo".into()],
+        name: program.into(),
+        argv: vec![program.into()],
     };
     match probe_launcher(&launch) {
         ProbeOutcome::Healthy => {}
