@@ -174,8 +174,10 @@ fn probe_missing_launcher() {
 
 #[test]
 fn probe_launcher_exits_nonzero() {
-    // Windows has no `false`. Its `whoami` rejects `--version` with a nonzero exit.
-    let program = if cfg!(windows) { "whoami" } else { "false" };
+    // libtest rejects `--version` with a nonzero exit on every OS, and a full
+    // path skips PATH, where Git for Windows ships tools that accept it.
+    let exe = std::env::current_exe().unwrap();
+    let program = exe.to_str().unwrap();
     let launch = Launch {
         name: program.into(),
         argv: vec![program.into()],
