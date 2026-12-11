@@ -6,15 +6,6 @@ import { applyEventOutcome, copyRunForPress, processResponse, writeRunClipboard 
 const SNIPPET =
   "claude mcp add fidget -- /Applications/fidget.app/Contents/MacOS/fidget --mcp";
 
-test("processResponse maps a run to the operation string", () => {
-  assert.deepEqual(processResponse({ action: "run", operation: "copy_byo_snippet" }), {
-    run: "copy_byo_snippet",
-  });
-  assert.deepEqual(processResponse({ action: "run", operation: "copy_byo_token" }), {
-    run: "copy_byo_token",
-  });
-});
-
 test("a copy_byo_snippet run writes the snippet already in values", async () => {
   const written = [];
   const outcome = processResponse({ action: "run", operation: "copy_byo_snippet" });

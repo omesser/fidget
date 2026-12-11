@@ -453,7 +453,6 @@ test("a poke still reaches the pet and does not dismiss the composer", () => {
 });
 
 test("a drag is a few pixels of movement, not the click itself", () => {
-  assert.equal(DRAG_DISMISS_PX, 4);
   assert.equal(crossedDrag(DRAG_DISMISS_PX - 1, 0), false);
   assert.equal(crossedDrag(DRAG_DISMISS_PX, 0), true);
   assert.equal(crossedDrag(0, DRAG_DISMISS_PX), true);

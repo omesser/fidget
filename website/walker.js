@@ -113,7 +113,7 @@ export function update(state, event, env) {
 }
 
 // Whether a tick would change nothing: off the page, with nowhere to go.
-export function idle(state) {
+function idle(state) {
   if (state.sprite.mode !== "away" || state.phase === "page") return false;
   if (state.phase === "hidden" || state.view === null) return true;
   const { play, blocked } = state.view;
