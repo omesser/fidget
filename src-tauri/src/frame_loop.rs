@@ -544,8 +544,8 @@ pub(crate) fn run_frame_loop(
                     input_events = None;
                 } else if input_events.is_none() && schedule_mode == scheduler::ScheduleMode::Idle {
                     // Idle only: asking TCC 60 times a second would cost more than the tap
-                    // saves. An idle wait is at most a second while polling, so a new grant is
-                    // picked up about that fast.
+                    // saves. With no tap an idle wait is at most 100ms in a rest and 1s
+                    // otherwise, so a new grant is picked up about that fast.
                     input_events = platform::spawn_event_tap();
                 }
             }
@@ -600,8 +600,8 @@ pub(crate) fn run_frame_loop(
                         eprintln!("rest: {}", deadline.as_millis());
                     }
                     doorbell::wait(deadline);
-                    // A ring per motion event would otherwise turn the loop at the
-                    // mouse's rate; no faster than an Active tick.
+                    // Any ring, such as one per motion event, would otherwise turn
+                    // the loop at the ring rate; no faster than an Active tick.
                     thread::sleep(
                         (turn_started + ENGINE_TICK).saturating_duration_since(Instant::now()),
                     );
@@ -2159,7 +2159,6 @@ pub(crate) fn run_frame_loop(
                     scheduler::mode(&frame, presence.visible, behavior_playing)
                         == scheduler::ScheduleMode::Active;
 
-                // Anything this one tick carries needs the next tick too.
                 let art_changes_in =
                     characters
                         .get(instance.character_name())
@@ -2170,6 +2169,7 @@ pub(crate) fn run_frame_loop(
                                 frame.idle_beat.as_ref(),
                             )
                         });
+                // Anything this one tick carries needs the next tick too.
                 let one_tick_news = turn_plays.contains_key(&live.id)
                     || frame.dialogue.is_some()
                     || frame.cue.is_some()
