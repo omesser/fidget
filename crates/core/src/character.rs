@@ -646,18 +646,16 @@ impl Character {
 
     /// Milliseconds until a later tick would show a different frame, or `None`
     /// when the art holds. A one-frame loop holds, so it must not keep the
-    /// renderer hot.
-    pub fn art_changes_in(
+    /// renderer hot. Takes `draw`'s arguments, so it times the art `draw` shows.
+    pub fn art_changes_in<'c>(
         &self,
         animation: &str,
         animation_ms: u32,
-        beat: Option<&IdleBeat>,
+        choice: impl Into<RingChoice<'c>>,
+        heading: f64,
     ) -> Option<u32> {
-        let name = match beat {
-            Some(IdleBeat::IdleLoop(name) | IdleBeat::IdleGesture(name)) => name.as_str(),
-            None => animation,
-        };
-        self.animations.get(name)?.next_change_ms(animation_ms)
+        let (_, animation) = self.drawn_animation(animation, choice.into(), heading)?;
+        animation.next_change_ms(animation_ms)
     }
 
     /// Which frame of `animation` is on screen. A weighed draw picks a ring
@@ -669,35 +667,9 @@ impl Character {
         choice: impl Into<RingChoice<'c>>,
         heading: f64,
     ) -> Option<Drawn<'_>> {
-        let (name, animation, elapsed) = match choice.into() {
-            RingChoice::Weighed(draw) => {
-                let (name, animation) = self.resolve(animation, draw)?;
-                (name, animation, animation_ms)
-            }
-            RingChoice::Beat(IdleBeat::IdleLoop(member) | IdleBeat::IdleGesture(member)) => {
-                let (name, animation) = self.beat_member(animation, member)?;
-                (name, animation, animation_ms)
-            }
-            RingChoice::Named(member) => {
-                let (name, animation) = self.animations.get_key_value(member)?;
-                (name.as_str(), animation, animation_ms)
-            }
-        };
-        let travel = if heading < 0.0 {
-            Facing::Left
-        } else {
-            Facing::Right
-        };
-        let (name, animation) = match animation
-            .left_strip
-            .as_deref()
-            .filter(|_| travel == Facing::Left)
-            .and_then(|left| self.animations.get_key_value(left))
-        {
-            Some((left_name, left)) => (left_name.as_str(), left),
-            None => (name, animation),
-        };
-        let index = animation.frame_at(elapsed);
+        let travel = facing(heading);
+        let (name, animation) = self.drawn_animation(animation, choice.into(), heading)?;
+        let index = animation.frame_at(animation_ms);
         let art = self.art.get(animation.frames.get(index)?)?;
 
         Some(Drawn {
@@ -707,6 +679,35 @@ impl Character {
             index,
             mirrored: art.facing != travel,
         })
+    }
+
+    /// The Animation `draw` plays: the choice picks the member, then a
+    /// leftward heading swaps in its left strip.
+    fn drawn_animation(
+        &self,
+        animation: &str,
+        choice: RingChoice<'_>,
+        heading: f64,
+    ) -> Option<(&str, &Animation)> {
+        let (name, animation) = match choice {
+            RingChoice::Weighed(draw) => self.resolve(animation, draw)?,
+            RingChoice::Beat(IdleBeat::IdleLoop(member) | IdleBeat::IdleGesture(member)) => {
+                self.beat_member(animation, member)?
+            }
+            RingChoice::Named(member) => self
+                .animations
+                .get_key_value(member)
+                .map(|(name, animation)| (name.as_str(), animation))?,
+        };
+        match animation
+            .left_strip
+            .as_deref()
+            .filter(|_| facing(heading) == Facing::Left)
+            .and_then(|left| self.animations.get_key_value(left))
+        {
+            Some((left_name, left)) => Some((left_name.as_str(), left)),
+            None => Some((name, animation)),
+        }
     }
 
     /// The Animation asked for, or its fallback. A missing optional wants the
@@ -777,6 +778,14 @@ fn idle_member(name: &str, animation: &Animation) -> IdleMember {
         weight: animation.weight,
         frames: animation.frames.len() as u32,
         fps: animation.fps,
+    }
+}
+
+fn facing(heading: f64) -> Facing {
+    if heading < 0.0 {
+        Facing::Left
+    } else {
+        Facing::Right
     }
 }
 
@@ -1748,6 +1757,42 @@ pub(crate) mod tests {
             .iter()
             .map(|member| art.iter().filter(|name| *name == member).count())
             .collect()
+    }
+
+    /// A rest sleeps until the art changes, so the wake must follow whatever
+    /// `draw` shows: here a still base whose ring always lands on a two-frame
+    /// variant, and a missing `jump` that falls back to a two-frame `fall`.
+    #[test]
+    fn a_rest_wakes_when_the_art_draw_shows_changes() {
+        let all_but = |own: &str, art: &str| {
+            let others: Vec<&str> = REQUIRED_ANIMATIONS
+                .into_iter()
+                .filter(|name| *name != own)
+                .collect();
+            load_manifest(&(declaring(&others) + art)).expect("loads")
+        };
+
+        let ring = all_but(
+            "idle",
+            "[animations.idle]\nframes = [\"idle-0.png\"]\nweight = 0\n\
+             [animations.spin]\nframes = [\"idle-0.png\", \"wave-0.png\"]\nfps = 1\n\
+             variant_of = \"idle\"\n",
+        );
+        assert_eq!(
+            ring.draw("idle", 0, 7, 1.0).expect("draws").animation,
+            "spin"
+        );
+        assert_eq!(ring.art_changes_in("idle", 0, 7, 1.0), Some(1000));
+
+        let fallback = all_but(
+            "fall",
+            "[animations.fall]\nframes = [\"fall-0.png\", \"wave-0.png\"]\nfps = 4\n",
+        );
+        assert_eq!(
+            fallback.draw("jump", 0, 0, 1.0).expect("draws").animation,
+            "fall"
+        );
+        assert_eq!(fallback.art_changes_in("jump", 0, 0, 1.0), Some(250));
     }
 
     /// The default: nobody declares, so the ring is `1/n` each. Ranges rather
