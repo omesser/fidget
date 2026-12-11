@@ -31,6 +31,7 @@ use super::chat::{
     personality_of, push_chat_opening, push_chat_openings, ChatMsg, ChatReply, ChatStatusPush,
 };
 use super::chat_surface::{CHAT_APPEARANCE_EVENT, CHAT_EVENT, CHAT_STATUS_EVENT, CHAT_UI_EVENT};
+use super::doorbell;
 use super::instances::{publish_instances, remember_instances, sprite_width, switch_instance};
 use super::menu_action::{
     apply_menu_action, bring_roster_off_fullscreen, describe_menu, menu_caffeinate, quit_now,
@@ -53,6 +54,17 @@ use super::{
 /// A webview that begins listening mid-silence hears nothing until the sprite
 /// next moves. 250ms is under a hide-rule fade, so a launch-hidden Character still goes.
 const FRAME_RESEND: Duration = Duration::from_millis(250);
+
+/// Empty a listener's queue. True once its thread has gone.
+fn hung_up<T>(mut next: impl FnMut() -> Result<T, mpsc::RecvTimeoutError>) -> bool {
+    loop {
+        match next() {
+            Ok(_) => {}
+            Err(mpsc::RecvTimeoutError::Timeout) => return false,
+            Err(mpsc::RecvTimeoutError::Disconnected) => return true,
+        }
+    }
+}
 
 fn cursor_near_sprite(cursor: Option<(f64, f64)>, sprites: &[(i32, i32, i32, i32)]) -> bool {
     let Some((cx, cy)) = cursor else {
@@ -505,6 +517,11 @@ pub(crate) fn run_frame_loop(
         let mut time_since_launch = Duration::ZERO;
         let mut tour_triggered = false;
         let mut schedule_mode = scheduler::ScheduleMode::Active;
+        // How long every resting sprite can wait for its next change, from the
+        // last turn; `None` while one needs every tick. `armed_rest` is the wait
+        // the loop actually slept to it, which the Engines coast across.
+        let mut rest_wait: Option<Duration> = None;
+        let mut armed_rest: Option<Duration>;
         let mut was_visible = true;
         let mut names_sent: Option<crate::names_hint::NamesHint> = None;
 
@@ -533,148 +550,61 @@ pub(crate) fn run_frame_loop(
                 }
             }
 
-            // A listener that hung up is worse than none: `recv_timeout` on a
-            // closed channel returns at once, which is a spin rather than a
-            // sleep. Dropped after the match, where nothing borrows it.
-            let mut listener_hung_up = false;
-            #[cfg(not(unix))]
-            let mut press_listener_hung_up = false;
+            // The soonest a sleeping Director or the desktop read is due.
+            let next_director = lives
+                .iter()
+                .filter_map(|live| {
+                    let remaining = live.pace.wait().saturating_sub(live.since_wake);
+                    (!remaining.is_zero()).then_some(remaining)
+                })
+                .min()
+                .unwrap_or(Duration::from_secs(3600));
+            let quiet_deadline = next_director.min(SENSE_INTERVAL.saturating_sub(since_sense));
 
-            // Active sleeps 16ms. Idle blocks until a real deadline with no cap. Hidden
-            // sleeps and ignores input. Visible, Asleep and DND included, keeps the
-            // listener so hit-testing keeps Poke, Grab and Throw.
-            match (schedule_mode, was_visible, &input_events) {
-                (scheduler::ScheduleMode::Idle, true, Some(events)) => {
-                    let next_director = lives
-                        .iter()
-                        .filter_map(|live| {
-                            let remaining = live.pace.wait().saturating_sub(live.since_wake);
-                            if remaining.is_zero() {
-                                None
-                            } else {
-                                Some(remaining)
-                            }
-                        })
-                        .min()
-                        .unwrap_or(Duration::from_secs(3600));
-
-                    let next_sense = SENSE_INTERVAL.saturating_sub(since_sense);
-                    let deadline = next_director.min(next_sense);
-
-                    // `matches!` rather than `==`: the X11 channel carries an
-                    // `InputEvent`, which derives no `PartialEq`.
-                    listener_hung_up = matches!(
-                        events.recv_timeout(deadline),
-                        Err(mpsc::RecvTimeoutError::Disconnected)
-                    );
-                }
-                (scheduler::ScheduleMode::Idle, false, Some(_events)) => {
-                    // Hidden idle: deep sleep, input events ignored. Only
-                    // non-input callbacks unblock.
-                    let next_director = lives
-                        .iter()
-                        .filter_map(|live| {
-                            let remaining = live.pace.wait().saturating_sub(live.since_wake);
-                            if remaining.is_zero() {
-                                None
-                            } else {
-                                Some(remaining)
-                            }
-                        })
-                        .min()
-                        .unwrap_or(Duration::from_secs(3600));
-
-                    let next_sense = SENSE_INTERVAL.saturating_sub(since_sense);
-                    let deadline = next_director.min(next_sense);
-
-                    thread::sleep(deadline);
-                }
-                _ => {
-                    // No motion listener: poll with back-off. Wayland always, macOS
-                    // until Input Monitoring is granted. On Windows a button edge
-                    // ends the visible idle wait; motion keeps the cap.
-                    match (schedule_mode, was_visible) {
-                        (scheduler::ScheduleMode::Active, _) => {
-                            let now = Instant::now();
-                            tick_deadline = scheduler::next_tick(
-                                ENGINE_TICK,
-                                tick_deadline,
-                                turn_started,
-                                now,
-                                moving,
-                            );
-                            // Still ticks keep the coalesced sleep and its slower rate.
-                            if moving {
-                                platform::sleep_precisely(tick_deadline - now);
-                            } else {
-                                thread::sleep(tick_deadline - now);
-                            }
-                        }
-                        (scheduler::ScheduleMode::Idle, false) => {
-                            // Hidden idle: uncapped deep sleep. Only non-input
-                            // callbacks unblock.
-                            let next_director = lives
-                                .iter()
-                                .filter_map(|live| {
-                                    let remaining =
-                                        live.pace.wait().saturating_sub(live.since_wake);
-                                    if remaining.is_zero() {
-                                        None
-                                    } else {
-                                        Some(remaining)
-                                    }
-                                })
-                                .min()
-                                .unwrap_or(Duration::from_secs(3600));
-
-                            let next_sense = SENSE_INTERVAL.saturating_sub(since_sense);
-                            let deadline = next_director.min(next_sense);
-
-                            thread::sleep(deadline);
-                        }
-                        (scheduler::ScheduleMode::Idle, true) => {
-                            let next_director = lives
-                                .iter()
-                                .filter_map(|live| {
-                                    let remaining =
-                                        live.pace.wait().saturating_sub(live.since_wake);
-                                    if remaining.is_zero() {
-                                        None
-                                    } else {
-                                        Some(remaining)
-                                    }
-                                })
-                                .min()
-                                .unwrap_or(Duration::from_secs(3600));
-
-                            let next_sense = SENSE_INTERVAL.saturating_sub(since_sense);
-                            let deadline = next_director.min(next_sense);
-
-                            // Idle poll: 100ms within 48px of a sprite, else 1s. A button edge
-                            // ends the wait. Motion keeps the cap, so a still cursor does not
-                            // tick and a drag is hit-tested where the button went down.
-                            let capped = if cursor_near_sprite(last_cursor, &last_sprite_rects) {
-                                deadline.min(Duration::from_millis(100))
-                            } else {
-                                deadline.min(Duration::from_secs(1))
-                            };
-                            #[cfg(not(unix))]
-                            {
-                                press_listener_hung_up = match &press_wakes {
-                                    Some(wakes) => matches!(
-                                        wakes.recv_timeout(capped),
-                                        Err(mpsc::RecvTimeoutError::Disconnected)
-                                    ),
-                                    None => {
-                                        thread::sleep(capped);
-                                        false
-                                    }
-                                };
-                            }
-                            #[cfg(unix)]
-                            thread::sleep(capped);
-                        }
+            // Active sleeps 16ms. Hidden sleeps and ignores input. Visible idle
+            // waits for the doorbell, so a press, a reply or a chat line ends it,
+            // or for a resting sprite's own next change.
+            armed_rest = None;
+            match (schedule_mode, was_visible) {
+                (scheduler::ScheduleMode::Active, _) => {
+                    let now = Instant::now();
+                    tick_deadline =
+                        scheduler::next_tick(ENGINE_TICK, tick_deadline, turn_started, now, moving);
+                    // Still ticks keep the coalesced sleep and its slower rate.
+                    if moving {
+                        platform::sleep_precisely(tick_deadline - now);
+                    } else {
+                        thread::sleep(tick_deadline - now);
                     }
+                }
+                (scheduler::ScheduleMode::Idle, false) => thread::sleep(quiet_deadline),
+                (scheduler::ScheduleMode::Idle, true) => {
+                    let deadline =
+                        rest_wait.map_or(quiet_deadline, |rest| rest.min(quiet_deadline));
+                    // No motion listener (Wayland, Windows, macOS without Input
+                    // Monitoring): poll at 100ms during a rest or within 48px of a
+                    // sprite, else 1s, since click-through flips from this read.
+                    let deadline = if input_events.is_some() {
+                        deadline
+                    } else if rest_wait.is_some()
+                        || cursor_near_sprite(last_cursor, &last_sprite_rects)
+                    {
+                        deadline.min(Duration::from_millis(100))
+                    } else {
+                        deadline.min(Duration::from_secs(1))
+                    };
+                    armed_rest = rest_wait.map(|_| deadline);
+                    // A rest prints no `frame:` lines while it waits, so the
+                    // scenario helpers read this as the sprite having settled.
+                    if armed_rest.is_some() && dev_flags::TRACE_FRAMES.is_on() {
+                        eprintln!("rest: {}", deadline.as_millis());
+                    }
+                    doorbell::wait(deadline);
+                    // A ring per motion event would otherwise turn the loop at the
+                    // mouse's rate; no faster than an Active tick.
+                    thread::sleep(
+                        (turn_started + ENGINE_TICK).saturating_duration_since(Instant::now()),
+                    );
                 }
             }
 
@@ -682,14 +612,20 @@ pub(crate) fn run_frame_loop(
             // sleeps a whole tick next time rather than spinning.
             turn_started = Instant::now();
 
-            if listener_hung_up {
-                // The listener thread ended: the tap lost its grant, or X11
-                // went away. Back off rather than spin; on macOS the next
-                // iteration starts a new tap if the setting is still on.
+            // The listeners ring the doorbell, so their queues only say they are
+            // alive. One that hung up is dropped; on macOS the next turn starts a
+            // new tap if the setting is still on.
+            if input_events
+                .as_ref()
+                .is_some_and(|events| hung_up(|| events.recv_timeout(Duration::ZERO)))
+            {
                 input_events = None;
             }
             #[cfg(not(unix))]
-            if press_listener_hung_up {
+            if press_wakes
+                .as_ref()
+                .is_some_and(|wakes| hung_up(|| wakes.recv_timeout(Duration::ZERO)))
+            {
                 press_wakes = None;
             }
 
@@ -1890,6 +1826,7 @@ pub(crate) fn run_frame_loop(
             // Idle means all visible instances are grounded/perched with no
             // behavior playing, asleep, or hidden.
             let mut any_needs_active = false;
+            rest_wait = None;
             let mut any_moving = false;
 
             // Whether the cursor is over any Instance's art. Click-through is
@@ -1922,6 +1859,13 @@ pub(crate) fn run_frame_loop(
                     (Duration::ZERO, 0)
                 };
                 world.elapsed_ms = if elapsed_ms == 0 { 0 } else { tick_ms };
+                // A capped tick hands the Engine at most `tick_ms` of a rest the
+                // loop slept through to its deadline. The rest of the wait coasts.
+                if let Some(armed) = armed_rest.filter(|_| elapsed_ms > 0) {
+                    let slept =
+                        elapsed_ms.min(u32::try_from(armed.as_millis()).unwrap_or(u32::MAX));
+                    instance.coast(slept.saturating_sub(world.elapsed_ms));
+                }
 
                 if let Some(moment) = turn_plays
                     .get_mut(&live.id)
@@ -2215,34 +2159,41 @@ pub(crate) fn run_frame_loop(
                     scheduler::mode(&frame, presence.visible, behavior_playing)
                         == scheduler::ScheduleMode::Active;
 
-                let needs_active_for_animation =
-                    if let Some(character) = characters.get(instance.character_name()) {
-                        character.art_still_advancing(
-                            frame.art_name(),
-                            frame.animation_ms,
-                            frame.idle_beat.as_ref(),
-                        )
-                    } else {
-                        false
-                    };
-
-                // The awake clock and the sleep timer both run on ticks, so a
-                // sprite left alone still reaches sleep and wakes from it.
-                let needs_active_for_sleep_timers = matches!(
-                    frame.state,
-                    State::Grounded | State::Perched | State::Asleep
-                );
+                // Anything this one tick carries needs the next tick too.
+                let art_changes_in =
+                    characters
+                        .get(instance.character_name())
+                        .and_then(|character| {
+                            character.art_changes_in(
+                                frame.art_name(),
+                                frame.animation_ms,
+                                frame.idle_beat.as_ref(),
+                            )
+                        });
+                let one_tick_news = turn_plays.contains_key(&live.id)
+                    || frame.dialogue.is_some()
+                    || frame.cue.is_some()
+                    || frame.contact.is_some()
+                    || frame.refused.is_some()
+                    || frame.addressed;
+                let resting = instance
+                    .still_for()
+                    .filter(|_| !one_tick_news && !needs_active_for_motion)
+                    .map(|still| still.min(art_changes_in.unwrap_or(u32::MAX)));
+                match resting {
+                    Some(ms) => {
+                        let wait = Duration::from_millis(u64::from(ms));
+                        rest_wait = Some(rest_wait.map_or(wait, |soonest| soonest.min(wait)));
+                    }
+                    None => any_needs_active = true,
+                }
 
                 any_moving |= scheduler::moving(&frame);
                 // Windows hears button edges, not motion, so a press that is
                 // not yet a Grab or a Poke would otherwise sit on the 1s cap.
                 // macOS and X11 already wake on the drag.
                 let resolving_press = cfg!(not(unix)) && live.pointer.gesturing();
-                if needs_active_for_motion
-                    || needs_active_for_animation
-                    || needs_active_for_sleep_timers
-                    || resolving_press
-                {
+                if needs_active_for_motion || resolving_press {
                     any_needs_active = true;
                 }
 

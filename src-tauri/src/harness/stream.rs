@@ -140,6 +140,7 @@ pub(super) fn note_event(
                 if let Ok(mut queued) = plays.lock() {
                     queued.push_back((instance, moment));
                 }
+                crate::doorbell::ring();
             }
         }
     }

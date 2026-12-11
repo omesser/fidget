@@ -83,7 +83,13 @@ The Secret Scanning workflow (`.github/workflows/secret-scanning.yml`) runs two 
 
 ## Glance Scanner
 
-The Glance Scanner workflow (`.github/workflows/glance-scanner.yml`) is dispatch-only. Pick the fidget branch or tag in the Run workflow dialog; `scanner_ref` chooses which ref of the public `glance-labs/glance-scanner` to build. Two jobs scan the checkout in parallel, each with its own build of the scanner. `surfaces` reads the agent surfaces: hooks, rules, skills and configs that an agent loads or runs. `analyze` reads the code with semgrep (`p/default`, pinned semgrep 1.185.0), `npm audit` and the scanner's malicious-package denylist. By default each job prints the readable report to the job log and uploads nothing. With `upload_sarif` checked, each job writes SARIF instead, and a complete scan (exit 0 or 1) is uploaded to GitHub code scanning under the scanner's own category, `glance-scanner/surfaces/` or `glance-scanner/analyze/`, so one job's upload never replaces the other's alerts; the log then keeps only warnings, `baselined:` and `scan incomplete:` lines. Either way, exit 0 or 1 passes and 2 or anything else fails. The workflow always holds `security-events: write`, because a permission cannot depend on an input. `.glance/allow.yml` lists the auto-run items we want; they show as `allowed:` lines in the readable report and as `glance/autorun-allowed` notifications in the surfaces SARIF. `.glance/baseline.yml` lists reviewed surfaces findings we accept; they print as `baselined:` lines. `analyze` reads neither file.
+The Glance Scanner workflow (`.github/workflows/glance-scanner.yml`) is dispatch-only and runs [`glance-labs/glance-scanner-action`](https://github.com/glance-labs/glance-scanner-action). Pick the fidget branch or tag in the Run workflow dialog, then set three inputs:
+
+- `scan_type`: `surfaces` (default), `analyze`, or `both`. `surfaces` reads the agent surfaces: hooks, rules, skills and configs that an agent loads or runs. `analyze` reads the code with semgrep, `npm audit` and the scanner's malicious-package denylist. `both` runs the two as parallel jobs.
+- `upload_sarif`: off by default, so the readable report goes to the job log. When it's on, the action uploads a complete scan to GitHub code scanning under the scanner's own category, `glance-scanner/surfaces/` or `glance-scanner/analyze/`.
+- `scanner_version`: the glance-scanner npm version or dist-tag, `latest` by default.
+
+The job fails on high findings or an incomplete scan, under the scanner's default `balanced` policy. The workflow always holds `security-events: write`, because a permission cannot depend on an input. `.glance/allow.yml` lists the auto-run items we want; they show as `allowed:` lines in the readable report. `.glance/baseline.yml` lists reviewed surfaces findings we accept; they print as `baselined:` lines. `analyze` reads neither file.
 
 ## Trace Variables
 

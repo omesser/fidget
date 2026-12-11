@@ -197,6 +197,7 @@ unsafe extern "C-unwind" fn heard(
         return event.as_ptr();
     }
 
+    crate::doorbell::ring();
     match tap.wake.try_send(()) {
         // Full is the wake the loop has not taken yet, which says everything
         // this one would.

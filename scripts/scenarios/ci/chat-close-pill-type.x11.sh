@@ -192,6 +192,9 @@ xdotool type --delay 15 four
 [ "$(editor_text)" = fourabc ] || fail "sprite-click: the editor holds \"$(cat "$doc")\", not fourabc (active: $(xdotool getactivewindow getwindowname 2> /dev/null))"
 ! grep -qE "$draft\"[^\"]*four\"" "$log" || fail "sprite-click: the pill took typing; see $log"
 ok "sprite-click: typing stayed in the editor"
+# The Poke starts a turn the slow script never answers. Its thinking bubble
+# takes focus from an open pill, and it shows once the Harness spawns.
+wait_for_trace 5 "$log" '^[0-9]+ overlay [^ ]+: showThinking ' || fail "sprite-click: the Poke showed no thinking in 5 s; see $log"
 
 # 2. Hover opens the pill, which takes typing; Enter sends it and hands typing back.
 open_pill enter

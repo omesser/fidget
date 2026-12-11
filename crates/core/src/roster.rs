@@ -116,6 +116,21 @@ impl Instance {
         }
     }
 
+    /// Milliseconds this Instance can rest untouched, or `None` while it needs
+    /// every tick. A proposal waiting for the next tick is not still.
+    pub fn still_for(&self) -> Option<u32> {
+        if self.pending.is_some() {
+            None
+        } else {
+            self.engine.still_for()
+        }
+    }
+
+    /// Run its rest clocks across `ms` that no tick saw.
+    pub fn coast(&mut self, ms: u32) {
+        self.engine.coast(ms);
+    }
+
     /// Enqueue a BehaviorProposal to be applied on the next tick.
     pub fn enqueue(&mut self, proposal: BehaviorProposal) {
         self.pending = Some(proposal);

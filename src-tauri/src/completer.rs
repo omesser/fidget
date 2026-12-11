@@ -146,7 +146,8 @@ impl Default for Slot {
         Self {
             epoch: 0,
             tx,
-            rx,
+            // A reply or a streamed line changes the frame, so it ends a rest.
+            rx: crate::doorbell::relay(rx),
             abandoned: Arc::new(AtomicBool::new(false)),
             waiting: false,
             reactive: false,
