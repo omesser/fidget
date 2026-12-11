@@ -3041,9 +3041,10 @@ pub(crate) fn run_frame_loop(
                                             Err(e) => {
                                                 static LOGGED: std::sync::atomic::AtomicBool =
                                                     std::sync::atomic::AtomicBool::new(false);
-                                                if !LOGGED
-                                                    .swap(true, std::sync::atomic::Ordering::Relaxed)
-                                                {
+                                                if !LOGGED.swap(
+                                                    true,
+                                                    std::sync::atomic::Ordering::Relaxed,
+                                                ) {
                                                     eprintln!("overlay: {label_clone} update_input_region deferred: {e}");
                                                 }
                                             }
