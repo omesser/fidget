@@ -172,6 +172,16 @@ fn decide_overlay_action<Shape: PartialEq>(
     }
 }
 
+/// What a queued region apply should set when it runs: the newest region, or
+/// nothing once the applied one is already it.
+#[cfg(any(test, not(unix)))]
+fn wanted_region<Region: PartialEq + Clone>(
+    applied: Option<&Region>,
+    newest: &Region,
+) -> Option<Region> {
+    (applied != Some(newest)).then(|| newest.clone())
+}
+
 /// A display can go between queueing a callback and running it. The shrink
 /// already reset that overlay to resend, so its result is dropped. A regrown
 /// slot is the same hidden window, so a late result there still holds.
@@ -452,6 +462,11 @@ pub(crate) fn run_frame_loop(
         let mask_in_flight = Arc::new(Mutex::new(vec![false; covered.len()]));
         #[cfg(not(unix))]
         let toggle_in_flight = Arc::new(Mutex::new(vec![false; covered.len()]));
+        // The newest region for a queued apply to set. A frame emitted while one
+        // is in flight then lands after the region that holds its art.
+        #[cfg(not(unix))]
+        let queued_region: Arc<Mutex<Vec<Option<RegionParams>>>> =
+            Arc::new(Mutex::new(vec![None; covered.len()]));
 
         // Cache last applied mask parameters to avoid rebuilding the region
         // every 16ms. Shared with the main thread, which writes the params back
@@ -712,6 +727,11 @@ pub(crate) fn run_frame_loop(
                 .lock()
                 .unwrap()
                 .resize(displays.frames.len(), false);
+            #[cfg(not(unix))]
+            queued_region
+                .lock()
+                .unwrap()
+                .resize(displays.frames.len(), None);
             #[cfg(all(unix, not(target_os = "macos")))]
             last_mask
                 .lock()
@@ -3019,6 +3039,10 @@ pub(crate) fn run_frame_loop(
                                 ignore,
                             );
 
+                            let wanted =
+                                wanted_region(last_mask.lock().unwrap().get(index), &mask_params);
+                            record_for_overlay(&queued_region, index, wanted);
+
                             if action == OverlayAction::ApplyMask {
                                 mask_in_flight.lock().unwrap()[index] = true;
                                 let handle = app.clone();
@@ -3027,13 +3051,21 @@ pub(crate) fn run_frame_loop(
                                 let last_mask_clone = Arc::clone(&last_mask);
                                 let applied_ignoring_clone = Arc::clone(&applied_ignoring);
                                 let mask_in_flight_clone = Arc::clone(&mask_in_flight);
-                                let mask_params_clone = mask_params.clone();
+                                let queued_region_clone = Arc::clone(&queued_region);
                                 let overlay_index = index;
                                 let trace = tracing;
                                 let click_through = ignore;
 
                                 let _ = app.run_on_main_thread(move || {
                                     record_for_overlay(&mask_in_flight_clone, overlay_index, false);
+                                    let Some(mask_params_clone) = queued_region_clone
+                                        .lock()
+                                        .unwrap()
+                                        .get_mut(overlay_index)
+                                        .and_then(Option::take)
+                                    else {
+                                        return;
+                                    };
                                     if let Some(window) = handle.get_webview_window(&label_clone) {
                                         let (art, rects) = &mask_params_clone;
                                         match platform::update_input_region(
@@ -4236,6 +4268,22 @@ mod tests {
     fn two_clicks_farther_apart_than_the_interval_are_two_pokes() {
         let gesture = [click(), wait(700), click(), wait(700)].concat();
         assert_eq!(heard(&gesture), vec![Happened::Poke, Happened::Poke]);
+    }
+
+    /// A region apply queued a turn ago runs after the next turn's frame went
+    /// out, so it must set that turn's region, not the one it was queued with.
+    #[test]
+    fn a_late_region_apply_sets_the_newest_region() {
+        let applied = 0;
+        let mut queued = wanted_region(Some(&applied), &1);
+        assert_eq!(queued, Some(1));
+        queued = wanted_region(Some(&applied), &2);
+        assert_eq!(queued, Some(2));
+    }
+
+    #[test]
+    fn a_late_region_apply_does_nothing_once_the_region_is_back_to_the_applied_one() {
+        assert_eq!(wanted_region(Some(&1), &1), None);
     }
 
     #[test]
