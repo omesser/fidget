@@ -2166,7 +2166,8 @@ pub(crate) fn run_frame_loop(
                             character.art_changes_in(
                                 frame.art_name(),
                                 frame.animation_ms,
-                                frame.idle_beat.as_ref(),
+                                frame.ring_choice(),
+                                frame.facing,
                             )
                         });
                 // Anything this one tick carries needs the next tick too.
