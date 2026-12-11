@@ -172,6 +172,22 @@ fn decide_overlay_action<Shape: PartialEq>(
     }
 }
 
+/// What one overlay hands the main thread in a turn.
+#[derive(Debug, PartialEq, Eq)]
+enum OverlayPost {
+    Region,
+    Frame,
+}
+
+/// Region first: the region and the frame share the main thread's queue, and a
+/// Windows region clips drawing, so the region holding a frame's art is set
+/// before the webview can paint it.
+fn overlay_posts(region: bool, frame: bool) -> impl Iterator<Item = OverlayPost> {
+    [(region, OverlayPost::Region), (frame, OverlayPost::Frame)]
+        .into_iter()
+        .filter_map(|(send, post)| send.then_some(post))
+}
+
 #[cfg(any(test, not(unix)))]
 fn wanted_region(applied: Option<&RegionParams>, newest: &RegionParams) -> Option<RegionParams> {
     (applied != Some(newest)).then(|| newest.clone())
@@ -2682,6 +2698,7 @@ pub(crate) fn run_frame_loop(
 
             for (index, frame) in displays.frames.iter().enumerate() {
                 let label = overlay_label(index);
+                let mut region_apply: Option<Box<dyn FnOnce() + Send>> = None;
                 let Some(window) = app.get_webview_window(&label) else {
                     continue;
                 };
@@ -2735,49 +2752,6 @@ pub(crate) fn run_frame_loop(
                             }
                         }
                     });
-                }
-
-                // Every overlay is told about every Instance, including ones
-                // nowhere near: that's what leaves a Character on a seam whole.
-                // Addressed, not emitted to all: an untargeted listener would draw the last display's rects.
-                let sprites = placed
-                    .iter()
-                    .map(|instance| SpritePlacement::new(instance, *display, index))
-                    .collect();
-
-                // No usable frame yet: the card insets from the overlay's own corner.
-                let usable = displays.usable_frames.get(index).copied().unwrap_or(*frame);
-                let local = usable_in_overlay(usable, *display);
-                let placement = Placement {
-                    sprites,
-                    visible: presence.visible,
-                    fade_ms: presence.fade_ms,
-                    sound: sound_allowed,
-                    hover_delay_ms: hover_delay_ms(),
-                    do_not_disturb,
-                    aside,
-                    chat_ui: &chat_ui,
-                    chat_appearance,
-                    work_area: WorkArea {
-                        x: local.x,
-                        y: local.y,
-                        width: local.width,
-                        height: local.height,
-                    },
-                };
-
-                // Skip a repeated instruction: Tauri emit is JS eval
-                // (CPU), not an interrupt; rAF in src/main.js is the wakeup half.
-                // Resent after FRAME_RESEND so a webview that just began listening hears `visible`.
-                let next = serde_json::to_string(&placement).ok();
-                let repeat = next.as_ref().is_some_and(|next| {
-                    last_frame[index]
-                        .as_ref()
-                        .is_some_and(|(sent, at)| sent == next && at.elapsed() < FRAME_RESEND)
-                });
-                if !repeat {
-                    last_frame[index] = next.map(|next| (next, Instant::now()));
-                    let _ = window.emit_to(&label, FRAME_EVENT, placement);
                 }
 
                 // Hidden sprites always idle. Track visibility for XI2 wake policy.
@@ -3118,10 +3092,10 @@ pub(crate) fn run_frame_loop(
                                         }
                                     },
                                 );
-                                let _ = app.run_on_main_thread(move || {
+                                region_apply = Some(Box::new(move || {
                                     record_for_overlay(&mask_in_flight_clone, overlay_index, false);
                                     apply_region();
-                                });
+                                }));
                             } else if action == OverlayAction::ToggleOnly {
                                 toggle_in_flight.lock().unwrap()[index] = true;
                                 let handle = app.clone();
@@ -3292,6 +3266,61 @@ pub(crate) fn run_frame_loop(
                         flipped = true;
                         if platform::set_overlay_click_through(&window, ignore).is_ok() {
                             ignoring[index] = Some(ignore);
+                        }
+                    }
+                }
+
+                // Every overlay is told about every Instance, including ones
+                // nowhere near: that's what leaves a Character on a seam whole.
+                // Addressed, not emitted to all: an untargeted listener would draw the last display's rects.
+                let sprites = placed
+                    .iter()
+                    .map(|instance| SpritePlacement::new(instance, *display, index))
+                    .collect();
+
+                // No usable frame yet: the card insets from the overlay's own corner.
+                let usable = displays.usable_frames.get(index).copied().unwrap_or(*frame);
+                let local = usable_in_overlay(usable, *display);
+                let placement = Placement {
+                    sprites,
+                    visible: presence.visible,
+                    fade_ms: presence.fade_ms,
+                    sound: sound_allowed,
+                    hover_delay_ms: hover_delay_ms(),
+                    do_not_disturb,
+                    aside,
+                    chat_ui: &chat_ui,
+                    chat_appearance,
+                    work_area: WorkArea {
+                        x: local.x,
+                        y: local.y,
+                        width: local.width,
+                        height: local.height,
+                    },
+                };
+
+                // Skip a repeated instruction: Tauri emit is JS eval
+                // (CPU), not an interrupt; rAF in src/main.js is the wakeup half.
+                // Resent after FRAME_RESEND so a webview that just began listening hears `visible`.
+                let next = serde_json::to_string(&placement).ok();
+                let repeat = next.as_ref().is_some_and(|next| {
+                    last_frame[index]
+                        .as_ref()
+                        .is_some_and(|(sent, at)| sent == next && at.elapsed() < FRAME_RESEND)
+                });
+                let mut frame_out = (!repeat).then_some((next, placement));
+                for post in overlay_posts(region_apply.is_some(), frame_out.is_some()) {
+                    match post {
+                        OverlayPost::Region => {
+                            if let Some(apply) = region_apply.take() {
+                                let _ = app.run_on_main_thread(apply);
+                            }
+                        }
+                        OverlayPost::Frame => {
+                            if let Some((next, placement)) = frame_out.take() {
+                                last_frame[index] = next.map(|next| (next, Instant::now()));
+                                let _ = window.emit_to(&label, FRAME_EVENT, placement);
+                            }
                         }
                     }
                 }
@@ -4282,6 +4311,27 @@ mod tests {
     fn two_clicks_farther_apart_than_the_interval_are_two_pokes() {
         let gesture = [click(), wait(700), click(), wait(700)].concat();
         assert_eq!(heard(&gesture), vec![Happened::Poke, Happened::Poke]);
+    }
+
+    /// The webview paints whenever the main thread gets to it, so after every
+    /// prefix of a turn's posts the art on screen sits inside the region.
+    #[test]
+    fn a_frame_never_paints_outside_the_region_set_before_it() {
+        let (old_art, new_art) = (1, 2);
+        let posts: Vec<OverlayPost> = overlay_posts(true, true).collect();
+        for landed in 0..=posts.len() {
+            let (mut region, mut painted) = (vec![old_art], old_art);
+            for post in &posts[..landed] {
+                match post {
+                    OverlayPost::Region => region = vec![old_art, new_art],
+                    OverlayPost::Frame => painted = new_art,
+                }
+            }
+            assert!(
+                region.contains(&painted),
+                "after {landed} of {posts:?} the frame paints outside the region"
+            );
+        }
     }
 
     fn region_at(x: i32) -> RegionParams {
