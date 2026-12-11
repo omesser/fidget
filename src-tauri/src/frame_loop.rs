@@ -96,7 +96,7 @@ type MaskParams = (Vec<SpriteMaskParams>, Vec<[i32; 4]>);
 /// One Windows overlay's last applied region: each sprite's swept ink and the
 /// rects the renderer draws outside it. The region is what gets compared, so a
 /// trail that settles after a walk still updates it.
-#[cfg(not(unix))]
+#[cfg(any(test, not(unix)))]
 type RegionParams = (
     Vec<fidget_core::overlay_region::SpriteArt>,
     Vec<fidget_core::overlay_region::OverlayRect>,
@@ -186,6 +186,28 @@ fn overlay_posts(region: bool, frame: bool) -> impl Iterator<Item = OverlayPost>
     [(region, OverlayPost::Region), (frame, OverlayPost::Frame)]
         .into_iter()
         .filter_map(|(send, post)| send.then_some(post))
+}
+
+#[cfg(any(test, not(unix)))]
+fn wanted_region(applied: Option<&RegionParams>, newest: &RegionParams) -> Option<RegionParams> {
+    (applied != Some(newest)).then(|| newest.clone())
+}
+
+/// The main thread can run a region apply a turn late, after that turn's frame
+/// went out, so it takes the region queued last rather than the one it was
+/// queued with.
+#[cfg(any(test, not(unix)))]
+fn apply_newest_region(
+    queued: Arc<Mutex<Vec<Option<RegionParams>>>>,
+    index: usize,
+    apply: impl FnOnce(RegionParams) + Send,
+) -> impl FnOnce() + Send {
+    move || {
+        let newest = queued.lock().unwrap().get_mut(index).and_then(Option::take);
+        if let Some(region) = newest {
+            apply(region);
+        }
+    }
 }
 
 /// A display can go between queueing a callback and running it. The shrink
@@ -468,6 +490,12 @@ pub(crate) fn run_frame_loop(
         let mask_in_flight = Arc::new(Mutex::new(vec![false; covered.len()]));
         #[cfg(not(unix))]
         let toggle_in_flight = Arc::new(Mutex::new(vec![false; covered.len()]));
+        // The newest region each overlay wants. While an apply is in flight the
+        // loop queues no other, so a frame emitted meanwhile would otherwise
+        // land after a region older than its art.
+        #[cfg(not(unix))]
+        let queued_region: Arc<Mutex<Vec<Option<RegionParams>>>> =
+            Arc::new(Mutex::new(vec![None; covered.len()]));
 
         // Cache last applied mask parameters to avoid rebuilding the region
         // every 16ms. Shared with the main thread, which writes the params back
@@ -728,6 +756,11 @@ pub(crate) fn run_frame_loop(
                 .lock()
                 .unwrap()
                 .resize(displays.frames.len(), false);
+            #[cfg(not(unix))]
+            queued_region
+                .lock()
+                .unwrap()
+                .resize(displays.frames.len(), None);
             #[cfg(all(unix, not(target_os = "macos")))]
             last_mask
                 .lock()
@@ -2993,6 +3026,10 @@ pub(crate) fn run_frame_loop(
                                 ignore,
                             );
 
+                            let wanted =
+                                wanted_region(last_mask.lock().unwrap().get(index), &mask_params);
+                            record_for_overlay(&queued_region, index, wanted);
+
                             if action == OverlayAction::ApplyMask {
                                 mask_in_flight.lock().unwrap()[index] = true;
                                 let handle = app.clone();
@@ -3001,55 +3038,63 @@ pub(crate) fn run_frame_loop(
                                 let last_mask_clone = Arc::clone(&last_mask);
                                 let applied_ignoring_clone = Arc::clone(&applied_ignoring);
                                 let mask_in_flight_clone = Arc::clone(&mask_in_flight);
-                                let mask_params_clone = mask_params.clone();
                                 let overlay_index = index;
                                 let trace = tracing;
                                 let click_through = ignore;
 
-                                region_apply = Some(Box::new(move || {
-                                    record_for_overlay(&mask_in_flight_clone, overlay_index, false);
-                                    if let Some(window) = handle.get_webview_window(&label_clone) {
-                                        let (art, rects) = &mask_params_clone;
-                                        match platform::update_input_region(
-                                            &window,
-                                            Some(art.as_slice()),
-                                            rects,
-                                            click_through,
-                                        ) {
-                                            Ok(passes_clicks) => {
-                                                record_for_overlay(
-                                                    &mask_applied_clone,
-                                                    overlay_index,
-                                                    true,
-                                                );
-                                                record_for_overlay(
-                                                    &last_mask_clone,
-                                                    overlay_index,
-                                                    mask_params_clone,
-                                                );
-                                                record_for_overlay(
-                                                    &applied_ignoring_clone,
-                                                    overlay_index,
-                                                    Some(passes_clicks),
-                                                );
-                                                if trace {
-                                                    eprintln!(
+                                let apply_region = apply_newest_region(
+                                    Arc::clone(&queued_region),
+                                    overlay_index,
+                                    move |region| {
+                                        if let Some(window) =
+                                            handle.get_webview_window(&label_clone)
+                                        {
+                                            let (art, rects) = &region;
+                                            match platform::update_input_region(
+                                                &window,
+                                                Some(art.as_slice()),
+                                                rects,
+                                                click_through,
+                                            ) {
+                                                Ok(passes_clicks) => {
+                                                    record_for_overlay(
+                                                        &mask_applied_clone,
+                                                        overlay_index,
+                                                        true,
+                                                    );
+                                                    record_for_overlay(
+                                                        &last_mask_clone,
+                                                        overlay_index,
+                                                        region,
+                                                    );
+                                                    record_for_overlay(
+                                                        &applied_ignoring_clone,
+                                                        overlay_index,
+                                                        Some(passes_clicks),
+                                                    );
+                                                    if trace {
+                                                        eprintln!(
                                                         "overlay: {label_clone} input mask applied"
                                                     );
+                                                    }
                                                 }
-                                            }
-                                            Err(e) => {
-                                                static LOGGED: std::sync::atomic::AtomicBool =
-                                                    std::sync::atomic::AtomicBool::new(false);
-                                                if !LOGGED.swap(
-                                                    true,
-                                                    std::sync::atomic::Ordering::Relaxed,
-                                                ) {
-                                                    eprintln!("overlay: {label_clone} update_input_region deferred: {e}");
+                                                Err(e) => {
+                                                    static LOGGED: std::sync::atomic::AtomicBool =
+                                                        std::sync::atomic::AtomicBool::new(false);
+                                                    if !LOGGED.swap(
+                                                        true,
+                                                        std::sync::atomic::Ordering::Relaxed,
+                                                    ) {
+                                                        eprintln!("overlay: {label_clone} update_input_region deferred: {e}");
+                                                    }
                                                 }
                                             }
                                         }
-                                    }
+                                    },
+                                );
+                                region_apply = Some(Box::new(move || {
+                                    record_for_overlay(&mask_in_flight_clone, overlay_index, false);
+                                    apply_region();
                                 }));
                             } else if action == OverlayAction::ToggleOnly {
                                 toggle_in_flight.lock().unwrap()[index] = true;
@@ -4287,6 +4332,45 @@ mod tests {
                 "after {landed} of {posts:?} the frame paints outside the region"
             );
         }
+    }
+
+    fn region_at(x: i32) -> RegionParams {
+        let art = fidget_core::overlay_region::SpriteArt {
+            instance: "sprite".to_string(),
+            rects: vec![[x, 0, x + 1, 1]],
+        };
+        (vec![art], Vec::new())
+    }
+
+    /// Queues an apply, lets the next turn want `newest`, then runs the apply
+    /// late. Returns the region it set.
+    fn late_apply_sets(applied: &RegionParams, newest: &RegionParams) -> Option<RegionParams> {
+        let queued = Arc::new(Mutex::new(vec![wanted_region(
+            Some(applied),
+            &region_at(1),
+        )]));
+        let set = Arc::new(Mutex::new(None));
+        let set_by_apply = Arc::clone(&set);
+        let apply = apply_newest_region(Arc::clone(&queued), 0, move |region| {
+            *set_by_apply.lock().unwrap() = Some(region);
+        });
+        record_for_overlay(&queued, 0, wanted_region(Some(applied), newest));
+        apply();
+        let set = set.lock().unwrap().take();
+        set
+    }
+
+    #[test]
+    fn a_late_region_apply_sets_the_newest_region() {
+        assert_eq!(
+            late_apply_sets(&region_at(0), &region_at(2)),
+            Some(region_at(2))
+        );
+    }
+
+    #[test]
+    fn a_late_region_apply_sets_nothing_once_the_newest_region_is_already_applied() {
+        assert_eq!(late_apply_sets(&region_at(0), &region_at(0)), None);
     }
 
     #[test]
