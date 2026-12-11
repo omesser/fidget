@@ -16,39 +16,41 @@
 use std::collections::HashMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use file_rotate::compression::Compression;
 use file_rotate::suffix::AppendCount;
 use file_rotate::{ContentLimit, FileRotate};
 
-type RotatorHandle = Arc<Mutex<FileRotate<AppendCount>>>;
+/// Built on first use, outside the map's lock: `FileRotate::new` can panic, and
+/// the panic hook writes to the process log through this same map.
+type RotatorCell = Arc<OnceLock<Mutex<FileRotate<AppendCount>>>>;
 
-/// Cached FileRotate instances, one per log path.
-///
-/// Concurrent `FileRotate::new` plus rotate would race the rename cascade.
-static ROTATORS: OnceLock<Mutex<HashMap<PathBuf, RotatorHandle>>> = OnceLock::new();
+/// One cell per log path. Concurrent `FileRotate::new` plus rotate would race
+/// the rename cascade.
+static ROTATORS: OnceLock<Mutex<HashMap<PathBuf, RotatorCell>>> = OnceLock::new();
 
 /// Append `line` and a newline to the log at `path`, rotating past `max_bytes`
 /// and keeping `keep` rotated files. The first call for a path fixes its limits.
 pub fn append_line(path: &Path, max_bytes: usize, keep: usize, line: &str) -> std::io::Result<()> {
-    let rotators = ROTATORS.get_or_init(|| Mutex::new(HashMap::new()));
-    let rotator_arc = rotators
+    let cell = ROTATORS
+        .get_or_init(Default::default)
         .lock()
-        .unwrap()
+        .unwrap_or_else(PoisonError::into_inner)
         .entry(path.to_path_buf())
-        .or_insert_with(|| {
-            Arc::new(Mutex::new(FileRotate::new(
-                path,
-                AppendCount::new(keep),
-                ContentLimit::BytesSurpassed(max_bytes),
-                Compression::None,
-                None,
-            )))
-        })
+        .or_default()
         .clone();
+    let rotator = cell.get_or_init(|| {
+        Mutex::new(FileRotate::new(
+            path,
+            AppendCount::new(keep),
+            ContentLimit::BytesSurpassed(max_bytes),
+            Compression::None,
+            None,
+        ))
+    });
 
-    let mut rotator = rotator_arc.lock().unwrap();
+    let mut rotator = rotator.lock().unwrap_or_else(PoisonError::into_inner);
     writeln!(rotator, "{line}")?;
     rotator.flush()
 }

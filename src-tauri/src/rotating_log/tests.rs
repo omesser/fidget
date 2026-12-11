@@ -183,3 +183,27 @@ fn sustained_append_storm_stays_within_disk_bound() {
         "total disk footprint {total_size} bytes is within ~(K+1)*MAX_SIZE+headroom bound ({bound} bytes)"
     );
 }
+
+/// file-rotate panics when it cannot create a log's directory. That must not
+/// stop the other log, which is where the panic hook writes the panic.
+#[test]
+fn a_log_that_cannot_open_leaves_the_other_log_writing() {
+    let dir = tempfile::tempdir().unwrap();
+    let not_a_dir = dir.path().join("file");
+    fs::write(&not_a_dir, "").unwrap();
+
+    let broken = std::panic::catch_unwind(|| {
+        append_line(
+            &not_a_dir.join(FILE),
+            MAX_SIZE_BYTES,
+            RETENTION_COUNT,
+            "lost",
+        )
+    });
+    assert!(broken.is_err(), "file-rotate panics on a missing directory");
+
+    append(dir.path(), "still logging");
+    assert!(fs::read_to_string(dir.path().join(FILE))
+        .unwrap()
+        .contains("still logging"));
+}
