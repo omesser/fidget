@@ -216,23 +216,24 @@ function Wait-ForAxDump([double]$Seconds, [int]$ProcessId, [string]$Title, [stri
         })
 }
 
-# The sprite's position when it is at rest, else $null: the newest five frame
-# lines are Grounded or Perched, on an idle loop, in one spot (within 2 px).
-# A gesture, a sit, or a walk is not rest. The frame index may change.
+# The sprite's position when it is at rest, else $null: a resting frame
+# (Grounded or Perched, on an idle loop) followed by a `rest:` line, or five
+# resting frames in one spot (within 2 px). A gesture, a sit, or a walk is not rest.
 function Get-SpriteAtRest([string]$TraceFile) {
     if (-not (Test-Path -LiteralPath $TraceFile)) { return $null }
-    $frames = @(Get-Content -LiteralPath $TraceFile | Where-Object { $_ -match '^\d+\.?\d* frame: ' } | Select-Object -Last 5)
-    if ($frames.Count -lt 5) { return $null }
-    $at = $null
-    foreach ($line in $frames) {
-        if ($line -notmatch ' (?:Grounded|Perched) ' -or $line -notmatch ' idle#\d+' -or $line -match 'walk#|gesture#|sit#|Falling') { return $null }
-        if ($line -notmatch ' sprite\((-?\d+),(-?\d+)\) ') { return $null }
+    $lines = @(Get-Content -LiteralPath $TraceFile | Where-Object { $_ -match '^\d+\.?\d* (?:frame|rest): ' } | Select-Object -Last 10)
+    $here = $null; $rested = $false; $run = 0; $at = $null
+    foreach ($line in $lines) {
+        if ($line -match '^\d+\.?\d* rest: ') { $rested = [bool]$here; continue }
+        $rested = $false
+        $resting = $line -match ' (?:Grounded|Perched) ' -and $line -match ' idle#\d+' -and $line -notmatch 'walk#|gesture#|sit#|Falling' -and $line -match ' sprite\((-?\d+),(-?\d+)\) '
+        if (-not $resting) { $here = $null; $run = 0; continue }
         $here = @{ X = [int]$Matches[1]; Y = [int]$Matches[2] }
-        # Within 2 px of the first frame, so a slow drift is not rest.
-        if ($at -and ([Math]::Abs($here.X - $at.X) -gt 2 -or [Math]::Abs($here.Y - $at.Y) -gt 2)) { return $null }
-        if (-not $at) { $at = $here }
+        if ($run -and [Math]::Abs($here.X - $at.X) -le 2 -and [Math]::Abs($here.Y - $at.Y) -le 2) { $run++ } else { $run = 1; $at = $here }
     }
-    return $at
+    if ($rested) { return $here }
+    if ($run -ge 5) { return $at }
+    return $null
 }
 
 # The newest frame's sprite origin, else $null. A change here is a move.

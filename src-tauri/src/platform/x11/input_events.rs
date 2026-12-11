@@ -256,7 +256,7 @@ fn forward_wakes(
     for input_event in events {
         buttons.report(input_event);
         match sender.try_send(input_event) {
-            Ok(()) | Err(TrySendError::Full(_)) => {}
+            Ok(()) | Err(TrySendError::Full(_)) => crate::doorbell::ring(),
             Err(TrySendError::Disconnected(_)) => break,
         }
     }

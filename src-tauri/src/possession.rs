@@ -168,6 +168,7 @@ fn push(edge: Edge) {
     if let Ok(mut edges) = EDGES.lock() {
         edges.push(edge);
     }
+    crate::doorbell::ring();
 }
 
 pub fn take_edges() -> Vec<Edge> {

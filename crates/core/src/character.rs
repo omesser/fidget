@@ -311,6 +311,23 @@ impl Animation {
         self.variant_of.as_deref() == Some(IDLE_GESTURE)
     }
 
+    /// Milliseconds from `elapsed_ms` until `frame_at` moves on, or `None`
+    /// when the frame on screen is the last one this Animation shows.
+    fn next_change_ms(&self, elapsed_ms: u32) -> Option<u32> {
+        let count = self.frames.len() as u64;
+        if self.fps == 0 || count < 2 {
+            return None;
+        }
+        let fps = u64::from(self.fps);
+        let step = u64::from(elapsed_ms) * fps / 1000;
+        if !self.looping && step + 1 >= count {
+            return None;
+        }
+        // The first millisecond `frame_at` reaches the next step.
+        let at = ((step + 1) * 1000).div_ceil(fps);
+        u32::try_from(at - u64::from(elapsed_ms)).ok()
+    }
+
     /// Which frame is on screen `elapsed_ms` after this Animation started.
     /// The renderer needs no clock of its own because this is the whole of
     /// frame selection.
@@ -627,27 +644,20 @@ impl Character {
         }
     }
 
-    /// Whether a later tick would show a different frame. A one-frame loop
-    /// is still, so it must not keep the renderer hot. A Behavior's idle
-    /// loops, so it stays on the clock until the turn ends.
-    pub fn art_still_advancing(
+    /// Milliseconds until a later tick would show a different frame, or `None`
+    /// when the art holds. A one-frame loop holds, so it must not keep the
+    /// renderer hot.
+    pub fn art_changes_in(
         &self,
         animation: &str,
         animation_ms: u32,
         beat: Option<&IdleBeat>,
-    ) -> bool {
-        match beat {
-            Some(IdleBeat::IdleLoop(name)) => self.animations.get(name).is_some_and(|anim| {
-                (anim.looping && anim.frames.len() > 1)
-                    || anim.frame_at(animation_ms) + 1 < anim.frames.len()
-            }),
-            Some(IdleBeat::IdleGesture(name)) => self.animations.get(name).is_some_and(|anim| {
-                anim.frames.len() > 1 && anim.frame_at(animation_ms) + 1 < anim.frames.len()
-            }),
-            None => self.animations.get(animation).is_some_and(|anim| {
-                anim.looping || anim.frame_at(animation_ms) + 1 < anim.frames.len()
-            }),
-        }
+    ) -> Option<u32> {
+        let name = match beat {
+            Some(IdleBeat::IdleLoop(name) | IdleBeat::IdleGesture(name)) => name.as_str(),
+            None => animation,
+        };
+        self.animations.get(name)?.next_change_ms(animation_ms)
     }
 
     /// Which frame of `animation` is on screen. A weighed draw picks a ring
@@ -1062,6 +1072,28 @@ pub(crate) mod tests {
         assert_eq!(walk.frame_at(125), 1, "the second frame begins");
         assert_eq!(walk.frame_at(374), 2);
         assert_eq!(walk.frame_at(375), 3, "the last frame of the strip");
+    }
+
+    #[test]
+    fn the_next_frame_change_is_when_frame_at_moves_on() {
+        let breathing = animation(4, 12, true);
+        assert_eq!(
+            breathing.next_change_ms(0),
+            Some(84),
+            "12 fps is 83.3 ms a frame"
+        );
+        assert_eq!(breathing.frame_at(83), 0);
+        assert_eq!(breathing.frame_at(84), 1);
+        assert_eq!(
+            breathing.next_change_ms(300),
+            Some(34),
+            "334 ms wraps to the first frame"
+        );
+
+        let once = animation(3, 10, false);
+        assert_eq!(once.next_change_ms(150), Some(50));
+        assert_eq!(once.next_change_ms(200), None, "held on its last frame");
+        assert_eq!(animation(1, 10, true).next_change_ms(0), None, "one frame");
     }
 
     #[test]

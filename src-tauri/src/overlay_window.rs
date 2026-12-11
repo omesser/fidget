@@ -19,6 +19,7 @@ use tauri::{Emitter, LogicalPosition, LogicalSize, Manager, WebviewUrl, WebviewW
 #[tauri::command]
 pub fn overlay_primary(down: bool) {
     platform::set_overlay_primary(down);
+    crate::doorbell::ring();
 }
 
 /// The overlay's quick message gained or lost the caret. Empty means none.
@@ -26,6 +27,7 @@ pub fn overlay_primary(down: bool) {
 #[tauri::command]
 pub fn overlay_composing(instance: String) {
     platform::set_overlay_composing(Some(instance));
+    crate::doorbell::ring();
 }
 
 /// The owning overlay's draft for one Instance, on every change. `None` is a
@@ -48,6 +50,7 @@ pub fn overlay_report_qm_draft(
         })
         .unwrap_or((Vec::new(), true));
     apply_keyboard_flips(window.app_handle(), flips, process_empty);
+    crate::doorbell::ring();
     if dev_flags::TRACE_BUBBLE.is_on() {
         match &payload {
             Some(draft) => eprintln!(
@@ -110,6 +113,7 @@ pub fn overlay_possession_key(window: tauri::Window, key: String, down: bool) {
 #[tauri::command]
 pub fn overlay_secondary(down: bool) {
     platform::set_overlay_secondary(down);
+    crate::doorbell::ring();
 }
 
 /// Whether reporting an off-art rectangle would actually win the click. Asked
@@ -177,6 +181,7 @@ pub fn overlay_rects(window: tauri::Window, rects: Vec<fidget_core::overlay_regi
 #[tauri::command]
 pub fn overlay_listening(window: tauri::Window) {
     platform::set_overlay_listening(window.label(), true);
+    crate::doorbell::ring();
 }
 
 /// The overlay's page has put this Instance's art on screen, so a launch
@@ -184,6 +189,7 @@ pub fn overlay_listening(window: tauri::Window) {
 #[tauri::command]
 pub fn overlay_drew(window: tauri::Window, id: String) {
     platform::set_overlay_drew(window.label(), &id);
+    crate::doorbell::ring();
 }
 
 /// A page that starts loading again no longer hears frames until it says so.
