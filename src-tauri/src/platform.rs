@@ -1263,7 +1263,7 @@ pub fn spawn_press_listener() -> Option<std::sync::mpsc::Receiver<()>> {
 
 /// Where the sprites are, in points, so a move near one ends the idle wait.
 #[cfg(not(unix))]
-pub fn watch_sprites(sprites: &[(i32, i32, i32, i32)], cursor_scale: f64) {
+pub(crate) fn watch_sprites(sprites: &[crate::frame_loop::SpriteRect], cursor_scale: f64) {
     windows::watch_sprites(sprites, cursor_scale);
 }
 

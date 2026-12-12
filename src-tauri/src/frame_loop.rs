@@ -66,10 +66,10 @@ fn hung_up<T>(mut next: impl FnMut() -> Result<T, mpsc::RecvTimeoutError>) -> bo
     }
 }
 
-pub(crate) fn cursor_near_sprite(
-    cursor: Option<(f64, f64)>,
-    sprites: &[(i32, i32, i32, i32)],
-) -> bool {
+/// A sprite's x, y, width and height, in points.
+pub(crate) type SpriteRect = (i32, i32, i32, i32);
+
+pub(crate) fn cursor_near_sprite(cursor: Option<(f64, f64)>, sprites: &[SpriteRect]) -> bool {
     let Some((cx, cy)) = cursor else {
         return false;
     };
@@ -589,7 +589,7 @@ pub(crate) fn run_frame_loop(
         let mut names_sent: Option<crate::names_hint::NamesHint> = None;
 
         let mut last_cursor: Option<(f64, f64)> = None;
-        let mut last_sprite_rects: Vec<(i32, i32, i32, i32)> = Vec::new();
+        let mut last_sprite_rects: Vec<SpriteRect> = Vec::new();
         let mut turn_plays: HashMap<String, VecDeque<fidget_core::turn_motion::Moment>> =
             HashMap::new();
 
@@ -645,9 +645,8 @@ pub(crate) fn run_frame_loop(
                     let deadline =
                         rest_wait.map_or(quiet_deadline, |rest| rest.min(quiet_deadline));
                     // No motion listener (Wayland, macOS without Input Monitoring),
-                    // or one a warped cursor escapes (Windows): poll at 100ms during a
-                    // rest or within 48px of a sprite, else 1s, since click-through
-                    // flips from this read.
+                    // or one a warped cursor escapes (Windows): cap the wait, since
+                    // click-through flips from this read.
                     let deadline = if input_events.is_some() {
                         deadline
                     } else {
@@ -674,9 +673,9 @@ pub(crate) fn run_frame_loop(
             // sleeps a whole tick next time rather than spinning.
             turn_started = Instant::now();
 
-            // The listeners ring the doorbell, so their queues only say they are
-            // alive, and on Windows that the hook woke this turn. One that hung up is dropped; on macOS the next turn starts a
-            // new tap if the setting is still on.
+            // The listeners ring the doorbell, so a queue only says its listener is
+            // alive or, on Windows, woke this turn. One that hung up is dropped; on
+            // macOS the next turn starts a new tap if the setting is still on.
             if input_events
                 .as_ref()
                 .is_some_and(|events| hung_up(|| events.recv_timeout(Duration::ZERO)))
@@ -2264,7 +2263,7 @@ pub(crate) fn run_frame_loop(
 
                 any_moving |= scheduler::moving(&frame);
                 // Windows hears motion only near a sprite, so a press dragged
-                // off before it is a Grab or a Poke would sit on the 1s cap.
+                // off before it is a Grab or a Poke would sit on the poll.
                 // macOS and X11 already wake on the drag.
                 let resolving_press = cfg!(not(unix)) && live.pointer.gesturing();
                 if needs_active_for_motion || resolving_press {

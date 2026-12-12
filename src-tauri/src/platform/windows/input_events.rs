@@ -1,9 +1,9 @@
 //! Where a mouse button went down, and a wake for the idle frame loop.
 //!
-//! A visible idle sprite is polled, up to a second apart while the cursor is
-//! away. Hit-testing the cursor at that tick misses a drag that has already
-//! left the sprite. The hook reads the cursor in the button-down, the same
-//! point XI2 stores for `press_point`.
+//! While every sprite rests, the loop reads the cursor only every 100 ms.
+//! Hit-testing the cursor at that tick misses a drag that has already left the
+//! sprite. The hook reads the cursor in the button-down, the same point XI2
+//! stores for `press_point`.
 //!
 //! A move near a sprite wakes the loop too, so click-through is off before a
 //! press lands on the art. A move anywhere else returns at once: a wake for
@@ -24,18 +24,16 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 };
 
 use super::super::press_origin::{self, PressRecord};
-use crate::frame_loop::cursor_near_sprite;
+use crate::frame_loop::{cursor_near_sprite, SpriteRect};
 
 static PRESS: Mutex<PressRecord> = Mutex::new(PressRecord::new());
 static WAKE: OnceLock<SyncSender<()>> = OnceLock::new();
 /// Each sprite's rect in points, and the scale that takes the cursor there.
 static SPRITES: Mutex<(Vec<SpriteRect>, f64)> = Mutex::new((Vec::new(), 1.0));
 
-type SpriteRect = (i32, i32, i32, i32);
-
 /// Tell the hook where the sprites are now. Held only for the copy, since the
 /// hook takes the same lock on every move.
-pub fn watch_sprites(sprites: &[SpriteRect], cursor_scale: f64) {
+pub(crate) fn watch_sprites(sprites: &[SpriteRect], cursor_scale: f64) {
     let mut watched = SPRITES.lock().unwrap_or_else(PoisonError::into_inner);
     watched.0.clear();
     watched.0.extend_from_slice(sprites);
