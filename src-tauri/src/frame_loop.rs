@@ -66,7 +66,10 @@ fn hung_up<T>(mut next: impl FnMut() -> Result<T, mpsc::RecvTimeoutError>) -> bo
     }
 }
 
-fn cursor_near_sprite(cursor: Option<(f64, f64)>, sprites: &[(i32, i32, i32, i32)]) -> bool {
+pub(crate) fn cursor_near_sprite(
+    cursor: Option<(f64, f64)>,
+    sprites: &[(i32, i32, i32, i32)],
+) -> bool {
     let Some((cx, cy)) = cursor else {
         return false;
     };
@@ -81,6 +84,19 @@ fn cursor_near_sprite(cursor: Option<(f64, f64)>, sprites: &[(i32, i32, i32, i32
         }
     }
     false
+}
+
+/// How long an idle wait may go without reading the cursor.
+fn cursor_poll(hook_woke: bool, near: bool) -> Duration {
+    if hook_woke {
+        // The Windows hook runs before the cursor takes the new position, so
+        // the turn it woke may have read the old one. The next turn reads again.
+        ENGINE_TICK
+    } else if near {
+        Duration::from_millis(100)
+    } else {
+        Duration::from_secs(1)
+    }
 }
 
 /// One sprite's part of an X11 input mask: opaque pixels, x, y, mirrored, scale.
@@ -529,10 +545,13 @@ pub(crate) fn run_frame_loop(
         let mut input_events: Option<platform::EventTap> = None;
         #[cfg(not(unix))]
         let mut input_events: Option<mpsc::Receiver<()>> = None;
-        // Button edges only. The idle back-off still waits out motion, and a
-        // press dragged off the sprite is hit-tested where the hook saw it.
+        // Button edges, and motion near a sprite. The idle back-off still waits
+        // out any other motion, and a press dragged off the sprite is hit-tested
+        // where the hook saw it.
         #[cfg(not(unix))]
         let mut press_wakes = platform::spawn_press_listener();
+        #[cfg_attr(unix, allow(unused_mut))]
+        let mut hook_woke = false;
 
         let mut button_was_down = false;
         let mut sound_allowed = true;
@@ -625,17 +644,16 @@ pub(crate) fn run_frame_loop(
                 (scheduler::ScheduleMode::Idle, true) => {
                     let deadline =
                         rest_wait.map_or(quiet_deadline, |rest| rest.min(quiet_deadline));
-                    // No motion listener (Wayland, Windows, macOS without Input
-                    // Monitoring): poll at 100ms during a rest or within 48px of a
-                    // sprite, else 1s, since click-through flips from this read.
+                    // No motion listener (Wayland, macOS without Input Monitoring),
+                    // or one a warped cursor escapes (Windows): poll at 100ms during a
+                    // rest or within 48px of a sprite, else 1s, since click-through
+                    // flips from this read.
                     let deadline = if input_events.is_some() {
                         deadline
-                    } else if rest_wait.is_some()
-                        || cursor_near_sprite(last_cursor, &last_sprite_rects)
-                    {
-                        deadline.min(Duration::from_millis(100))
                     } else {
-                        deadline.min(Duration::from_secs(1))
+                        let near = rest_wait.is_some()
+                            || cursor_near_sprite(last_cursor, &last_sprite_rects);
+                        deadline.min(cursor_poll(hook_woke, near))
                     };
                     armed_rest = rest_wait.map(|_| deadline);
                     // A rest prints no `frame:` lines while it waits, so the
@@ -657,7 +675,7 @@ pub(crate) fn run_frame_loop(
             turn_started = Instant::now();
 
             // The listeners ring the doorbell, so their queues only say they are
-            // alive. One that hung up is dropped; on macOS the next turn starts a
+            // alive, and on Windows that the hook woke this turn. One that hung up is dropped; on macOS the next turn starts a
             // new tap if the setting is still on.
             if input_events
                 .as_ref()
@@ -666,11 +684,17 @@ pub(crate) fn run_frame_loop(
                 input_events = None;
             }
             #[cfg(not(unix))]
-            if press_wakes
-                .as_ref()
-                .is_some_and(|wakes| hung_up(|| wakes.recv_timeout(Duration::ZERO)))
             {
-                press_wakes = None;
+                hook_woke = false;
+                if press_wakes.as_ref().is_some_and(|wakes| {
+                    hung_up(|| {
+                        let wake = wakes.recv_timeout(Duration::ZERO);
+                        hook_woke |= wake.is_ok();
+                        wake
+                    })
+                }) {
+                    press_wakes = None;
+                }
             }
 
             // Read per tick: the Development tab can flip these while the
@@ -2239,8 +2263,8 @@ pub(crate) fn run_frame_loop(
                 }
 
                 any_moving |= scheduler::moving(&frame);
-                // Windows hears button edges, not motion, so a press that is
-                // not yet a Grab or a Poke would otherwise sit on the 1s cap.
+                // Windows hears motion only near a sprite, so a press dragged
+                // off before it is a Grab or a Poke would sit on the 1s cap.
                 // macOS and X11 already wake on the drag.
                 let resolving_press = cfg!(not(unix)) && live.pointer.gesturing();
                 if needs_active_for_motion || resolving_press {
@@ -2629,6 +2653,9 @@ pub(crate) fn run_frame_loop(
                     mask: drawn.mask.clone(),
                 });
             }
+
+            #[cfg(not(unix))]
+            platform::watch_sprites(&last_sprite_rects, cursor_scale);
 
             assembler.poll_fast(riding);
 
@@ -4475,6 +4502,14 @@ mod tests {
             RegionAction::Nothing,
             "already passing clicks"
         );
+    }
+
+    #[test]
+    fn a_hook_wake_reads_the_cursor_again_a_tick_later() {
+        assert_eq!(cursor_poll(true, false), ENGINE_TICK);
+        assert_eq!(cursor_poll(true, true), ENGINE_TICK);
+        assert_eq!(cursor_poll(false, true), Duration::from_millis(100));
+        assert_eq!(cursor_poll(false, false), Duration::from_secs(1));
     }
 
     #[test]

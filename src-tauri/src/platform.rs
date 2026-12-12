@@ -1253,11 +1253,18 @@ pub fn press_point() -> Option<(i32, i32)> {
     None
 }
 
-/// A button edge wakes the Windows idle wait. `None` when the hook will not
-/// install, and the loop keeps sleeping out its back-off.
+/// A button edge, or a move near a watched sprite, wakes the Windows idle wait.
+/// `None` when the hook will not install, and the loop keeps sleeping out its
+/// back-off.
 #[cfg(not(unix))]
 pub fn spawn_press_listener() -> Option<std::sync::mpsc::Receiver<()>> {
     windows::spawn_press_listener()
+}
+
+/// Where the sprites are, in points, so a move near one ends the idle wait.
+#[cfg(not(unix))]
+pub fn watch_sprites(sprites: &[(i32, i32, i32, i32)], cursor_scale: f64) {
+    windows::watch_sprites(sprites, cursor_scale);
 }
 
 /// Windows: GetAsyncKeyState for both buttons, or the overlay latch. Both
