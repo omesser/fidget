@@ -5,8 +5,8 @@
 //! sprite. The hook reads the cursor in the button-down, the same point XI2
 //! stores for `press_point`.
 //!
-//! A move near a sprite wakes the loop too, so click-through is off before a
-//! press lands on the art. A move anywhere else returns at once: a wake for
+//! A move near a sprite wakes the loop too, so click-through is off a tick or
+//! two after the cursor reaches the art. A move anywhere else returns at once: a wake for
 //! each would tick for every step of the pointer across the desktop, which is
 //! the cost the back-off avoids. `SetCursorPos` does not reach the hook, so a
 //! warped cursor waits for the poll.

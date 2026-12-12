@@ -69,6 +69,7 @@ fn hung_up<T>(mut next: impl FnMut() -> Result<T, mpsc::RecvTimeoutError>) -> bo
 /// A sprite's x, y, width and height, in points.
 pub(crate) type SpriteRect = (i32, i32, i32, i32);
 
+/// Whether the cursor, in points, is within 48 points of a sprite.
 pub(crate) fn cursor_near_sprite(cursor: Option<(f64, f64)>, sprites: &[SpriteRect]) -> bool {
     let Some((cx, cy)) = cursor else {
         return false;
@@ -87,12 +88,12 @@ pub(crate) fn cursor_near_sprite(cursor: Option<(f64, f64)>, sprites: &[SpriteRe
 }
 
 /// How long an idle wait may go without reading the cursor.
-fn cursor_poll(hook_woke: bool, near: bool) -> Duration {
+fn cursor_poll(hook_woke: bool, resting_or_near: bool) -> Duration {
     if hook_woke {
         // The Windows hook runs before the cursor takes the new position, so
         // the turn it woke may have read the old one. The next turn reads again.
         ENGINE_TICK
-    } else if near {
+    } else if resting_or_near {
         Duration::from_millis(100)
     } else {
         Duration::from_secs(1)
@@ -650,9 +651,9 @@ pub(crate) fn run_frame_loop(
                     let deadline = if input_events.is_some() {
                         deadline
                     } else {
-                        let near = rest_wait.is_some()
+                        let resting_or_near = rest_wait.is_some()
                             || cursor_near_sprite(last_cursor, &last_sprite_rects);
-                        deadline.min(cursor_poll(hook_woke, near))
+                        deadline.min(cursor_poll(hook_woke, resting_or_near))
                     };
                     armed_rest = rest_wait.map(|_| deadline);
                     // A rest prints no `frame:` lines while it waits, so the
