@@ -4716,9 +4716,9 @@ mod windows_job {
     mod tests {
         use super::*;
 
-        /// The child's own entry takes the missing pid past the empty map.
-        /// `status` closes stdin, which ends `pause` with code 0, so code 1
-        /// means the job ended it.
+        /// The live child keeps `JOBS` from being empty, so the missing pid
+        /// reaches the lookup. `status` closes stdin, which ends `pause` with
+        /// code 0, so code 1 means the job ended it.
         #[test]
         fn terminate_job_ends_its_child_and_ignores_a_missing_pid() {
             let mut command = std::process::Command::new("cmd.exe");
