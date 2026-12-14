@@ -11,6 +11,7 @@
 | `DESIGN.md` | Product shape narrative | Evolves with product |
 | Issue / PR | Work, acceptance, verification | Yes |
 | `docs/research/` | Investigation, forensics, advisory lists | Yes |
+| `docs/OPTIMIZATIONS.md` | Each live optimization and the invariant it sets; tracks `main` | With the code |
 | Code comment | Local why beside the binding | With the code |
 
 ## Research is anchored, and does not follow `main`
