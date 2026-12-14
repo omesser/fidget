@@ -135,10 +135,12 @@ the optimization.
   idle back-off applies. `src-tauri/src/platform/macos/input_events.rs`
   `MOUSE_EVENTS`.
 - **Windows mouse hook decides presses (#2107, #2365):** A low-level hook wakes
-  the loop on button edges only. A move returns at once, before any lock. A
-  press on a Character's art swallows the press and its release, so the window
-  below never gets it. **Keep:** do only lookups in the hook. Windows silently
-  removes a hook that misses its timeout, and then every press goes through.
+  the loop on button edges only. A move returns at once, before any lock. If a
+  press lands on a Character's art and no Fidget window above would take it,
+  the hook swallows the press and its release. **Keep:** in the hook, only look
+  things up and allocate nothing. Windows silently removes a hook that misses
+  its timeout, and then every press goes through. Hit-test a press where the
+  button went down.
   `src-tauri/src/platform/windows/input_events.rs` `Hook::hear`.
 - **One cursor read per turn (#271):** The loop reads and scales the cursor
   once per turn. Hover and every hit-test share that read. **Keep:** use the
