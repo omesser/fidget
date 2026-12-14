@@ -36,9 +36,9 @@ the optimization.
   Wayland, and macOS without Input Monitoring poll the cursor. The poll runs
   every 1 s (#718), or every 100 ms within 48 px of a sprite (#1347) or during
   a rest (#2339). **Keep:** if something must react to the cursor at rest,
-  wake the loop for it, or accept up to 100 ms of lag. On Windows, that lag
-  lets a fast press also reach the window below (#2355). #2364 proposes the
-  fix. `src-tauri/src/frame_loop.rs` `cursor_near_sprite`.
+  wake the loop for it, or accept up to 100 ms of lag. Don't make a press
+  depend on that read: on Windows the mouse hook decides each press (#2365).
+  `src-tauri/src/frame_loop.rs` `cursor_near_sprite`.
 - **Active ticks keep their deadline (#1133, #1165):** A moving tick counts
   from the last deadline, so a late wake shortens the next sleep. A still tick
   counts from the wake, which keeps it slower. **Keep:** never count a moving
@@ -134,11 +134,12 @@ the optimization.
   TCC check every tick costs more than the tap saves. **Keep:** with no tap,
   idle back-off applies. `src-tauri/src/platform/macos/input_events.rs`
   `MOUSE_EVENTS`.
-- **Windows mouse hook for button edges (#2107):** A low-level hook wakes the
-  loop on button edges only. A wake on every move would tick the loop across
-  the desktop. **Keep:** return from the hook at once and call
-  `CallNextHookEx`. Hit-test a press where the button went down (`press_at`).
-  `src-tauri/src/platform/windows/input_events.rs` `spawn_press_listener`.
+- **Windows mouse hook decides presses (#2107, #2365):** A low-level hook wakes
+  the loop on button edges only. A move returns at once, before any lock. A
+  press on a Character's art swallows the press and its release, so the window
+  below never gets it. **Keep:** do only lookups in the hook. Windows silently
+  removes a hook that misses its timeout, and then every press goes through.
+  `src-tauri/src/platform/windows/input_events.rs` `Hook::hear`.
 - **One cursor read per turn (#271):** The loop reads and scales the cursor
   once per turn. Hover and every hit-test share that read. **Keep:** use the
   same read in any new hit-test, so hover and press agree within a turn.
