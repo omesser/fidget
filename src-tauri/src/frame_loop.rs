@@ -2630,6 +2630,17 @@ pub(crate) fn run_frame_loop(
                 });
             }
 
+            // What the hook swallows a press on. A hidden Character is not there to press.
+            #[cfg(not(unix))]
+            platform::publish_art(
+                placed
+                    .iter()
+                    .filter(|_| presence.visible)
+                    .map(|instance| (instance.mask.clone(), instance.sprite, instance.mirror < 0))
+                    .collect(),
+                cursor_scale,
+            );
+
             assembler.poll_fast(riding);
 
             // Posted: only the main thread may build a window. Record success

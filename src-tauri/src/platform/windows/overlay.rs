@@ -22,7 +22,7 @@ use fidget_core::overlay_region::{
 };
 use fidget_core::roster::InstanceId;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-use windows_sys::Win32::Foundation::HWND;
+use windows_sys::Win32::Foundation::{HWND, POINT, RECT};
 use windows_sys::Win32::Graphics::Dwm::DwmExtendFrameIntoClientArea;
 use windows_sys::Win32::Graphics::Gdi::{
     CombineRgn, CreateRectRgn, DeleteObject, OffsetRgn, SetWindowRgn, HRGN, RGN_ERROR, RGN_OR,
@@ -30,9 +30,10 @@ use windows_sys::Win32::Graphics::Gdi::{
 use windows_sys::Win32::System::Threading::GetCurrentThreadId;
 use windows_sys::Win32::UI::Controls::MARGINS;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    GetWindowLongW, SetWindowDisplayAffinity, SetWindowLongW, SetWindowPos, GWL_EXSTYLE,
-    HWND_TOPMOST, SWP_ASYNCWINDOWPOS, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOREDRAW,
-    SWP_NOSIZE, SWP_NOZORDER, WDA_EXCLUDEFROMCAPTURE, WS_EX_TRANSPARENT,
+    GetTopWindow, GetWindow, GetWindowLongW, GetWindowRect, IsWindowVisible,
+    SetWindowDisplayAffinity, SetWindowLongW, SetWindowPos, GWL_EXSTYLE, GW_HWNDNEXT, HWND_TOPMOST,
+    SWP_ASYNCWINDOWPOS, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOREDRAW, SWP_NOSIZE,
+    SWP_NOZORDER, WDA_EXCLUDEFROMCAPTURE, WS_EX_LAYERED, WS_EX_TRANSPARENT,
 };
 
 /// Float above other windows, non-activating, with no opaque background, and
@@ -118,6 +119,42 @@ fn note_overlay(hwnd: u64) {
     if !hwnds.contains(&hwnd) {
         hwnds.push(hwnd);
     }
+}
+
+/// Whether a press at `at`, in screen pixels, would pass Fidget by: the first
+/// window there that could take it is below an overlay passing clicks through.
+/// The mouse hook calls this, so it reads window state and never sends a message.
+pub(super) fn press_passes_overlay(at: POINT) -> bool {
+    // Held for the walk. Only `note_overlay`, while building an overlay, waits on it.
+    let Ok(overlays) = OVERLAY_HWNDS.try_lock() else {
+        return false;
+    };
+    // SAFETY: every call below reads a window handle, and a stale handle reads
+    // as not visible, not there, or the end of the list.
+    let mut hwnd = unsafe { GetTopWindow(std::ptr::null_mut()) };
+    // Bounded: the z-order can change under the walk, and a reordered list can loop.
+    for _ in 0..1024 {
+        if hwnd.is_null() {
+            return false;
+        }
+        let mut rect = RECT::default();
+        let covers = unsafe { IsWindowVisible(hwnd) } != 0
+            && unsafe { GetWindowRect(hwnd, &mut rect) } != 0
+            && (rect.left..rect.right).contains(&at.x)
+            && (rect.top..rect.bottom).contains(&at.y);
+        if covers {
+            let style = unsafe { GetWindowLongW(hwnd, GWL_EXSTYLE) } as u32;
+            if overlays.contains(&(hwnd as u64)) {
+                return style & WS_EX_TRANSPARENT != 0;
+            }
+            let click_through = WS_EX_LAYERED | WS_EX_TRANSPARENT;
+            if style & click_through != click_through && !super::window_source::is_cloaked(hwnd) {
+                return false;
+            }
+        }
+        hwnd = unsafe { GetWindow(hwnd, GW_HWNDNEXT) };
+    }
+    false
 }
 
 /// A region this module built and still owns. SetWindowRgn gets a union

@@ -1260,15 +1260,24 @@ pub fn spawn_press_listener() -> Option<std::sync::mpsc::Receiver<()>> {
     windows::spawn_press_listener()
 }
 
-/// Windows: GetAsyncKeyState for both buttons, or the overlay latch. Both
-/// reads run every call, so each latch is consumed exactly once.
+/// Each drawn Character's art this turn, for the mouse hook to hit-test a
+/// press against. Empty while hidden.
+#[cfg(not(unix))]
+pub(crate) fn publish_art(art: Vec<windows::DrawnArt>, cursor_scale: f64) {
+    windows::publish_art(art, cursor_scale);
+}
+
+/// Windows: GetAsyncKeyState for both buttons, the overlay latch, or a press
+/// the hook swallowed, which GetAsyncKeyState never sees. Every read runs every
+/// call, so each latch is consumed exactly once.
 #[cfg(not(unix))]
 pub fn buttons_down() -> ButtonsDown {
     let session = windows::buttons_down();
     let overlay = overlay_buttons_down();
+    let hook = windows::hook_buttons_down(session);
     ButtonsDown {
-        primary: overlay.primary || session.primary,
-        secondary: overlay.secondary || session.secondary,
+        primary: overlay.primary || session.primary || hook.primary,
+        secondary: overlay.secondary || session.secondary || hook.secondary,
     }
 }
 

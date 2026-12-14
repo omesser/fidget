@@ -16,7 +16,9 @@ mod settings_raise;
 mod window_source;
 
 pub(super) use console::{restore_ctrl_c, suppress_ctrl_c_for_children};
-pub(super) use input_events::{press_point, spawn_press_listener};
+pub(super) use input_events::{
+    hook_buttons_down, press_point, publish_art, spawn_press_listener, DrawnArt,
+};
 pub use overlay::{
     cleanup_overlay_window, configure_overlay, set_click_through, toggle_click_through_only,
     update_input_region,
