@@ -6,7 +6,7 @@
 //! the hook decides: a press on a Character's art, where the overlay would pass
 //! it through, is swallowed with its release and never reaches the window below.
 //! A swallowed press never reaches `GetAsyncKeyState`, so the hook's record is
-//! the button state for it.
+//! the button state for it, and the press is kept for the loop until it reads it.
 //!
 //! The hook also keeps the cursor at each button-down, the same point XI2 stores
 //! for `press_point`: a drag has left the sprite by the time the loop wakes.
@@ -14,27 +14,36 @@
 //! Motion does not wake the loop. A wake per move would tick for every step
 //! of the pointer across the desktop, which is the cost the back-off avoids.
 //! Windows removes a hook that runs past its timeout, so the hook only looks
-//! up pixels and reads window state.
+//! up pixels and reads window state, and allocates nothing.
 
 use std::sync::mpsc::{self, Receiver, SyncSender};
-use std::sync::{Mutex, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::thread;
 use std::time::Duration;
 
 use fidget_core::overlay::{AlphaMask, SpriteRect};
-use windows_sys::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
+use windows_sys::Win32::Foundation::{LPARAM, LRESULT, POINT, WPARAM};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    CallNextHookEx, DispatchMessageW, GetMessageW, SetWindowsHookExW, TranslateMessage,
-    UnhookWindowsHookEx, MSG, MSLLHOOKSTRUCT, WH_MOUSE_LL,
+    CallNextHookEx, DispatchMessageW, GetCursorPos, GetMessageW, SetWindowsHookExW,
+    TranslateMessage, UnhookWindowsHookEx, MSG, MSLLHOOKSTRUCT, WH_MOUSE_LL,
 };
 
 use super::super::press_origin::{self, PointerEdge, PressRecord};
-use super::overlay::press_passes_overlay;
-use crate::platform::ButtonsDown;
+use super::overlay::press_passes_fidget;
+use super::pointer;
+use crate::platform::{ButtonsDown, KeptPress};
 
-/// One drawn Character: its frame's mask, where it is in points, and mirrored.
-pub(crate) type DrawnArt = (AlphaMask, SpriteRect, bool);
+/// One drawn Character, as the hook hit-tests it.
+pub(crate) struct DrawnArt {
+    /// Which Character, so a swallowed press reaches it whatever the next
+    /// frame draws.
+    pub id: Arc<str>,
+    pub mask: Arc<AlphaMask>,
+    /// Where it is drawn, in points.
+    pub rect: SpriteRect,
+    pub mirrored: bool,
+}
 
 static HOOK: Mutex<Hook> = Mutex::new(Hook::new());
 static WAKE: OnceLock<SyncSender<()>> = OnceLock::new();
@@ -45,10 +54,18 @@ struct Hook {
     art: Vec<DrawnArt>,
     /// Hook pixels over this are points, as for the frame loop's cursor.
     cursor_scale: f64,
-    /// Primary, then secondary: a swallowed down whose up is still to come.
-    held: [bool; 2],
+    /// A swallowed down whose up is still to come.
+    held: ButtonsDown,
     /// A swallowed down the frame loop has not read yet.
-    clicked: [bool; 2],
+    clicked: ButtonsDown,
+    /// The latest swallowed press, until the frame loop reads it.
+    kept: Option<KeptPress>,
+    /// Whether the hook heard anything since the frame loop last read the buttons.
+    heard: bool,
+    /// The cursor at that read, `None` if it could not be read.
+    cursor: Option<(i32, i32)>,
+    /// That read found the cursor moved while the hook heard nothing.
+    missed: bool,
 }
 
 /// What the hook does with one message.
@@ -63,8 +80,18 @@ impl Hook {
             press: PressRecord::new(),
             art: Vec::new(),
             cursor_scale: 1.0,
-            held: [false; 2],
-            clicked: [false; 2],
+            held: ButtonsDown {
+                primary: false,
+                secondary: false,
+            },
+            clicked: ButtonsDown {
+                primary: false,
+                secondary: false,
+            },
+            kept: None,
+            heard: false,
+            cursor: None,
+            missed: false,
         }
     }
 
@@ -74,14 +101,16 @@ impl Hook {
         std::mem::replace(&mut self.art, art)
     }
 
-    /// Whether the pixel at `at` is drawn on any Character, rounded to points
-    /// as the frame loop rounds the press it hit-tests.
-    fn on_art(&self, at: (i32, i32)) -> bool {
+    /// The Character drawn on the pixel at `at`, rounded to points as the frame
+    /// loop rounds the press it hit-tests. The last drawn is on top, as
+    /// `press_target` picks.
+    fn hit(&self, at: (i32, i32)) -> Option<&DrawnArt> {
         let x = (f64::from(at.0) / self.cursor_scale).round() as i32;
         let y = (f64::from(at.1) / self.cursor_scale).round() as i32;
         self.art
             .iter()
-            .any(|(mask, rect, mirrored)| mask.hit(rect, x, y, *mirrored))
+            .rev()
+            .find(|art| art.mask.hit(&art.rect, x, y, art.mirrored))
     }
 
     /// Decide one message at `at`, in screen pixels. `passes_fidget` says no
@@ -92,40 +121,74 @@ impl Hook {
         at: (i32, i32),
         passes_fidget: impl FnOnce() -> bool,
     ) -> Heard {
+        self.heard = true;
         let wake = self.press.observe(edge, at);
         let swallow = match edge {
             PointerEdge::PrimaryDown | PointerEdge::SecondaryDown => {
-                let button = usize::from(edge == PointerEdge::SecondaryDown);
-                let ours = self.on_art(at) && passes_fidget();
-                self.held[button] = ours;
-                self.clicked[button] |= ours;
+                let on = self
+                    .hit(at)
+                    .filter(|_| passes_fidget())
+                    .map(|art| Arc::clone(&art.id));
+                let ours = on.is_some();
+                let (held, clicked) = if edge == PointerEdge::PrimaryDown {
+                    (&mut self.held.primary, &mut self.clicked.primary)
+                } else {
+                    (&mut self.held.secondary, &mut self.clicked.secondary)
+                };
+                *held = ours;
+                *clicked |= ours;
+                self.kept = on.map(|on| KeptPress { at, on });
                 ours
             }
-            PointerEdge::PrimaryUp => std::mem::take(&mut self.held[0]),
-            PointerEdge::SecondaryUp => std::mem::take(&mut self.held[1]),
+            PointerEdge::PrimaryUp => std::mem::take(&mut self.held.primary),
+            PointerEdge::SecondaryUp => std::mem::take(&mut self.held.secondary),
             PointerEdge::Other => false,
         };
         Heard { wake, swallow }
     }
 
-    /// The buttons held or clicked by swallowed presses since the last read.
-    /// A button `session` saw go down went past the hook, so no release of
-    /// ours is still coming: that hold is dropped rather than stuck.
-    fn take_buttons(&mut self, session: ButtonsDown) -> ButtonsDown {
-        for (button, seen) in [session.primary, session.secondary].into_iter().enumerate() {
-            if seen {
-                self.held[button] = false;
-                self.clicked[button] = false;
-            }
+    /// Whether each button is down: the one place Windows answers it.
+    /// `session` is `GetAsyncKeyState`, which sees every press that reached a
+    /// window. A press the hook swallowed never reaches it, so the hook's
+    /// record answers for that one: held until its release, and a click the
+    /// loop has not read yet.
+    ///
+    /// A hold whose release the hook lost would leave the Character following
+    /// the cursor, so a hold ends early when:
+    /// - `session` sees the button: that press went past the hook.
+    /// - `cursor` moved while the hook heard nothing, on two reads running: the
+    ///   hook has gone deaf (Windows removed it, or the input went where it
+    ///   cannot hear). Two, because the cursor lands a moment after the hook
+    ///   hears the move.
+    fn buttons_down(&mut self, session: ButtonsDown, cursor: Option<(i32, i32)>) -> ButtonsDown {
+        let heard = std::mem::take(&mut self.heard);
+        let missed = cursor != self.cursor && !heard;
+        if missed && self.missed {
+            self.held = ButtonsDown::default();
         }
-        let read = |button: usize, hook: &mut Self| {
-            hook.held[button] | std::mem::take(&mut hook.clicked[button])
-        };
+        self.missed = missed;
+        self.cursor = cursor;
         ButtonsDown {
-            primary: read(0, self),
-            secondary: read(1, self),
+            primary: button_down(
+                session.primary,
+                &mut self.held.primary,
+                &mut self.clicked.primary,
+            ),
+            secondary: button_down(
+                session.secondary,
+                &mut self.held.secondary,
+                &mut self.clicked.secondary,
+            ),
         }
     }
+}
+
+/// One button for `Hook::buttons_down`. Consumes the click.
+fn button_down(session: bool, held: &mut bool, clicked: &mut bool) -> bool {
+    if session {
+        *held = false;
+    }
+    session | *held | std::mem::take(clicked)
 }
 
 fn hook() -> std::sync::MutexGuard<'static, Hook> {
@@ -138,16 +201,32 @@ pub fn press_point() -> Option<(i32, i32)> {
     hook().press.at()
 }
 
+/// Consume the latest press the hook swallowed. It never expires: no other
+/// window saw it, so dropping it would eat the click.
+pub(crate) fn kept_press() -> Option<KeptPress> {
+    hook().kept.take()
+}
+
 /// Hand the hook this turn's drawn art. Held only for the swap: the hook
-/// takes the same lock on every button edge.
+/// takes the same lock on every message.
 pub(crate) fn publish_art(art: Vec<DrawnArt>, cursor_scale: f64) {
     let old = hook().publish(art, cursor_scale);
     drop(old);
 }
 
-/// The buttons the hook swallowed, read once per tick beside `session`.
-pub(crate) fn hook_buttons_down(session: ButtonsDown) -> ButtonsDown {
-    hook().take_buttons(session)
+/// The buttons down this tick. See `Hook::buttons_down`.
+pub fn buttons_down() -> ButtonsDown {
+    let session = pointer::async_key_state();
+    let mut at = POINT::default();
+    // SAFETY: writes the live POINT passed.
+    let cursor = (unsafe { GetCursorPos(&mut at) } != 0).then_some((at.x, at.y));
+    hook().buttons_down(session, cursor)
+}
+
+/// The frame loop could not read the cursor: another desktop has the input
+/// (UAC, the lock screen), and a release there never reaches the hook.
+pub(crate) fn cursor_lost() {
+    hook().held = ButtonsDown::default();
 }
 
 /// Listen for button edges. `None` if the hook will not install, and the
@@ -198,15 +277,16 @@ fn listen(wake: SyncSender<()>, ready: mpsc::Sender<bool>) {
 }
 
 /// Low-level mouse hook. Records a button-down, wakes on a button edge, and
-/// swallows a press on the art with its release.
+/// swallows a press on the art with its release. Hears motion too, so the
+/// frame loop can tell a hook Windows removed.
 unsafe extern "system" fn heard(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
-    let edge = press_origin::edge_of(wparam as u32);
-    if code >= 0 && lparam != 0 && edge != PointerEdge::Other {
+    if code >= 0 && lparam != 0 {
         // SAFETY: for a low-level mouse hook, `lparam` is a pointer to
         // `MSLLHOOKSTRUCT` for this call.
         let info = unsafe { &*(lparam as *const MSLLHOOKSTRUCT) };
+        let edge = press_origin::edge_of(wparam as u32);
         let heard = hook().hear(edge, (info.pt.x, info.pt.y), || {
-            press_passes_overlay(info.pt)
+            press_passes_fidget(info.pt)
         });
         if heard.wake {
             // Full means a wake is already waiting. Disconnected means the
@@ -227,27 +307,37 @@ unsafe extern "system" fn heard(code: i32, wparam: WPARAM, lparam: LPARAM) -> LR
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
     use fidget_core::overlay::{AlphaMask, SpriteRect};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_RBUTTONDOWN, WM_RBUTTONUP,
     };
 
-    use super::Hook;
+    use super::{DrawnArt, Hook};
     use crate::platform::press_origin::{self, PointerEdge};
     use crate::platform::ButtonsDown;
 
-    /// Two by two, drawn at top right and bottom left only.
-    fn diagonal() -> AlphaMask {
+    /// Where the cursor sits for a read that does not care.
+    const STILL: Option<(i32, i32)> = Some((0, 0));
+
+    /// The diagonal at twice its size, two by two and drawn at top right and
+    /// bottom left only, its top-left at `(x, y)` in points.
+    fn diagonal(id: &str, x: i32, y: i32, mirrored: bool) -> DrawnArt {
         let png = include_bytes!("../../../../crates/core/tests/fixtures/alpha-2x2.png");
-        AlphaMask::from_png(png, 128).expect("the fixture decodes")
+        DrawnArt {
+            id: id.into(),
+            mask: Arc::new(AlphaMask::from_png(png, 128).expect("the fixture decodes")),
+            rect: SpriteRect { x, y, scale: 2 },
+            mirrored,
+        }
     }
 
-    /// The diagonal at twice its size, its top-left at `(x, y)` in points,
-    /// with the cursor at `cursor_scale` pixels a point.
+    /// One Character at `(x, y)` in points, with the cursor at `cursor_scale`
+    /// pixels a point.
     fn hook_with_art(x: i32, y: i32, mirrored: bool, cursor_scale: f64) -> Hook {
         let mut hook = Hook::new();
-        let rect = SpriteRect { x, y, scale: 2 };
-        hook.publish(vec![(diagonal(), rect, mirrored)], cursor_scale);
+        hook.publish(vec![diagonal("pip", x, y, mirrored)], cursor_scale);
         hook
     }
 
@@ -353,17 +443,17 @@ mod tests {
     fn a_swallowed_press_is_the_button_state_until_its_release() {
         let up = ButtonsDown::default();
         let mut hook = hook_with_art(100, 100, false, 1.0);
-        assert_eq!(hook.take_buttons(up), up);
+        assert_eq!(hook.buttons_down(up, STILL), up);
 
         swallows(&mut hook, PointerEdge::PrimaryDown, (103, 100));
         let primary = ButtonsDown {
             primary: true,
             secondary: false,
         };
-        assert_eq!(hook.take_buttons(up), primary, "held");
-        assert_eq!(hook.take_buttons(up), primary, "still held");
+        assert_eq!(hook.buttons_down(up, STILL), primary, "held");
+        assert_eq!(hook.buttons_down(up, STILL), primary, "still held");
         swallows(&mut hook, PointerEdge::PrimaryUp, (103, 100));
-        assert_eq!(hook.take_buttons(up), up, "released");
+        assert_eq!(hook.buttons_down(up, STILL), up, "released");
 
         swallows(&mut hook, PointerEdge::SecondaryDown, (103, 100));
         swallows(&mut hook, PointerEdge::SecondaryUp, (103, 100));
@@ -372,15 +462,15 @@ mod tests {
             secondary: true,
         };
         assert_eq!(
-            hook.take_buttons(up),
+            hook.buttons_down(up, STILL),
             secondary,
             "a click between two reads"
         );
-        assert_eq!(hook.take_buttons(up), up, "and only once");
+        assert_eq!(hook.buttons_down(up, STILL), up, "and only once");
 
         swallows(&mut hook, PointerEdge::PrimaryDown, (100, 100));
         assert_eq!(
-            hook.take_buttons(up),
+            hook.buttons_down(up, STILL),
             up,
             "a press that went past is the session's"
         );
@@ -392,11 +482,90 @@ mod tests {
         let mut hook = hook_with_art(100, 100, false, 1.0);
         swallows(&mut hook, PointerEdge::PrimaryDown, (103, 100));
         // The hook stopped hearing, and the next press went past it.
-        hook.take_buttons(ButtonsDown {
+        hook.buttons_down(
+            ButtonsDown {
+                primary: true,
+                secondary: false,
+            },
+            STILL,
+        );
+        assert_eq!(hook.buttons_down(up, STILL), up);
+    }
+
+    #[test]
+    fn a_swallowed_press_is_kept_for_the_loop_with_the_character_on_top() {
+        let mut hook = Hook::new();
+        hook.publish(
+            vec![
+                diagonal("under", 100, 100, false),
+                diagonal("over", 100, 100, false),
+            ],
+            1.0,
+        );
+        assert!(swallows(&mut hook, PointerEdge::PrimaryDown, (103, 100)));
+        hook.hear(PointerEdge::Other, (500, 500), || true);
+        hook.publish(Vec::new(), 1.0);
+        let kept = hook.kept.take().expect("motion and new art keep it");
+        assert_eq!(kept.at, (103, 100), "where the hook hit-tested it");
+        assert_eq!(&*kept.on, "over", "the last drawn is on top");
+        assert!(hook.kept.is_none(), "read once");
+    }
+
+    #[test]
+    fn a_press_that_passes_is_not_mistaken_for_an_earlier_kept_one() {
+        let mut hook = hook_with_art(100, 100, false, 1.0);
+        swallows(&mut hook, PointerEdge::PrimaryDown, (103, 100));
+        swallows(&mut hook, PointerEdge::PrimaryUp, (103, 100));
+        assert!(!swallows(&mut hook, PointerEdge::SecondaryDown, (100, 100)));
+        assert!(hook.kept.is_none());
+    }
+
+    #[test]
+    fn a_hold_ends_when_the_cursor_moves_twice_while_the_hook_hears_nothing() {
+        let up = ButtonsDown::default();
+        let primary = ButtonsDown {
             primary: true,
             secondary: false,
-        });
-        assert_eq!(hook.take_buttons(up), up);
+        };
+        let mut hook = hook_with_art(100, 100, false, 1.0);
+        swallows(&mut hook, PointerEdge::PrimaryDown, (103, 100));
+        assert_eq!(hook.buttons_down(up, Some((103, 100))), primary);
+        assert_eq!(
+            hook.buttons_down(up, Some((200, 200))),
+            primary,
+            "one unheard move can be the cursor landing just after the hook heard it"
+        );
+        assert_eq!(
+            hook.buttons_down(up, Some((300, 300))),
+            up,
+            "the hook is gone, and the release with it"
+        );
+    }
+
+    #[test]
+    fn a_hold_lasts_while_the_hook_hears_the_moves_or_the_cursor_rests() {
+        let up = ButtonsDown::default();
+        let primary = ButtonsDown {
+            primary: true,
+            secondary: false,
+        };
+        let mut hook = hook_with_art(100, 100, false, 1.0);
+        swallows(&mut hook, PointerEdge::PrimaryDown, (103, 100));
+        for at in [(200, 200), (300, 300), (400, 400)] {
+            hook.hear(PointerEdge::Other, at, || true);
+            assert_eq!(
+                hook.buttons_down(up, Some(at)),
+                primary,
+                "dragged to {at:?}"
+            );
+        }
+        for _ in 0..3 {
+            assert_eq!(
+                hook.buttons_down(up, Some((400, 400))),
+                primary,
+                "held still"
+            );
+        }
     }
 
     #[test]

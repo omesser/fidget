@@ -30,10 +30,11 @@ use windows_sys::Win32::Graphics::Gdi::{
 use windows_sys::Win32::System::Threading::GetCurrentThreadId;
 use windows_sys::Win32::UI::Controls::MARGINS;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    GetTopWindow, GetWindow, GetWindowLongW, GetWindowRect, IsWindowVisible,
-    SetWindowDisplayAffinity, SetWindowLongW, SetWindowPos, GWL_EXSTYLE, GW_HWNDNEXT, HWND_TOPMOST,
-    SWP_ASYNCWINDOWPOS, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOREDRAW, SWP_NOSIZE,
-    SWP_NOZORDER, WDA_EXCLUDEFROMCAPTURE, WS_EX_LAYERED, WS_EX_TRANSPARENT,
+    GetGUIThreadInfo, GetTopWindow, GetWindow, GetWindowLongW, GetWindowRect, IsWindowVisible,
+    SetWindowDisplayAffinity, SetWindowLongW, SetWindowPos, GUITHREADINFO, GUI_INMENUMODE,
+    GUI_POPUPMENUMODE, GWL_EXSTYLE, GW_HWNDNEXT, HWND_TOPMOST, SWP_ASYNCWINDOWPOS,
+    SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOREDRAW, SWP_NOSIZE, SWP_NOZORDER,
+    WDA_EXCLUDEFROMCAPTURE, WS_EX_LAYERED, WS_EX_TRANSPARENT,
 };
 
 /// Float above other windows, non-activating, with no opaque background, and
@@ -122,10 +123,15 @@ fn note_overlay(hwnd: u64) {
 }
 
 /// Whether a press at `at`, in screen pixels, would pass Fidget by: the first
-/// window there that could take it is below an overlay passing clicks through.
-/// The mouse hook calls this, so it reads window state and never sends a message.
-pub(super) fn press_passes_overlay(at: POINT) -> bool {
-    // Held for the walk. Only `note_overlay`, while building an overlay, waits on it.
+/// window there that takes it is an overlay passing clicks through. The mouse
+/// hook calls this, so it reads window state and never sends a message.
+pub(super) fn press_passes_fidget(at: POINT) -> bool {
+    if menu_in_front() {
+        return false;
+    }
+    // Never waited on: `note_overlay` and the window-list poll's
+    // `overlay_hwnds` also lock it. Losing that race passes the press on, as
+    // before the hook decided.
     let Ok(overlays) = OVERLAY_HWNDS.try_lock() else {
         return false;
     };
@@ -138,23 +144,64 @@ pub(super) fn press_passes_overlay(at: POINT) -> bool {
             return false;
         }
         let mut rect = RECT::default();
-        let covers = unsafe { IsWindowVisible(hwnd) } != 0
-            && unsafe { GetWindowRect(hwnd, &mut rect) } != 0
-            && (rect.left..rect.right).contains(&at.x)
-            && (rect.top..rect.bottom).contains(&at.y);
-        if covers {
-            let style = unsafe { GetWindowLongW(hwnd, GWL_EXSTYLE) } as u32;
-            if overlays.contains(&(hwnd as u64)) {
-                return style & WS_EX_TRANSPARENT != 0;
-            }
-            let click_through = WS_EX_LAYERED | WS_EX_TRANSPARENT;
-            if style & click_through != click_through && !super::window_source::is_cloaked(hwnd) {
-                return false;
-            }
+        let window = ZOrderWindow {
+            visible: unsafe { IsWindowVisible(hwnd) } != 0,
+            rect: if unsafe { GetWindowRect(hwnd, &mut rect) } != 0 {
+                rect
+            } else {
+                RECT::default()
+            },
+            ex_style: unsafe { GetWindowLongW(hwnd, GWL_EXSTYLE) } as u32,
+            overlay: overlays.contains(&(hwnd as u64)),
+        };
+        if let Some(passes) = window.settles(at, || super::window_source::is_cloaked(hwnd)) {
+            return passes;
         }
         hwnd = unsafe { GetWindow(hwnd, GW_HWNDNEXT) };
     }
     false
+}
+
+/// One window in the z-order, as the hook's walk reads it.
+struct ZOrderWindow {
+    visible: bool,
+    rect: RECT,
+    ex_style: u32,
+    /// One of Fidget's overlays.
+    overlay: bool,
+}
+
+impl ZOrderWindow {
+    /// What this window does with a press at `at`. `None`: the press goes past
+    /// it to the next window down. Otherwise whether the press passes Fidget
+    /// by: an overlay by its click-through, and any other shown window that
+    /// catches clicks takes the press. `cloaked` asks DWM, so it runs last.
+    fn settles(&self, at: POINT, cloaked: impl FnOnce() -> bool) -> Option<bool> {
+        let holds = (self.rect.left..self.rect.right).contains(&at.x)
+            && (self.rect.top..self.rect.bottom).contains(&at.y);
+        if !self.visible || !holds {
+            return None;
+        }
+        if self.overlay {
+            return Some(self.ex_style & WS_EX_TRANSPARENT != 0);
+        }
+        let click_through = WS_EX_LAYERED | WS_EX_TRANSPARENT;
+        let catches = self.ex_style & click_through != click_through;
+        (catches && !cloaked()).then_some(false)
+    }
+}
+
+/// Whether the foreground thread has a menu open. A press outside a menu
+/// closes it, so it must reach the menu. Reads thread state; sends nothing.
+fn menu_in_front() -> bool {
+    let mut info = GUITHREADINFO {
+        cbSize: std::mem::size_of::<GUITHREADINFO>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: thread 0 asks for the foreground thread, and `info` is live
+    // with its size set.
+    let read = unsafe { GetGUIThreadInfo(0, &mut info) } != 0;
+    read && info.flags & (GUI_INMENUMODE | GUI_POPUPMENUMODE) != 0
 }
 
 /// A region this module built and still owns. SetWindowRgn gets a union
@@ -558,6 +605,93 @@ fn clear_input_region(label: &str, hwnd: HWND) -> Result<(), String> {
 mod tests {
     use super::*;
     use windows_sys::Win32::Graphics::Gdi::PtInRegion;
+
+    /// The press every `ZOrderWindow` test aims at.
+    const AT: POINT = POINT { x: 50, y: 50 };
+
+    /// A shown window that covers `AT`.
+    fn window(ex_style: u32, overlay: bool) -> ZOrderWindow {
+        ZOrderWindow {
+            visible: true,
+            rect: RECT {
+                left: 0,
+                top: 0,
+                right: 100,
+                bottom: 100,
+            },
+            ex_style,
+            overlay,
+        }
+    }
+
+    #[test]
+    fn a_shown_window_under_the_press_takes_it() {
+        assert_eq!(window(0, false).settles(AT, || false), Some(false));
+        assert_eq!(
+            window(WS_EX_TRANSPARENT, false).settles(AT, || false),
+            Some(false),
+            "transparent without layered still gets clicks"
+        );
+        assert_eq!(
+            window(WS_EX_LAYERED, false).settles(AT, || false),
+            Some(false)
+        );
+    }
+
+    #[test]
+    fn the_press_goes_past_a_window_hidden_elsewhere_click_through_or_cloaked() {
+        let hidden = ZOrderWindow {
+            visible: false,
+            ..window(0, false)
+        };
+        assert_eq!(hidden.settles(AT, || false), None, "hidden");
+        let left_of = ZOrderWindow {
+            rect: RECT {
+                left: 0,
+                top: 0,
+                right: 50,
+                bottom: 100,
+            },
+            ..window(0, false)
+        };
+        assert_eq!(left_of.settles(AT, || false), None, "right edge excluded");
+        let above = ZOrderWindow {
+            rect: RECT {
+                left: 0,
+                top: 0,
+                right: 100,
+                bottom: 50,
+            },
+            ..window(0, false)
+        };
+        assert_eq!(above.settles(AT, || false), None, "bottom edge excluded");
+        assert_eq!(
+            window(WS_EX_LAYERED | WS_EX_TRANSPARENT, false).settles(AT, || false),
+            None,
+            "click-through"
+        );
+        assert_eq!(window(0, false).settles(AT, || true), None, "cloaked");
+    }
+
+    #[test]
+    fn an_overlay_settles_the_press_by_its_click_through() {
+        let cloak_unasked = || panic!("an overlay is not asked about DWM");
+        assert_eq!(
+            window(WS_EX_LAYERED | WS_EX_TRANSPARENT, true).settles(AT, cloak_unasked),
+            Some(true),
+            "passing clicks: the press passes Fidget by"
+        );
+        assert_eq!(
+            window(WS_EX_LAYERED, true).settles(AT, cloak_unasked),
+            Some(false),
+            "taking clicks: the webview gets the press"
+        );
+        let elsewhere = ZOrderWindow {
+            visible: false,
+            ..window(WS_EX_LAYERED | WS_EX_TRANSPARENT, true)
+        };
+        assert_eq!(elsewhere.settles(AT, cloak_unasked), None);
+    }
 
     fn art(instance: &str, rects: &[RegionRect]) -> SpriteArt {
         SpriteArt {
