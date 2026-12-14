@@ -93,7 +93,7 @@ added or shaped it.
   overlay. **Keep:** a new per-overlay post checks its in-flight flag, and a
   late region apply takes the newest queued region (#2354).
   `src-tauri/src/frame_loop.rs` `decide_overlay_action`, `apply_newest_region`.
-- **Region set only when it changed (#1333, #1378):** The loop compares the new
+- **Region set only when it changed (#1333, #1378):** On Windows, the loop compares the new
   swept region with the last applied one, and toggles click-through alone when
   only that changed. **Keep:** compare the swept region, not the sprite
   position, so a trail that settles still updates. `src-tauri/src/frame_loop.rs` `wanted_region`.
@@ -123,7 +123,7 @@ added or shaped it.
   `src-tauri/src/platform/x11/input_events.rs` `InputEvent`.
 - **macOS event tap (#856):** A listen-only mouse tap wakes the idle loop on
   button edges and motion. The loop starts it only while idle, since a TCC
-  check every tick costs more than the tap saves. **Keep:** with no tap, Idle
+  check every tick costs more than the tap saves. **Keep:** with no tap, idle
   back-off applies. `src-tauri/src/platform/macos/input_events.rs` `MOUSE_EVENTS`.
 - **Windows mouse hook for button edges (#2107):** A low-level hook wakes the
   loop on a button edge only, since a wake per move ticks the loop across the
