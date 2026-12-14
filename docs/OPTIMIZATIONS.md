@@ -41,13 +41,13 @@ the optimization.
   fix. `src-tauri/src/frame_loop.rs` `cursor_near_sprite`.
 - **Active ticks keep their deadline (#1133, #1165):** A moving tick counts
   from the last deadline, so a late wake shortens the next sleep. A still tick
-  counts from the wake, which keeps it slower. If a wake is a whole tick late,
-  the next tick counts from the wake, so the loop doesn't burst to catch up.
-  **Keep:** never count a moving tick from the wake, or a walk drifts slow.
+  counts from the wake, which keeps it slower. **Keep:** never count a moving
+  tick from the wake, or a walk drifts slow. If a wake is a whole tick late,
+  count from the wake, so the loop doesn't burst to catch up.
   `crates/core/src/scheduler.rs` `next_tick`.
 - **Precise and coalesced sleep (#1284):** On macOS, `thread::sleep` lands up
   to 4 ms late. A moving tick sleeps on a `NOTE_CRITICAL` kqueue timer instead.
-  **Keep:** leave still ticks on the coalesced `thread::sleep`. Don't reach for
+  **Keep:** leave still ticks on the coalesced `thread::sleep`. Don't use
   `THREAD_TIME_CONSTRAINT_POLICY`: the thread never gets its timer slack back.
   `src-tauri/src/platform/macos/precise_sleep.rs` `sleep_precisely`.
 - **Window list cadence (#99, #2339):** The loop reads the window list every
@@ -60,8 +60,7 @@ the optimization.
   finished sample. **Keep:** never make a tick wait on a read. Expect geometry
   to be one read old. `crates/core/src/snapshot.rs` `detach_poll`.
 - **Display cache (#56):** The main thread refreshes a display cache, and the
-  loop reads from it. Reserved strips refresh every
-  500 ms. **Keep:** never query a monitor from the loop. On macOS that query is
+  loop reads from it. Fidget re-reads reserved strips every 500 ms. **Keep:** never query a monitor from the loop. On macOS that query is
   `NSScreen`, which runs on the main thread only.
   `src-tauri/src/platform.rs` `DisplayCache`.
 
@@ -69,7 +68,7 @@ the optimization.
 
 - **Frame resend dedupe (#760, #1166):** Each emit to the overlay is a
   JavaScript eval. The Shell skips an emit when the serialized Placement
-  repeats, and resends it every 250 ms. **Keep:** put everything the overlay
+  repeats. It still resends the Placement every 250 ms. **Keep:** put everything the overlay
   draws from in the Placement, or a change to it never reaches the screen.
   Keep `FRAME_RESEND` shorter than a hide-rule fade.
   `src-tauri/src/frame_loop.rs` `FRAME_RESEND`.
@@ -119,7 +118,7 @@ the optimization.
   a hot path. `src-tauri/src/platform/x11/atoms.rs` `atoms`.
 - **Native taskbar anchor (#1212, #1308):** The taskbar button that opens
   Settings is a GTK window on Linux and a Win32 window on Windows. A webview
-  cost a whole web process on Linux. **Keep:** put no web content in the anchor.
+  cost a second web process on Linux. **Keep:** put no web content in the anchor.
   `src-tauri/src/anchor_window.rs` `build_anchor_window`.
 
 ## Input
@@ -134,8 +133,8 @@ the optimization.
   idle back-off applies. `src-tauri/src/platform/macos/input_events.rs`
   `MOUSE_EVENTS`.
 - **Windows mouse hook for button edges (#2107):** A low-level hook wakes the
-  loop on button edges only. A wake on every move would tick the loop all the
-  way across the desktop. **Keep:** return from the hook at once and call
+  loop on button edges only. A wake on every move would tick the loop across
+  the desktop. **Keep:** return from the hook at once and call
   `CallNextHookEx`. Hit-test a press where the button went down (`press_at`).
   `src-tauri/src/platform/windows/input_events.rs` `spawn_press_listener`.
 - **One cursor read per turn (#271):** The loop reads and scales the cursor
@@ -149,7 +148,7 @@ the optimization.
   `ureq::Agent`, which keeps its pooled connection across Director wakes.
   **Keep:** don't call `ureq::get` or `ureq::post`. Each creates a use-once
   Agent. `src-tauri/src/model.rs` `agent`.
-- **Chat surface kept after close (#2113):** Closing the Chat surface hides it,
+- **Chat surface kept after close (#2113):** Closing a Chat surface hides it,
   because rebuilding the webview holds the main thread. **Keep:** a reopened
   Chat surface is the same page. Don't make anything that must reset on open
   wait for a page load. `src-tauri/src/chat.rs` `prevent_close`.
