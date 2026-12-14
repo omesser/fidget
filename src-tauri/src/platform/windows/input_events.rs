@@ -13,6 +13,7 @@
 //!
 //! Motion does not wake the loop. A wake per move would tick for every step
 //! of the pointer across the desktop, which is the cost the back-off avoids.
+//! The hook returns at once for a move, without taking the lock.
 //! Windows removes a hook that runs past its timeout, so the hook only looks
 //! up pixels and reads window state, and allocates nothing.
 
@@ -22,11 +23,11 @@ use std::thread;
 use std::time::Duration;
 
 use fidget_core::overlay::{AlphaMask, SpriteRect};
-use windows_sys::Win32::Foundation::{LPARAM, LRESULT, POINT, WPARAM};
+use windows_sys::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    CallNextHookEx, DispatchMessageW, GetCursorPos, GetMessageW, SetWindowsHookExW,
-    TranslateMessage, UnhookWindowsHookEx, MSG, MSLLHOOKSTRUCT, WH_MOUSE_LL,
+    CallNextHookEx, DispatchMessageW, GetMessageW, SetWindowsHookExW, TranslateMessage,
+    UnhookWindowsHookEx, MSG, MSLLHOOKSTRUCT, WH_MOUSE_LL,
 };
 
 use super::super::press_origin::{self, PointerEdge, PressRecord};
@@ -60,12 +61,6 @@ struct Hook {
     clicked: ButtonsDown,
     /// The latest swallowed press, until the frame loop reads it.
     kept: Option<KeptPress>,
-    /// Whether the hook heard anything since the frame loop last read the buttons.
-    heard: bool,
-    /// The cursor at that read, `None` if it could not be read.
-    cursor: Option<(i32, i32)>,
-    /// That read found the cursor moved while the hook heard nothing.
-    missed: bool,
 }
 
 /// What the hook does with one message.
@@ -89,9 +84,6 @@ impl Hook {
                 secondary: false,
             },
             kept: None,
-            heard: false,
-            cursor: None,
-            missed: false,
         }
     }
 
@@ -121,7 +113,6 @@ impl Hook {
         at: (i32, i32),
         passes_fidget: impl FnOnce() -> bool,
     ) -> Heard {
-        self.heard = true;
         let wake = self.press.observe(edge, at);
         let swallow = match edge {
             PointerEdge::PrimaryDown | PointerEdge::SecondaryDown => {
@@ -153,21 +144,9 @@ impl Hook {
     /// record answers for that one: held until its release, and a click the
     /// loop has not read yet.
     ///
-    /// A hold whose release the hook lost would leave the Character following
-    /// the cursor, so a hold ends early when:
-    /// - `session` sees the button: that press went past the hook.
-    /// - `cursor` moved while the hook heard nothing, on two reads running: the
-    ///   hook has gone deaf (Windows removed it, or the input went where it
-    ///   cannot hear). Two, because the cursor lands a moment after the hook
-    ///   hears the move.
-    fn buttons_down(&mut self, session: ButtonsDown, cursor: Option<(i32, i32)>) -> ButtonsDown {
-        let heard = std::mem::take(&mut self.heard);
-        let missed = cursor != self.cursor && !heard;
-        if missed && self.missed {
-            self.held = ButtonsDown::default();
-        }
-        self.missed = missed;
-        self.cursor = cursor;
+    /// A hold whose release the hook lost ends when `session` sees the button:
+    /// that press went past the hook.
+    fn buttons_down(&mut self, session: ButtonsDown) -> ButtonsDown {
         ButtonsDown {
             primary: button_down(
                 session.primary,
@@ -216,11 +195,7 @@ pub(crate) fn publish_art(art: Vec<DrawnArt>, cursor_scale: f64) {
 
 /// The buttons down this tick. See `Hook::buttons_down`.
 pub fn buttons_down() -> ButtonsDown {
-    let session = pointer::async_key_state();
-    let mut at = POINT::default();
-    // SAFETY: writes the live POINT passed.
-    let cursor = (unsafe { GetCursorPos(&mut at) } != 0).then_some((at.x, at.y));
-    hook().buttons_down(session, cursor)
+    hook().buttons_down(pointer::async_key_state())
 }
 
 /// The frame loop could not read the cursor: another desktop has the input
@@ -277,14 +252,17 @@ fn listen(wake: SyncSender<()>, ready: mpsc::Sender<bool>) {
 }
 
 /// Low-level mouse hook. Records a button-down, wakes on a button edge, and
-/// swallows a press on the art with its release. Hears motion too, so the
-/// frame loop can tell a hook Windows removed.
+/// swallows a press on the art with its release.
 unsafe extern "system" fn heard(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if code >= 0 && lparam != 0 {
         // SAFETY: for a low-level mouse hook, `lparam` is a pointer to
         // `MSLLHOOKSTRUCT` for this call.
         let info = unsafe { &*(lparam as *const MSLLHOOKSTRUCT) };
         let edge = press_origin::edge_of(wparam as u32);
+        if edge == PointerEdge::Other {
+            // SAFETY: a null hook handle asks for the next proc.
+            return unsafe { CallNextHookEx(std::ptr::null_mut(), code, wparam, lparam) };
+        }
         let heard = hook().hear(edge, (info.pt.x, info.pt.y), || {
             press_passes_fidget(info.pt)
         });
@@ -317,9 +295,6 @@ mod tests {
     use super::{DrawnArt, Hook};
     use crate::platform::press_origin::{self, PointerEdge};
     use crate::platform::ButtonsDown;
-
-    /// Where the cursor sits for a read that does not care.
-    const STILL: Option<(i32, i32)> = Some((0, 0));
 
     /// The diagonal at twice its size, two by two and drawn at top right and
     /// bottom left only, its top-left at `(x, y)` in points.
@@ -443,17 +418,17 @@ mod tests {
     fn a_swallowed_press_is_the_button_state_until_its_release() {
         let up = ButtonsDown::default();
         let mut hook = hook_with_art(100, 100, false, 1.0);
-        assert_eq!(hook.buttons_down(up, STILL), up);
+        assert_eq!(hook.buttons_down(up), up);
 
         swallows(&mut hook, PointerEdge::PrimaryDown, (103, 100));
         let primary = ButtonsDown {
             primary: true,
             secondary: false,
         };
-        assert_eq!(hook.buttons_down(up, STILL), primary, "held");
-        assert_eq!(hook.buttons_down(up, STILL), primary, "still held");
+        assert_eq!(hook.buttons_down(up), primary, "held");
+        assert_eq!(hook.buttons_down(up), primary, "still held");
         swallows(&mut hook, PointerEdge::PrimaryUp, (103, 100));
-        assert_eq!(hook.buttons_down(up, STILL), up, "released");
+        assert_eq!(hook.buttons_down(up), up, "released");
 
         swallows(&mut hook, PointerEdge::SecondaryDown, (103, 100));
         swallows(&mut hook, PointerEdge::SecondaryUp, (103, 100));
@@ -462,15 +437,15 @@ mod tests {
             secondary: true,
         };
         assert_eq!(
-            hook.buttons_down(up, STILL),
+            hook.buttons_down(up),
             secondary,
             "a click between two reads"
         );
-        assert_eq!(hook.buttons_down(up, STILL), up, "and only once");
+        assert_eq!(hook.buttons_down(up), up, "and only once");
 
         swallows(&mut hook, PointerEdge::PrimaryDown, (100, 100));
         assert_eq!(
-            hook.buttons_down(up, STILL),
+            hook.buttons_down(up),
             up,
             "a press that went past is the session's"
         );
@@ -482,14 +457,11 @@ mod tests {
         let mut hook = hook_with_art(100, 100, false, 1.0);
         swallows(&mut hook, PointerEdge::PrimaryDown, (103, 100));
         // The hook stopped hearing, and the next press went past it.
-        hook.buttons_down(
-            ButtonsDown {
-                primary: true,
-                secondary: false,
-            },
-            STILL,
-        );
-        assert_eq!(hook.buttons_down(up, STILL), up);
+        hook.buttons_down(ButtonsDown {
+            primary: true,
+            secondary: false,
+        });
+        assert_eq!(hook.buttons_down(up), up);
     }
 
     #[test]
@@ -518,54 +490,6 @@ mod tests {
         swallows(&mut hook, PointerEdge::PrimaryUp, (103, 100));
         assert!(!swallows(&mut hook, PointerEdge::SecondaryDown, (100, 100)));
         assert!(hook.kept.is_none());
-    }
-
-    #[test]
-    fn a_hold_ends_when_the_cursor_moves_twice_while_the_hook_hears_nothing() {
-        let up = ButtonsDown::default();
-        let primary = ButtonsDown {
-            primary: true,
-            secondary: false,
-        };
-        let mut hook = hook_with_art(100, 100, false, 1.0);
-        swallows(&mut hook, PointerEdge::PrimaryDown, (103, 100));
-        assert_eq!(hook.buttons_down(up, Some((103, 100))), primary);
-        assert_eq!(
-            hook.buttons_down(up, Some((200, 200))),
-            primary,
-            "one unheard move can be the cursor landing just after the hook heard it"
-        );
-        assert_eq!(
-            hook.buttons_down(up, Some((300, 300))),
-            up,
-            "the hook is gone, and the release with it"
-        );
-    }
-
-    #[test]
-    fn a_hold_lasts_while_the_hook_hears_the_moves_or_the_cursor_rests() {
-        let up = ButtonsDown::default();
-        let primary = ButtonsDown {
-            primary: true,
-            secondary: false,
-        };
-        let mut hook = hook_with_art(100, 100, false, 1.0);
-        swallows(&mut hook, PointerEdge::PrimaryDown, (103, 100));
-        for at in [(200, 200), (300, 300), (400, 400)] {
-            hook.hear(PointerEdge::Other, at, || true);
-            assert_eq!(
-                hook.buttons_down(up, Some(at)),
-                primary,
-                "dragged to {at:?}"
-            );
-        }
-        for _ in 0..3 {
-            assert_eq!(
-                hook.buttons_down(up, Some((400, 400))),
-                primary,
-                "held still"
-            );
-        }
     }
 
     #[test]
