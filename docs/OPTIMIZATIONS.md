@@ -60,16 +60,18 @@ the optimization.
   finished sample. **Keep:** never make a tick wait on a read. Expect geometry
   to be one read old. `crates/core/src/snapshot.rs` `detach_poll`.
 - **Display cache (#56):** The main thread refreshes a display cache, and the
-  loop reads from it. Fidget re-reads reserved strips every 500 ms. **Keep:** never query a monitor from the loop. On macOS that query is
-  `NSScreen`, which runs on the main thread only.
+  loop reads from it. Fidget re-reads reserved strips every 500 ms. **Keep:**
+  never query a monitor from the loop. On macOS that query is `NSScreen`, which
+  runs on the main thread only.
   `src-tauri/src/platform.rs` `DisplayCache`.
 
 ## Rendering and overlays
 
 - **Frame resend dedupe (#760, #1166):** Each emit to the overlay is a
   JavaScript eval. The Shell skips an emit when the serialized Placement
-  repeats. It still resends the Placement every 250 ms. **Keep:** put everything the overlay
-  draws from in the Placement, or a change to it never reaches the screen.
+  repeats. It still resends the Placement every 250 ms. **Keep:** put
+  everything the overlay draws from in the Placement, or a change to it never
+  reaches the screen.
   Keep `FRAME_RESEND` shorter than a hide-rule fade.
   `src-tauri/src/frame_loop.rs` `FRAME_RESEND`.
 - **Armed draw, not a draw loop (#760, #790):** The overlay calls
