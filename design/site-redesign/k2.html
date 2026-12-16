@@ -1,0 +1,369 @@
+<!doctype html><html lang="en" data-era="modern" data-theme="light" data-bar="pinned"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>K2 · Fidget, Retro / Modern</title>
+<script>
+/* Static (GitHub Pages): state lives in the URL + localStorage only.
+   era: always "modern" unless the visitor picked Retro before (localStorage) or ?era=retro.
+   theme: prefers-color-scheme unless the visitor toggled it (localStorage) or ?theme=.
+   Mock-only params: ?bar=pinned|hero  ?scheme=hcblack|storm|plum|eggplant  ?wall=clouds|stone|thatch|bubbles|flat  ?sel=N */
+(function(){var r=document.documentElement,q=new URLSearchParams(location.search),ls={};try{ls=localStorage}catch(e){}
+r.dataset.era=q.get('era')||ls['fidget-era']||'modern';
+r.dataset.theme=q.get('theme')||ls['fidget-theme']||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+r.dataset.bar=q.get('bar')||'pinned';
+if(q.get('tall'))r.classList.add('tall'); if(q.get('scheme'))r.dataset.scheme=q.get('scheme'); if(q.get('wall'))r.dataset.wall=q.get('wall');})();
+</script>
+<style>
+:root{
+  --win:#fbfaf8; --chrome:#f1efeb; --line:#e2dfd9; --ink:#1f1d24; --ink-2:#55515c;
+  --act:#4b3fa8; --act-ink:#fff; --term:#1f1d28; --term-chrome:#2a2836; --term-ink:#eceaf2; --term-dim:#aaa6b8; --ok:#7fd6a0;
+  --bar-bg:rgba(250,248,244,.74); --bar-line:rgba(60,50,40,.16);
+  --dock-bg:rgba(250,248,244,.70); --dock-line:rgba(255,255,255,.55);
+  --font:"Host Grotesk",sans-serif; --r-win:14px; --title-h:38px;
+  --desk:#c9b98f; --wallimg:none;
+}
+:root[data-theme="dark"]{
+  --win:#25242d; --chrome:#2f2d39; --line:#3b3947; --ink:#f0eef5; --ink-2:#bdb9c9;
+  --act:#8f80ff; --act-ink:#14121c; --term:#16151d; --term-chrome:#22202b;
+  --bar-bg:rgba(26,24,36,.86); --bar-line:rgba(255,255,255,.10);
+  --dock-bg:rgba(34,32,46,.84); --dock-line:rgba(255,255,255,.14);
+  --desk:#1a1a2a; --wallimg:none;
+}
+/* RETRO = Windows 95 "Windows Standard" (face #C0C0C0, caption #000080, desktop #008080) */
+:root[data-era="retro"]{
+  --win:#c0c0c0; --chrome:#c0c0c0; --line:#808080; --ink:#000; --ink-2:#262626;
+  --act:#000080; --act-ink:#fff; --font:"IBM Plex Sans",Tahoma,sans-serif; --r-win:0px; --title-h:26px;
+  --bar-bg:#c0c0c0; --dock-bg:#c0c0c0;
+  --bv-hi:#fff; --bv-lt:#dfdfdf; --bv-sh:#808080; --bv-dk:#000;
+  --cap:#000080; --cap-ink:#fff; --well:#fff; --well-ink:#000; --hl:#000080; --hl-ink:#fff;
+  --desk:#008080; --wallimg:none; --wallsize:auto;
+}
+/* Retro dark = real Win95-era schemes. Values: quppa.net/syscol (Classic schemes) + desktopcolors.com/os/windows-95 */
+:root[data-era="retro"][data-theme="dark"],
+:root[data-era="retro"][data-theme="dark"][data-scheme="hcblack"]{ /* High Contrast Black */
+  --win:#000; --chrome:#000; --line:#fff; --ink:#fff; --ink-2:#fff;
+  --bar-bg:#000; --dock-bg:#000; --bv-hi:#fff; --bv-lt:#c0c0c0; --bv-sh:#808080; --bv-dk:#fff;
+  --cap:#800080; --cap-ink:#fff; --well:#000; --well-ink:#fff; --hl:#800080; --hl-ink:#fff; --act:#800080; --act-ink:#fff;
+  --desk:#000;
+}
+:root[data-era="retro"][data-theme="dark"][data-scheme="storm"]{ /* Storm */
+  --win:#c0c0c0; --chrome:#c0c0c0; --line:#808080; --ink:#000; --ink-2:#262626;
+  --bar-bg:#c0c0c0; --dock-bg:#c0c0c0; --bv-hi:#fff; --bv-lt:#dfdfdf; --bv-sh:#808080; --bv-dk:#000;
+  --cap:#800080; --cap-ink:#fff; --well:#fff; --well-ink:#000; --hl:#800080; --hl-ink:#fff; --act:#800080; --act-ink:#fff;
+  --desk:#000;
+}
+:root[data-era="retro"][data-theme="dark"][data-scheme="plum"]{ /* Plum */
+  --win:#a89890; --chrome:#a89890; --line:#786058; --ink:#000; --ink-2:#1c1412;
+  --bar-bg:#a89890; --dock-bg:#a89890; --bv-hi:#d8d0c8; --bv-lt:#a89890; --bv-sh:#786058; --bv-dk:#000;
+  --cap:#484060; --cap-ink:#fff; --well:#d8d0c8; --well-ink:#000; --hl:#008080; --hl-ink:#fff; --act:#484060; --act-ink:#fff;
+  --desk:#402840;
+}
+:root[data-era="retro"][data-theme="dark"][data-scheme="eggplant"]{ /* Eggplant */
+  --win:#90b0a8; --chrome:#90b0a8; --line:#588078; --ink:#000; --ink-2:#0e1f1b;
+  --bar-bg:#90b0a8; --dock-bg:#90b0a8; --bv-hi:#c8d8d8; --bv-lt:#90b0a8; --bv-sh:#588078; --bv-dk:#000;
+  --cap:#588078; --cap-ink:#fff; --well:#fff; --well-ink:#000; --hl:#588078; --hl-ink:#fff; --act:#3e5e57; --act-ink:#fff;
+  --desk:#400040;
+}
+/* Retro wallpapers (Microsoft originals, MOCK ONLY) */
+:root[data-era="retro"][data-wall="clouds"]{--wallimg:none;--wallsize:cover}
+:root[data-era="retro"][data-wall="stone"]{--wallimg:none;--wallsize:64px 64px}
+:root[data-era="retro"][data-wall="thatch"]{--wallimg:none;--wallsize:62px 60px}
+:root[data-era="retro"][data-wall="bubbles"]{--wallimg:none;--wallsize:128px 128px}
+:root[data-wall="flat"]{--wallimg:none}
+
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth;scroll-padding-top:56px}
+body{position:relative;color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.5;background:var(--desk);min-width:1200px}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:var(--desk) var(--wallimg) center/cover no-repeat}
+:root[data-era="retro"] body::before{background:var(--desk) var(--wallimg) 0 0/var(--wallsize) repeat;image-rendering:pixelated}
+:root[data-era="retro"][data-wall="clouds"] body::before{background-repeat:no-repeat;background-position:center;image-rendering:auto}
+a{color:inherit}
+a:focus-visible,button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--act);outline-offset:2px}
+.px{image-rendering:pixelated;display:block}
+:root[data-theme="dark"] .px{filter:drop-shadow(1px 0 0 rgba(255,255,255,.6)) drop-shadow(-1px 0 0 rgba(255,255,255,.6)) drop-shadow(0 1px 0 rgba(255,255,255,.6)) drop-shadow(0 -1px 0 rgba(255,255,255,.6))}
+
+/* ---------- top bar ---------- */
+.bar{position:fixed;inset:0 0 auto 0;z-index:30;height:40px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;background:var(--bar-bg);backdrop-filter:blur(18px) saturate(1.4);border-bottom:1px solid var(--bar-line);font-size:14px;font-weight:500}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;text-decoration:none}
+.bar nav{display:flex;gap:24px}
+.bar nav a{color:var(--ink-2);text-decoration:none}
+.ctrls{display:flex;align-items:center;gap:10px}
+.seg{display:flex;padding:2px;border-radius:999px;background:rgba(40,34,30,.10);gap:2px}
+:root[data-theme="dark"] .seg{background:rgba(255,255,255,.12)}
+.seg button{appearance:none;border:0;background:transparent;color:var(--ink-2);font:600 12.5px/1 var(--font);padding:5px 10px;border-radius:999px;cursor:pointer;height:22px;display:flex;align-items:center}
+.seg button[aria-pressed="true"]{background:var(--win);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.18)}
+.seg.mode button{padding:4px 8px}
+.clock{font-variant-numeric:tabular-nums;color:var(--ink-2)}
+
+/* ---------- windows ---------- */
+.win{position:relative;background:var(--win);border-radius:var(--r-win);box-shadow:0 0 0 1px rgba(40,30,20,.10),0 2px 4px rgba(20,16,30,.14),0 24px 48px -16px rgba(20,16,40,.42)}
+:root[data-theme="dark"]:not([data-era="retro"]) .win{box-shadow:0 0 0 1px rgba(255,255,255,.09),0 24px 48px -16px rgba(0,0,0,.7)}
+.tb{height:var(--title-h);display:flex;align-items:center;gap:8px;padding:0 14px;background:var(--chrome);border-bottom:1px solid var(--line);border-radius:var(--r-win) var(--r-win) 0 0;font-size:13px;font-weight:600;color:var(--ink-2)}
+.dots{display:flex;gap:7px}.dots i{width:11px;height:11px;border-radius:50%}
+.dots i:nth-child(1){background:#ff5f57}.dots i:nth-child(2){background:#febc2e}.dots i:nth-child(3){background:#28c840}
+.tb .t{flex:1;text-align:center;margin-right:52px}
+.caps{display:none}
+.perch{position:absolute;bottom:100%;margin-bottom:-2px;z-index:2}
+
+/* ---------- hero desktop ---------- */
+.hero{position:relative;height:900px;min-height:820px}
+.main{position:absolute;left:56px;top:124px;width:712px}
+.main .body{padding:34px 44px 30px}
+h1{font-size:54px;line-height:1.03;font-weight:800;letter-spacing:-.025em;text-wrap:balance}
+.lede{margin-top:16px;font-size:17.5px;color:var(--ink-2);max-width:56ch}
+.dl{margin-top:24px;display:flex;gap:10px}
+.btn{display:flex;align-items:center;gap:10px;padding:11px 16px;border-radius:12px;border:1px solid var(--line);background:var(--win);color:var(--ink);text-decoration:none}
+.btn b{display:block;font-size:15.5px;font-weight:700;line-height:1.2}
+.btn small{display:block;font-size:12.5px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.btn.p{background:var(--act);border-color:var(--act);color:var(--act-ink)}
+.btn.p small{color:inherit;opacity:.92}
+.fine{margin-top:14px;font-size:13px;color:var(--ink-2);max-width:60ch}
+.fine a{color:var(--ink)}
+.term{position:absolute;left:820px;top:196px;width:560px;background:var(--term);color:var(--term-ink)}
+.term .tb{background:var(--term-chrome);border-bottom-color:rgba(255,255,255,.08);color:var(--term-dim)}
+.term pre{font:13.5px/1.7 "JetBrains Mono",monospace;padding:16px 20px;white-space:pre-wrap}
+.dim{color:var(--term-dim)} .ok{color:var(--ok)}
+.news{position:absolute;left:820px;top:430px;width:560px}
+.news .body{padding:16px 20px 18px;font-size:14.5px}
+.news ul{list-style:none;padding:0;display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.news li{padding:3px 10px;border-radius:999px;border:1px solid var(--line);font-size:13.5px}
+.news .all{display:inline-block;margin-top:10px;font-weight:600}
+.bubble{position:absolute;background:var(--win);color:var(--ink);font-size:14px;line-height:1.35;padding:9px 13px;border-radius:14px 14px 14px 4px;max-width:250px;box-shadow:0 0 0 1px rgba(40,30,20,.1),0 12px 26px -10px rgba(20,16,40,.5);z-index:3}
+
+/* ---------- sections as windows ---------- */
+.page{width:1200px;margin:0 auto;display:flex;flex-direction:column;gap:64px;padding:48px 0 80px}
+#play{margin-top:56px}
+:root.tall body::before{position:absolute;height:auto;bottom:0;min-height:100%}
+.sec .body{padding:30px 36px 34px}
+.sec h2{font-size:30px;line-height:1.15;font-weight:800;letter-spacing:-.015em}
+.sub{margin-top:6px;color:var(--ink-2);font-size:16.5px;max-width:70ch}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:22px 30px;margin-top:24px}
+.grid h3{font-size:16px;font-weight:700}
+.grid p{font-size:14.5px;color:var(--ink-2);margin-top:4px;line-height:1.45}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px;list-style:none;padding:0}
+.chips li{font:13.5px/1 "JetBrains Mono",monospace;padding:8px 12px;border:1px solid var(--line);border-radius:8px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:30px 60px;margin-top:22px}
+.quote{border-left:3px solid var(--act);padding:4px 0 4px 14px;font-size:16px}
+.small{font-size:13.5px;color:var(--ink-2);max-width:62ch}
+.moment{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:22px}
+.say{display:flex;gap:12px;align-items:flex-end}
+.say .bubble{position:static;box-shadow:0 0 0 1px var(--line);border-radius:14px 14px 14px 4px;max-width:none}
+.say figcaption{font-size:13px;color:var(--ink-2);margin-top:6px}
+.faq details{border-top:1px solid var(--line);padding:12px 0}
+.faq summary{font-weight:700;cursor:pointer}
+.faq p{margin-top:6px;color:var(--ink-2);font-size:15px;max-width:540px}
+.play{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-top:20px}
+.play button{font:600 14px/1 var(--font);padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--win);color:var(--ink)}
+footer{text-align:center;font-size:13px;padding:10px 0 0;color:var(--ink)}
+footer span{background:var(--win);padding:6px 12px;border-radius:999px}
+
+/* ---------- picker (dock / taskbar) ---------- */
+.picker{--s:2;position:absolute;left:50%;transform:translateX(-50%);bottom:18px;width:940px;height:64px;z-index:20;background:var(--dock-bg);backdrop-filter:blur(22px) saturate(1.5);border-radius:20px;box-shadow:inset 0 0 0 1px var(--dock-line),0 18px 36px -12px rgba(20,16,40,.5)}
+:root[data-bar="pinned"] .picker{position:fixed}
+.stage{position:absolute;left:0;right:0;bottom:100%;height:0;outline:none}
+.stage:focus-visible{outline:none}.stage:focus-visible~.plate{outline:2px solid var(--act);outline-offset:2px}
+.stage li{position:absolute;bottom:-6px;left:50%;list-style:none;transition:transform .32s cubic-bezier(.2,.8,.2,1),opacity .25s;cursor:pointer}
+.stage li img{display:block}
+.stage li[data-pos="hide"]{opacity:0;pointer-events:none}
+.stage li[data-pos="2"],.stage li[data-pos="-2"]{opacity:.7}
+:root.compact .stage li[data-pos="2"],:root.compact .stage li[data-pos="-2"]{opacity:0;pointer-events:none}
+.plate{position:absolute;left:50%;transform:translateX(-50%);top:0;bottom:0;width:440px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;line-height:1.25}
+.plate b{font-size:15px}
+.plate b i{font-style:normal;font-weight:500;color:var(--ink-2);font-size:12.5px;margin-left:6px}
+.plate q{font-size:13.5px;color:var(--ink-2);quotes:"\201C" "\201D"}
+.arrow{position:absolute;top:50%;transform:translateY(-50%);width:36px;height:36px;border-radius:50%;border:0;background:var(--win);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 2px 6px rgba(0,0,0,.12);display:grid;place-items:center;cursor:pointer}
+.arrow svg{width:14px;height:14px}
+.arrow.prev{left:14px}.arrow.next{right:14px}
+.pick-label{position:absolute;left:62px;top:50%;transform:translateY(-50%);font-size:12.5px;font-weight:600;color:var(--ink-2);line-height:1.25}
+.pick-link{position:absolute;right:62px;top:50%;transform:translateY(-50%);font-size:12.5px;font-weight:600;color:var(--ink-2);text-align:right;line-height:1.25}
+.start{display:none}
+:root[data-bar="pinned"] .page{padding-bottom:240px}
+
+/* ================= RETRO chrome ================= */
+:root[data-era="retro"] .bar{backdrop-filter:none;border:0;height:34px;font-size:13px;box-shadow:inset 0 -1px 0 var(--bv-sh),0 1px 0 var(--bv-dk)}
+:root[data-era="retro"] .bar nav{margin-left:auto;margin-right:24px}
+:root[data-era="retro"] .win{border-radius:0;padding:3px;box-shadow:inset 1px 1px 0 var(--bv-lt),inset -1px -1px 0 var(--bv-dk),inset 2px 2px 0 var(--bv-hi),inset -2px -2px 0 var(--bv-sh),4px 5px 0 rgba(0,0,0,.25)}
+:root[data-era="retro"] .tb{background:var(--cap);color:var(--cap-ink);border:0;border-radius:0;padding:0 3px 0 6px;font-weight:700;font-size:13px}
+:root[data-era="retro"] .dots{display:none}
+:root[data-era="retro"] .tb .t{text-align:left;margin-right:0}
+:root[data-era="retro"] .caps{display:flex;gap:2px}
+:root[data-era="retro"] .caps i{width:18px;height:16px;background:var(--win);color:var(--ink);display:grid;place-items:center;font:700 11px/1 "IBM Plex Sans",sans-serif;font-style:normal;box-shadow:inset 1px 1px 0 var(--bv-hi),inset -1px -1px 0 var(--bv-dk),inset -2px -2px 0 var(--bv-sh)}
+:root[data-era="retro"] .caps i:nth-child(3){margin-left:2px}
+:root[data-era="retro"] .term{background:var(--win)}
+:root[data-era="retro"] .term pre{background:#000;color:#c0c0c0;margin:2px;box-shadow:inset 1px 1px 0 var(--bv-sh),inset -1px -1px 0 var(--bv-hi)}
+:root[data-era="retro"] .term .dim{color:#808080}:root[data-era="retro"] .term .ok{color:#00ff00}
+:root[data-era="retro"] h1{letter-spacing:-.02em}
+:root[data-era="retro"] .btn,:root[data-era="retro"] .play button{border:0;border-radius:0;background:var(--win);box-shadow:inset 1px 1px 0 var(--bv-hi),inset -1px -1px 0 var(--bv-dk),inset 2px 2px 0 var(--bv-lt),inset -2px -2px 0 var(--bv-sh)}
+:root[data-era="retro"] .btn.p{background:var(--act);color:var(--act-ink);outline:1px solid var(--bv-dk);outline-offset:-1px}
+:root[data-era="retro"] .news li,:root[data-era="retro"] .chips li{border-radius:0;background:var(--well);color:var(--well-ink);border:0;box-shadow:inset 1px 1px 0 var(--bv-sh),inset -1px -1px 0 var(--bv-hi)}
+:root[data-era="retro"] .bubble{border-radius:0;background:#ffffe1;color:#000;box-shadow:0 0 0 1px #000,2px 2px 0 rgba(0,0,0,.35)}
+:root[data-era="retro"] .say .bubble{box-shadow:0 0 0 1px #000}
+:root[data-era="retro"] .quote{border-left-color:var(--cap)}
+:root[data-era="retro"] .faq details{border-top:1px solid var(--bv-sh);box-shadow:0 -1px 0 var(--bv-hi) inset}
+:root[data-era="retro"] footer span{border-radius:0}
+:root[data-era="retro"] .seg{border-radius:0;padding:0;background:var(--win);gap:0;box-shadow:inset 1px 1px 0 var(--bv-sh),inset -1px -1px 0 var(--bv-hi)}
+:root[data-era="retro"] .seg button{border-radius:0;font-family:var(--font);color:var(--ink)}
+:root[data-era="retro"] .seg button[aria-pressed="true"]{background:var(--hl);color:var(--hl-ink);box-shadow:none}
+/* retro picker = Win95 taskbar */
+:root[data-era="retro"] .picker{left:0;right:0;width:auto;transform:none;bottom:0;height:56px;border-radius:0;backdrop-filter:none;background:var(--dock-bg);box-shadow:inset 0 1px 0 var(--bv-lt),inset 0 2px 0 var(--bv-hi),0 -1px 0 var(--bv-dk)}
+:root[data-era="retro"] .stage li{bottom:-4px}
+:root[data-era="retro"] .arrow{border-radius:0;width:28px;height:28px;background:var(--win);box-shadow:inset 1px 1px 0 var(--bv-hi),inset -1px -1px 0 var(--bv-dk),inset 2px 2px 0 var(--bv-lt),inset -2px -2px 0 var(--bv-sh)}
+:root[data-era="retro"] .arrow.prev{left:calc(50% - 470px)}:root[data-era="retro"] .arrow.next{right:calc(50% - 470px)}
+:root[data-era="retro"] .plate{top:7px;bottom:7px;width:420px;background:var(--well);color:var(--well-ink);box-shadow:inset 1px 1px 0 var(--bv-sh),inset -1px -1px 0 var(--bv-hi),inset 2px 2px 0 var(--bv-dk)}
+:root[data-era="retro"] .plate b i,:root[data-era="retro"] .plate q{color:inherit}
+:root[data-era="retro"] .start{display:flex;position:absolute;left:6px;top:8px;bottom:8px;align-items:center;gap:7px;padding:0 12px;font-weight:700;font-size:14px;background:var(--win);box-shadow:inset 1px 1px 0 var(--bv-hi),inset -1px -1px 0 var(--bv-dk),inset 2px 2px 0 var(--bv-lt),inset -2px -2px 0 var(--bv-sh)}
+:root[data-era="retro"] .pick-label{left:110px;color:var(--ink)}
+:root[data-era="retro"] .pick-link{right:16px;color:var(--ink)}
+</style></head><body>
+<header class="bar">
+  <a class="brand" href="#top"><img class="px" src="assets-trim/buddy-bot.png" width="21" height="24" alt="" style="filter:none">Fidget</a>
+  <nav aria-label="Site"><a href="#harnesses">Harnesses</a><a href="#characters">Characters</a><a href="#get">Install</a><a href="#">Releases</a><a href="#">GitHub</a></nav>
+  <div class="ctrls">
+    <div class="seg" role="group" aria-label="Look"><button type="button" data-set-era="retro" aria-pressed="false">Retro</button><button type="button" data-set-era="modern" aria-pressed="true">Modern</button></div>
+    <div class="seg mode" role="group" aria-label="Color mode"><button type="button" data-set-theme="light" aria-label="Light" aria-pressed="true"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="8" cy="8" r="3"/><path d="M8 1v1.5M8 13.5V15M1 8h1.5M13.5 8H15M3 3l1 1M12 12l1 1M3 13l1-1M12 4l1-1"/></svg></button><button type="button" data-set-theme="dark" aria-label="Dark" aria-pressed="false"><svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M13.5 10.2A6 6 0 0 1 5.8 2.5a6 6 0 1 0 7.7 7.7z"/></svg></button></div>
+    <span class="clock">Wed 14:32</span>
+  </div>
+</header>
+
+<section class="hero" id="top">
+  <div class="win main" id="get"><div class="tb"><span class="dots"><i></i><i></i><i></i></span><span class="t">Fidget</span><span class="caps"><i>_</i><i>□</i><i>×</i></span></div>
+    <div class="perch" style="right:56px"><img class="px" src="assets-trim/buddy-bot.png" width="63" height="73" alt=""></div>
+    <div class="body">
+      <h1>A desktop pet that keeps you company, and pitches in when you ask</h1>
+      <p class="lede">A little character that lives on your screen. It walks around, naps, and chats with you, and it can help with whatever you're working on.</p>
+      <div class="dl">
+        <a class="btn p" href="#"><span><b>macOS</b><small>v0.11.1 · Apple Silicon · .dmg</small></span></a>
+        <a class="btn" href="#"><span><b>Windows</b><small>v0.11.1 · x86_64 · installer</small></span></a>
+        <a class="btn" href="#"><span><b>Linux</b><small>v0.11.1 · x86_64 · AppImage</small></span></a>
+      </div>
+      <p class="fine">The builds aren't signed yet, so your OS warns you the first time you open Fidget. Fidget works offline, with no API key. <a href="#">Install steps</a></p>
+    </div>
+  </div>
+  <div class="win term"><div class="tb"><span class="dots"><i></i><i></i><i></i></span><span class="t">Terminal — zsh</span><span class="caps"><i>_</i><i>□</i><i>×</i></span></div>
+    <div class="perch" style="left:40px"><img class="px" src="assets-trim/rubber-duck.png" width="84" height="107" alt=""></div>
+    <pre><span class="dim"># Or install with Homebrew</span>
+<span class="ok">$</span> brew install --cask omesser/fidget/fidget
+<span class="dim">==&gt; Installing Cask fidget</span></pre>
+  </div>
+  <p class="bubble" style="left:948px;top:128px">Nice view from up here. Want help replying to that email?</p>
+  <div class="win news"><div class="tb"><span class="dots"><i></i><i></i><i></i></span><span class="t">New in v0.11.1</span><span class="caps"><i>_</i><i>□</i><i>×</i></span></div>
+    <div class="perch" style="right:40px"><img class="px" src="assets-trim/black-mage.png" width="75" height="99" alt=""></div>
+    <div class="body"><b>New in v0.11.1</b>
+      <ul><li>Windows flicker</li><li>Harness sessions</li><li>Lighter at rest</li></ul>
+      <a class="all" href="#">All releases →</a></div>
+  </div>
+  <div class="picker" id="characters" aria-label="Packaged Fidgets">
+    <span class="start" aria-hidden="true"><img class="px" src="assets-trim/buddy-bot.png" width="21" height="24" alt="" style="filter:none">Start</span>
+    <span class="pick-label">Packaged Fidgets<br><span style="font-weight:500">11 ship with Fidget</span></span>
+    <ul class="stage" tabindex="0" role="listbox" aria-label="Pick a character">
+    <li data-name="Buddy Bot" data-line="Hi! Need a buddy for that?" data-w="63" data-h="73"><img class="px" src="assets-trim/buddy-bot.png" alt="Buddy Bot"></li>
+    <li data-name="Black Mage" data-line="I think she likes me!" data-w="75" data-h="99"><img class="px" src="assets-trim/black-mage.png" alt="Black Mage"></li>
+    <li data-name="BMO" data-line="BMO chop!" data-w="77" data-h="105"><img class="px" src="assets-trim/bmo.png" alt="BMO"></li>
+    <li data-name="Cat" data-line="I supervised that. You're welcome." data-w="88" data-h="101"><img class="px" src="assets-trim/cat.png" alt="Cat"></li>
+    <li data-name="Jotaro Kujo" data-line="Say that again, shorter." data-w="82" data-h="111"><img class="px" src="assets-trim/jotaro-kujo.png" alt="Jotaro Kujo"></li>
+    <li data-name="Nim" data-line="You may carry me. I allow it." data-w="60" data-h="87"><img class="px" src="assets-trim/nim.png" alt="Nim"></li>
+    <li data-name="Rubber Duck" data-line="Tell me what you expected. I'll wait." data-w="84" data-h="107"><img class="px" src="assets-trim/rubber-duck.png" alt="Rubber Duck"></li>
+    <li data-name="Timber Wolf" data-line="Scanning for Surats..." data-w="104" data-h="123"><img class="px" src="assets-trim/timber-wolf.png" alt="Timber Wolf"></li>
+    <li data-name="Trump" data-line="Tremendous title bar. Top three, easily." data-w="73" data-h="101"><img class="px" src="assets-trim/trump.png" alt="Trump"></li>
+    <li data-name="Tux" data-line="Read the man page. I'll wait." data-w="80" data-h="94"><img class="px" src="assets-trim/tux.png" alt="Tux"></li>
+    <li data-name="Tuxedo Bean" data-line="I heard the can open." data-w="65" data-h="88"><img class="px" src="assets-trim/tuxedo-bean.png" alt="Tuxedo Bean"></li>
+    </ul>
+    <button class="arrow prev" type="button" aria-label="Previous character"><svg viewBox="0 0 14 14"><path d="M9 2 4 7l5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div class="plate" aria-live="polite"><b><span class="nm">Cat</span><i class="ct">4 / 11</i></b><q class="ln">I supervised that.</q></div>
+    <button class="arrow next" type="button" aria-label="Next character"><svg viewBox="0 0 14 14"><path d="M5 2l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <a class="pick-link" href="#">See every animation<br>in the gallery →</a>
+  </div>
+</section>
+
+<main class="page">
+  <section class="win sec" id="features"><div class="tb"><span class="dots"><i></i><i></i><i></i></span><span class="t">What it does</span><span class="caps"><i>_</i><i>□</i><i>×</i></span></div><div class="body">
+    <h2>What it does</h2><p class="sub">Presence first. The AI is optional.</p>
+    <div class="grid"><div><h3>Keeps you company</h3><p>It walks, naps, and reacts to your open windows. It works offline, with no AI account or subscription.</p></div><div><h3>Pick a character, or make your own</h3><p>Each character has its own sprites, animations, and personality. The personality is a plain-text file, so you can edit any character.</p></div><div><h3>Make it yours</h3><p>Give any fidget an Instance Prompt: your own instructions, added on top of its character's personality.</p></div><div><h3>Helps out</h3><p>Double-click it to chat, and connect it with the agent you already use (Claude Code, Codex, Cursor, or any ACP harness).</p></div><div><h3>Take the controls</h3><p>Possess your fidget and drive it with the keyboard, like a platform game.</p></div><div><h3>Gets to know you</h3><p>It uses your agent's own memory, so it knows who you are from one session to the next.</p></div><div><h3>Knows what you're up to</h3><p>With your permission, it reads window titles and app names. It never takes screenshots or reads screen pixels.</p></div><div><h3>Stays out of your way</h3><p>It fades out when an app goes fullscreen, when you ask it to, or with a hotkey that hides it.</p></div><div><h3>Small, fast and native</h3><p>Written in Rust on Tauri, using the webview your OS already has. The Windows installer is under 10 MB.</p></div></div>
+  </div></section>
+
+  <section class="win sec" id="play"><div class="tb"><span class="dots"><i></i><i></i><i></i></span><span class="t">Live Playground</span><span class="caps"><i>_</i><i>□</i><i>×</i></span></div><div class="body">
+    <div class="perch" style="left:60px;bottom:calc(100% - 2px)"><img class="px" src="assets-trim/cat.png" width="88" height="101" alt=""></div>
+    <h2>Live Playground</h2><p class="sub">Try the gestures in your browser.</p>
+    <div class="play"><button>Poke</button><button>Pick up</button><button>Throw</button><button>Perch</button><button>Summon</button><button>Hide</button></div>
+    <div class="two"><div><h3>Fidget gestures</h3><p class="small">Left-click to poke. Click and hold to drag it around and drop it. Hover on Fidget, or long-press it on touch, to get the quick-message pill. Double-click to summon chat.</p></div>
+    <div><h3>Possession: drive the fidget manually inside your desktop</h3><p class="small">Pick Possess from its menu, then walk, climb, and jump across your windows. Esc lets go.</p></div></div>
+  </div></section>
+
+  <section class="win sec" id="harnesses"><div class="tb"><span class="dots"><i></i><i></i><i></i></span><span class="t">Harnesses</span><span class="caps"><i>_</i><i>□</i><i>×</i></span></div><div class="body">
+    <h2>Talks to the agent you already use</h2><p class="sub">Any harness that speaks ACP, or a model API with your own key.</p>
+    <ul class="chips"><li>claude</li><li>codex</li><li>copilot</li><li>cursor-agent</li><li>grok</li><li>goose</li><li>opencode</li><li>hermes</li><li>pi</li><li>antigravity</li></ul>
+  </div></section>
+
+  <section class="win sec" id="twist"><div class="tb"><span class="dots"><i></i><i></i><i></i></span><span class="t">Instance Prompt</span><span class="caps"><i>_</i><i>□</i><i>×</i></span></div><div class="body">
+    <h2>Give it your own twist</h2><p class="sub">An Instance Prompt is your own text for one fidget, on top of its personality.</p>
+    <div class="two"><div><p class="small">What you'd type in the app's Prompt tab</p><p class="quote" style="margin-top:8px">When I throw you, react like you just pulled off your own movie stunt.</p><p class="small" style="margin-top:8px">Works with any attached model.</p></div>
+    <div class="say"><div><img class="px" src="assets-trim/bmo.png" width="77" height="105" alt=""></div><div><p class="small">What happened: Thrown across the screen.</p><p class="bubble" style="margin-top:6px">Wheee! BMO did the whole stunt! No wires, no helmet! Did the camera get it? I am the camera!</p></div></div></div>
+  </div></section>
+
+  <section class="win sec" id="same-moment"><div class="tb"><span class="dots"><i></i><i></i><i></i></span><span class="t">Personalities</span><span class="caps"><i>_</i><i>□</i><i>×</i></span></div><div class="body">
+    <h2>The same moment. Different personalities.</h2><p class="sub">The moment: VS Code has been in front for 40 minutes. Another window says "Build failed · omesser/fidget".</p>
+    <div class="moment">
+      <figure class="say"><img class="px" src="assets-trim/cat.png" width="88" height="101" alt=""><div><p class="bubble">Red again. I sat next to it. You may continue.</p><figcaption>Cat · supervise</figcaption></div></figure>
+      <figure class="say"><img class="px" src="assets-trim/buddy-bot.png" width="63" height="73" alt=""><div><p class="bubble">Oh, red. Want me to read the first error with you?</p><figcaption>Buddy Bot · help</figcaption></div></figure>
+      <figure class="say"><img class="px" src="assets-trim/trump.png" width="73" height="101" alt=""><div><p class="bubble">The build failed. Very unfair. The linter is out to get us.</p><figcaption>Trump · report</figcaption></div></figure>
+    </div>
+    <p class="small" style="margin-top:16px">Authored samples, written by us to show the idea. The site never calls a model.</p>
+  </div></section>
+
+  <section class="win sec" id="your-own"><div class="tb"><span class="dots"><i></i><i></i><i></i></span><span class="t">Make your own</span><span class="caps"><i>_</i><i>□</i><i>×</i></span></div><div class="body">
+    <h2>Easily add your own Fidgets</h2><p class="sub">A character is a folder of frames, a manifest and a plain-text personality file.</p>
+    <div class="grid"><div><h3>Change a personality</h3><p>Edit any character's prompt or behavior in its plain-text personality file.</p></div><div><h3>Draw your own</h3><p>Add frames and describe the loops in a short manifest.</p></div><div><h3>Import a pet</h3><p>Convert one from the Pets Codex or Shimeji Shop galleries.</p></div></div>
+  </div></section>
+
+  <section class="win sec faq" id="faq"><div class="tb"><span class="dots"><i></i><i></i><i></i></span><span class="t">Questions</span><span class="caps"><i>_</i><i>□</i><i>×</i></span></div><div class="body">
+    <h2>Questions</h2>
+    <details open style="margin-top:14px"><summary>Do I need an AI account?</summary><p>No. Without one, your fidget still walks, naps, perches on windows, and reacts when you poke or throw it. Connect the agent you already use, like Claude Code, Codex or Cursor, or a Model API key, and it starts talking.</p></details>
+    <details><summary>Does it read my screen?</summary><p>Fidget doesn't read pixels.</p></details>
+    <details><summary>Will it get in my way while I work?</summary><p>It shouldn't.</p></details>
+    <details><summary>What does it cost?</summary><p>Fidget is free and MIT licensed.</p></details>
+    <details><summary>Which systems does it run on?</summary><p>macOS on Apple Silicon, Windows on x86_64, and Linux on x86_64.</p></details>
+  </div></section>
+  <footer><span>Fidget · MIT licensed · omesser/fidget</span></footer>
+</main>
+
+<script>
+(function(){
+  var r=document.documentElement, ls={}; try{ls=localStorage}catch(e){}
+  function sync(){
+    document.querySelectorAll('[data-set-era]').forEach(function(b){b.setAttribute('aria-pressed', b.dataset.setEra===r.dataset.era)});
+    document.querySelectorAll('[data-set-theme]').forEach(function(b){b.setAttribute('aria-pressed', b.dataset.setTheme===r.dataset.theme)});
+  }
+  document.addEventListener('click',function(e){var b=e.target.closest('button'); if(!b)return;
+    if(b.dataset.setEra){r.dataset.era=b.dataset.setEra; try{ls['fidget-era']=r.dataset.era}catch(e){}}
+    if(b.dataset.setTheme){r.dataset.theme=b.dataset.setTheme; try{ls['fidget-theme']=r.dataset.theme}catch(e){}}
+    sync(); place();});
+  sync();
+
+  /* ---- character picker: any number of <li>, wraps, arrow keys ---- */
+  var stage=document.querySelector('.stage'), items=[].slice.call(stage.children), n=items.length;
+  var q=new URLSearchParams(location.search), sel=(+q.get('sel')||3)%n;
+  var nm=document.querySelector('.nm'), ct=document.querySelector('.ct'), ln=document.querySelector('.ln');
+  function place(){
+    var compact=r.classList.contains('compact'), big=compact?1:2;
+    var gap=compact?[0,112,212]:[0,178,318];
+    items.forEach(function(li,i){
+      var d=((i-sel)%n+n)%n; if(d>n/2)d-=n;
+      var img=li.firstChild, k=d===0?big:1;
+      img.width=li.dataset.w*k; img.height=li.dataset.h*k;
+      var x=Math.abs(d)<=2?Math.sign(d)*gap[Math.abs(d)]:Math.sign(d)*(gap[2]+90);
+      li.style.transform='translateX(calc(-50% + '+x+'px))';
+      li.dataset.pos=Math.abs(d)<=2?d:'hide';
+      li.setAttribute('aria-selected', d===0);
+    });
+    var c=items[sel]; nm.textContent=c.dataset.name; ct.textContent=(sel+1)+' / '+n; ln.textContent=c.dataset.line;
+  }
+  function go(s){sel=((s%n)+n)%n; place();}
+  document.querySelector('.prev').onclick=function(){go(sel-1)};
+  document.querySelector('.next').onclick=function(){go(sel+1)};
+  items.forEach(function(li,i){li.onclick=function(){go(i)}});
+  stage.addEventListener('keydown',function(e){if(e.key==='ArrowLeft'){go(sel-1);e.preventDefault()} if(e.key==='ArrowRight'){go(sel+1);e.preventDefault()}});
+  /* pinned model: centre shrinks to 1x once the hero scrolls away */
+  if(r.dataset.bar==='pinned' && 'IntersectionObserver' in window){
+    new IntersectionObserver(function(es){r.classList.toggle('compact', !es[0].isIntersecting); place();},{rootMargin:'-60% 0px 0px 0px'}).observe(document.querySelector('.hero'));
+  }
+  window.fidgetGo=go; place();
+})();
+</script>
+</body></html>
