@@ -92,7 +92,9 @@ body > .wrap{max-width:none;padding:0}
 .k3-stage img.pixel{image-rendering:pixelated}
 .k3-picker.js .k3-stage{position:relative;height:var(--stage-h,340px);display:block}
 .k3-picker.js .k3-stage li{position:absolute;left:50%;bottom:0;transition:transform .32s cubic-bezier(.2,.8,.2,1),opacity .25s;cursor:pointer}
-.k3-picker.js .k3-stage li span{display:none}
+/* Option names stay in the accessibility tree (visible only without JS). */
+.k3-picker.js .k3-stage li span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.k3-status:empty{display:none}
 .k3-stage li[data-pos="hide"]{opacity:0;pointer-events:none}
 .k3-stage li[data-pos="2"],.k3-stage li[data-pos="-2"]{opacity:.65}
 .k3-dock{position:relative;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:1rem;padding:.6rem .8rem;background:var(--dock-bg);border-radius:20px;box-shadow:var(--shadow);backdrop-filter:blur(20px) saturate(1.4)}

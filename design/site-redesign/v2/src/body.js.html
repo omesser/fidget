@@ -24,16 +24,30 @@
   var pick=document.querySelector('.k3-picker'); if(!pick) return;
   var stage=pick.querySelector('.k3-stage'), items=[].slice.call(stage.children), n=items.length;
   var nm=pick.querySelector('.nm'), ct=pick.querySelector('.ct'), ln=pick.querySelector('.ln'), gal=pick.querySelector('.gal');
-  var sel=Math.max(0, items.findIndex(function(li){return li.dataset.id==='cat'}));
+  var sel=Math.max(0, items.findIndex(function(li){return li.dataset.id==='buddy-bot'}));
   if(q.get('sel')) sel=(+q.get('sel'))%n;
   pick.classList.add('js');
+  /* Centre scale: the integer k>=1 that brings the character's face-box height closest to
+     TARGET (200px), as long as k x face fits the stage (maxW x maxH). Measured on the face box,
+     not the padded frame, so every character reads at a similar height in the centre. */
+  var TARGET=200;
+  function centreK(li,maxW,maxH){
+    var w=+li.dataset.w, f=li.dataset.face.split(',').map(Number), best=1, bd=Infinity;
+    for(var k=1;k<=4;k++){
+      var fw=Math.max(f[2],w*.5)*k, fh=f[3]*k;
+      if(k>1 && (fw>maxW || fh>maxH)) break;
+      var dd=Math.abs(fh-TARGET); if(dd<bd){bd=dd; best=k}
+    }
+    return best;
+  }
   function place(){
-    var cw=pick.clientWidth, narrow=cw<480, maxW=narrow?cw-40:Math.min(380,cw*.45), maxH=240;
+    var cw=pick.clientWidth, narrow=cw<480, maxW=narrow?cw-40:Math.min(380,cw*.45), maxH=250;
     var gap=narrow?[0,999,999]:(cw<760?[0,Math.round(cw*.34),999]:[0,190,330]), tallest=0;
     items.forEach(function(li,i){
       var d=((i-sel)%n+n)%n; if(d>n/2) d-=n;
       var img=li.querySelector('img'), w=+li.dataset.w, h=+li.dataset.h, f=li.dataset.face.split(',').map(Number);
-      var k=1; if(d===0 && w*2<=maxW && h*2<=maxH) k=2;
+      var kc=centreK(li,maxW,maxH);
+      var k=d===0?kc:1;
       img.width=w*k; img.height=h*k;
       // stand on the face box: feet on the dock, art centred
       var dx=((f[0]+f[2]/2)-w/2)*k, dy=(h-(f[1]+f[3]))*k;
@@ -43,7 +57,7 @@
       li.dataset.pos=vis?String(d):'hide';
       li.setAttribute('aria-selected', String(d===0));
       // stage height = tallest any character could stand when centred, so the page never jumps while browsing
-      var kc=(w*2<=maxW && h*2<=maxH)?2:1; tallest=Math.max(tallest,f[3]*kc);
+      tallest=Math.max(tallest,f[3]*kc);
       if(d===0){ stage.setAttribute('aria-activedescendant', li.id); }
     });
     stage.style.setProperty('--stage-h', Math.max(tallest,110)+'px');

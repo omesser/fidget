@@ -26,7 +26,8 @@ open "/tmp/fidget-k3-site/k3.html?era=retro&theme=dark"
 - `src/k3.css`: one token block per combo (existing token names plus `--font`, `--mono`, `--focus`, `--wall`, bevel tokens), then the window chrome. System font stacks only.
 - `src/body.js.html`: toggle wiring (in `landing.html` only; `site-nav` untouched) and the picker (listbox, `role=option`, `aria-activedescendant`, ←/→/Home/End, wrap).
 - Picker data: `make-k3.py` builds the options from the page's `play-data` JSON, which is `read_cast()` output: published idle frames, declared size, face box, first `said()` line. In the real change this becomes a `{{picker}}` slot in `make-landing-page.py`. `assets-trim` isn't used.
-- Scale is integer only. The centre is drawn 2× when 2× fits (≤ 261×240 on desktop), otherwise 1×; neighbours are 1×. Stage height is fixed to the tallest possible centre, so browsing never shifts the layout.
+- Scale is integer only. For the centre, each character gets the integer k that brings its **face-box** height closest to 200px, as long as k × face fits the stage (≤ 261×250 on desktop). That gives Buddy Bot 3×, Timber Wolf 2× and the rest 2×, so centre face heights land between 176 and 246px. Neighbours are 1×. Stage height is fixed to the tallest possible centre, so browsing never shifts the layout.
+- Centre default: Buddy Bot. Picker option names are visually hidden with JS on, so screen readers still read them.
 - Reduced motion turns off the picker slide and smooth scroll.
 
 ## Wallpapers (`walls/`): ours, CC0

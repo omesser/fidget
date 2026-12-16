@@ -20,11 +20,12 @@ def tb(title):
             '<span class="t">' + html.escape(title) + '</span><span class="k3-caps"><i>_</i><i>□</i><i>×</i></span></div>')
 
 # 2. hero: pull the pieces out of the generated hero
-hs = h.index('<div class="wrap">\n\n  <picture>'); he = h.index('</div>\n\n', h.index('<p class="whats-new">')) + len('</div>\n\n')
+hs = h.index('<div class="wrap">\n\n  <picture>'); he = h.index('<section id="features">', hs)  # hero end, with or without the What's new strip
 hero = h[hs:he]
 left = re.search(r'<div class="hero">\s*<div>(.*?)</div>\s*<div class="stage">', hero, re.S).group(1)
-stage = re.search(r'(<div class="stage">.*?)\n  </div>\n\n  <p class="whats-new">', hero, re.S).group(1)
-whats = re.search(r'<p class="whats-new">.*?</p>', hero, re.S).group(0)
+stage = re.search(r'(<div class="stage">.*?)\n  </div>\n', hero, re.S).group(1)
+wm = re.search(r'<p class="whats-new">.*?</p>', hero, re.S)
+whats = wm.group(0) if wm else ''  # absent when the release has no highlights
 say = re.search(r'<div class="say" id="hero-say">.*?</div>', stage, re.S).group(0)
 perched = re.search(r'<div class="perched">(.*?)</div>', stage, re.S).group(1)
 stage = stage.replace(say, '').replace('<div class="perched">' + perched + '</div>', '')
