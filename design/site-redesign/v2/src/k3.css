@@ -1,0 +1,158 @@
+
+/* ===== K3 redesign layer (mock). In the real change this lives in website/landing.html. ===== */
+:root{
+  --font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, Menlo, Consolas, monospace;
+  --paper:#f6f3ee; --paper-2:#efebe4; --ink:#1f1d24; --ink-2:#4f4b57; --ink-3:#5c5764; --line:#e0dbd3;
+  --accent:#4b3fa8; --accent-ink:#fff; --accent-strong:#4b3fa8; --win:#fbfaf8; --chrome:#f1eee9;
+  --focus:#4b3fa8; --desk:#e8d6b4; --wall:image-set(url("k3-walls/modern-light.webp") type("image/webp"), url("k3-walls/modern-light.jpg") type("image/jpeg"));
+  --nav-bg:rgba(250,248,244,.94); --dock-bg:rgba(250,248,244,.94); --r:14px; --tb-h:36px;
+  --shadow:0 0 0 1px rgba(40,30,20,.10),0 2px 4px rgba(20,16,30,.12),0 22px 44px -18px rgba(20,16,40,.45);
+}
+:root[data-theme="dark"]{
+  --paper:#1c1b24; --paper-2:#24232e; --ink:#f0eef5; --ink-2:#c3bfce; --ink-3:#a7a2b5; --line:#3b3947;
+  --accent:#a99cff; --accent-ink:#14121c; --accent-strong:#a99cff; --win:#25242d; --chrome:#2f2d39;
+  --focus:#c9c0ff; --desk:#16142a; --wall:image-set(url("k3-walls/modern-dark.webp") type("image/webp"), url("k3-walls/modern-dark.jpg") type("image/jpeg"));
+  --nav-bg:rgba(28,27,36,.94); --dock-bg:rgba(37,36,45,.94);
+  --shadow:0 0 0 1px rgba(255,255,255,.09),0 22px 44px -18px rgba(0,0,0,.75);
+}
+/* Retro light: Windows 95 "Windows Standard" */
+:root[data-era="retro"]{
+  --font:"Segoe UI", Tahoma, system-ui, sans-serif;
+  --paper:#c0c0c0; --paper-2:#ffffff; --ink:#000; --ink-2:#1e1e1e; --ink-3:#303030; --line:#808080;
+  --accent:#000080; --accent-ink:#fff; --accent-strong:#000080; --win:#c0c0c0; --chrome:#c0c0c0;
+  --focus:#000; --desk:#4f86c8; --wall:image-set(url("k3-walls/retro-light.webp") type("image/webp"), url("k3-walls/retro-light.jpg") type("image/jpeg"));
+  --nav-bg:#c0c0c0; --dock-bg:#c0c0c0; --r:0px; --tb-h:24px;
+  --bv-hi:#fff; --bv-lt:#dfdfdf; --bv-sh:#808080; --bv-dk:#000; --cap:#000080; --cap-ink:#fff;
+  --bevel-hi:#fff; --bevel-lo:#808080; --title-a:#000080; --title-b:#000080;
+  --shadow:inset 1px 1px 0 var(--bv-lt),inset -1px -1px 0 var(--bv-dk),inset 2px 2px 0 var(--bv-hi),inset -2px -2px 0 var(--bv-sh);
+}
+/* Retro dark: Windows "High Contrast Black". Links and focus in white/yellow: #800080 on black is 2.23:1. */
+:root[data-era="retro"][data-theme="dark"]{
+  --paper:#000; --paper-2:#000; --ink:#fff; --ink-2:#fff; --ink-3:#fff; --line:#fff;
+  --accent:#ffff00; --accent-ink:#000; --accent-strong:#ffff00; --win:#000; --chrome:#000;
+  --focus:#fff; --desk:#000; --wall:image-set(url("k3-walls/retro-dark.webp") type("image/webp"), url("k3-walls/retro-dark.jpg") type("image/jpeg"));
+  --nav-bg:#000; --dock-bg:#000;
+  --bv-hi:#fff; --bv-lt:#c0c0c0; --bv-sh:#808080; --bv-dk:#fff; --cap:#800080; --cap-ink:#fff;
+  --bevel-hi:#fff; --bevel-lo:#808080; --title-a:#800080; --title-b:#800080;
+}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion: reduce){ html{scroll-behavior:auto} .k3-stage li{transition:none!important} }
+body{font-family:var(--font);background:var(--desk);position:relative}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:var(--desk) var(--wall) center/cover no-repeat}
+:focus-visible, a:focus-visible, button:focus-visible{outline:2px solid var(--focus)!important;outline-offset:2px}
+code,.how-wake,pre{font-family:var(--mono)}
+.site-nav{background:var(--nav-bg)!important;border-bottom-color:var(--line)!important}
+.site-link{color:var(--ink-2)!important}
+.hero-banner{display:none}
+
+/* window chrome */
+.k3-win{position:relative;background:var(--win);border-radius:var(--r);box-shadow:var(--shadow)}
+.k3-tb{height:var(--tb-h);display:flex;align-items:center;gap:8px;padding:0 14px;background:var(--chrome);border-bottom:1px solid var(--line);border-radius:var(--r) var(--r) 0 0;font-size:13px;font-weight:600;color:var(--ink-2)}
+.k3-tb .t{flex:1;text-align:center;margin-right:52px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.k3-dots{display:flex;gap:7px}.k3-dots i{width:11px;height:11px;border-radius:50%}
+.k3-dots i:nth-child(1){background:#ff5f57}.k3-dots i:nth-child(2){background:#febc2e}.k3-dots i:nth-child(3){background:#28c840}
+.k3-caps{display:none}
+
+/* sections become windows on the desktop */
+section{border-top:0!important;padding:0!important;margin:3.5rem auto;max-width:68rem;background:var(--win);border-radius:var(--r);box-shadow:var(--shadow);position:relative}
+section > .wrap{max-width:none;padding:1.75rem 2rem 2rem}
+section h2{margin-top:0}
+footer{max-width:68rem;margin:2rem auto 6rem;display:flex;flex-wrap:wrap;gap:.4rem 1.1rem;justify-content:center;padding:.8rem 1.2rem;background:var(--win);border-radius:var(--r);box-shadow:var(--shadow);font-size:.9rem;color:var(--ink-2)}
+footer a{color:var(--accent)}
+body > .wrap{max-width:none;padding:0}
+
+/* hero desktop */
+.k3-desk{max-width:84rem;margin:0 auto;padding:1.5rem 2rem 1rem;position:relative}
+.k3-toggles{position:absolute;top:1rem;right:2rem;display:flex;gap:8px;z-index:4}
+.k3-seg{display:flex;padding:2px;gap:2px;border-radius:999px;background:var(--win);box-shadow:var(--shadow)}
+.k3-seg button{appearance:none;border:0;background:transparent;color:var(--ink-2);font:600 13px/1 var(--font);padding:6px 11px;border-radius:999px;cursor:pointer;display:flex;align-items:center;gap:5px}
+.k3-seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.k3-hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:2rem;align-items:start;margin-top:5.2rem}
+.k3-main .k3-body{padding:1.6rem 2rem 1.6rem}
+.k3-main h1{font-size:clamp(1.9rem,3.2vw,2.7rem)}
+.k3-main .lede{margin-bottom:1.25rem}
+.k3-side{display:grid;gap:.75rem}
+.k3-demo .stage{padding:0}
+.k3-demo .clip{border:0;border-radius:0 0 var(--r) var(--r)}
+.k3-demo .desk{border:0;border-radius:0 0 var(--r) var(--r)}
+.k3-status .whats-new{margin:0;border:0;border-top:1px solid var(--line);border-radius:0 0 var(--r) var(--r);background:var(--chrome);padding:.45rem .9rem;font-size:.85rem}
+.k3-demo .clip,.k3-demo .desk{border-radius:0!important}
+:root[data-era="retro"] .k3-status .whats-new{box-shadow:inset 1px 1px 0 var(--bv-sh),inset -1px -1px 0 var(--bv-hi);margin-top:2px;border:0}
+.k3-perch{position:absolute;right:2.2rem;bottom:100%;margin-bottom:-6px;display:flex;align-items:flex-end;gap:.5rem;z-index:3}
+.k3-perch img{display:block;width:90px;height:90px}
+.k3-perch .say{position:static;max-width:15rem;margin-bottom:34px}
+.k3-perch .say::before,.k3-perch .say::after{display:none}
+
+/* character picker (the {{picker}} slot) */
+.k3-picker{position:relative;margin:.25rem 0 0}
+.k3-stage{list-style:none;margin:0;padding:0;display:flex;justify-content:center;align-items:flex-end;gap:1rem;flex-wrap:wrap;outline:none}
+.k3-stage li{display:flex;flex-direction:column;align-items:center}
+.k3-stage img{display:block}
+.k3-stage img.pixel{image-rendering:pixelated}
+.k3-picker.js .k3-stage{position:relative;height:var(--stage-h,340px);display:block}
+.k3-picker.js .k3-stage li{position:absolute;left:50%;bottom:0;transition:transform .32s cubic-bezier(.2,.8,.2,1),opacity .25s;cursor:pointer}
+.k3-picker.js .k3-stage li span{display:none}
+.k3-stage li[data-pos="hide"]{opacity:0;pointer-events:none}
+.k3-stage li[data-pos="2"],.k3-stage li[data-pos="-2"]{opacity:.65}
+.k3-dock{position:relative;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:1rem;padding:.6rem .8rem;background:var(--dock-bg);border-radius:20px;box-shadow:var(--shadow);backdrop-filter:blur(20px) saturate(1.4)}
+.k3-plate{text-align:center;line-height:1.3;min-width:0}
+.k3-plate b{font-size:1rem;color:var(--ink)} .k3-plate .ct{font-weight:500;color:var(--ink-2);font-size:.82rem;margin-left:.4rem}
+.k3-plate q{display:block;font-size:.9rem;color:var(--ink-2);margin:.15rem auto 0;max-width:36rem}
+.k3-plate .links{font-size:.82rem;margin-top:.2rem;color:var(--ink-2)}
+.k3-plate .links a{color:var(--accent)}
+.k3-pick-sub{text-align:center;margin:.7rem auto 0;font-size:.9rem;color:var(--ink);background:var(--win);width:fit-content;max-width:100%;padding:.35rem .8rem;border-radius:999px;box-shadow:var(--shadow)}
+.k3-arrow{width:40px;height:40px;border-radius:50%;border:0;background:var(--win);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 2px 6px rgba(0,0,0,.12);display:grid;place-items:center;cursor:pointer}
+.k3-arrow svg{width:14px;height:14px}
+.k3-picker:not(.js) .k3-arrow{visibility:hidden}
+.k3-picker .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+:root[data-theme="dark"] .k3-stage img,:root[data-theme="dark"] .k3-perch img{filter:drop-shadow(1px 0 0 rgba(255,255,255,.6)) drop-shadow(-1px 0 0 rgba(255,255,255,.6)) drop-shadow(0 1px 0 rgba(255,255,255,.6)) drop-shadow(0 -1px 0 rgba(255,255,255,.6))}
+
+/* ===== Retro chrome ===== */
+:root[data-era="retro"] *{border-radius:0!important}
+:root[data-era="retro"] .site-nav{backdrop-filter:none;box-shadow:inset 0 -1px 0 var(--bv-sh),0 1px 0 var(--bv-dk);border-bottom:0!important}
+:root[data-era="retro"] .k3-win,:root[data-era="retro"] section,:root[data-era="retro"] footer{padding:3px!important;box-shadow:var(--shadow),3px 4px 0 rgba(0,0,0,.25)}
+:root[data-era="retro"][data-theme="dark"] .k3-win,:root[data-era="retro"][data-theme="dark"] section,:root[data-era="retro"][data-theme="dark"] footer{box-shadow:0 0 0 1px #fff,inset 0 0 0 1px #808080}
+:root[data-era="retro"] .k3-tb{background:var(--cap);color:var(--cap-ink);border:0;padding:0 3px 0 6px;font-weight:700}
+:root[data-era="retro"] .k3-dots{display:none}
+:root[data-era="retro"] .k3-tb .t{text-align:left;margin-right:0}
+:root[data-era="retro"] .k3-caps{display:flex;gap:2px}
+:root[data-era="retro"] .k3-caps i{width:16px;height:14px;background:var(--win);color:var(--ink);display:grid;place-items:center;font:700 10px/1 var(--font);font-style:normal;box-shadow:inset 1px 1px 0 var(--bv-hi),inset -1px -1px 0 var(--bv-dk),inset -2px -2px 0 var(--bv-sh)}
+:root[data-era="retro"] .k3-caps i:nth-child(3){margin-left:2px}
+:root[data-era="retro"] .btn,:root[data-era="retro"] button:not(.k3-seg button){background:var(--win)!important;color:var(--ink)!important;border:0!important;box-shadow:inset 1px 1px 0 var(--bv-hi),inset -1px -1px 0 var(--bv-dk),inset 2px 2px 0 var(--bv-lt),inset -2px -2px 0 var(--bv-sh)!important}
+:root[data-era="retro"] .btn:first-child{outline:1px solid var(--bv-dk);outline-offset:-1px}
+:root[data-era="retro"][data-theme="dark"] .btn,:root[data-era="retro"][data-theme="dark"] button:not(.k3-seg button){box-shadow:0 0 0 1px #fff,inset 0 0 0 1px #808080!important}
+:root[data-era="retro"] .btn span{opacity:1}
+:root[data-era="retro"] code{background:var(--paper-2);color:var(--ink);border:0;box-shadow:inset 1px 1px 0 var(--bv-sh),inset -1px -1px 0 var(--bv-hi)}
+:root[data-era="retro"] .k3-seg{padding:0;gap:0;box-shadow:inset 1px 1px 0 var(--bv-sh),inset -1px -1px 0 var(--bv-hi)}
+:root[data-era="retro"][data-theme="dark"] .k3-seg{box-shadow:0 0 0 1px #fff}
+:root[data-era="retro"] .k3-seg button{color:var(--ink)}
+:root[data-era="retro"] .k3-seg button[aria-pressed="true"]{background:var(--cap);color:var(--cap-ink)}
+:root[data-era="retro"] .k3-dock{backdrop-filter:none;padding:.45rem .6rem}
+:root[data-era="retro"] .k3-plate{background:transparent;box-shadow:none;padding:.35rem .6rem}
+:root[data-era="retro"] .k3-arrow{width:30px;height:30px}
+:root[data-era="retro"] .say{background:#ffffe1;color:#000;border:1px solid #000;box-shadow:none}
+:root[data-era="retro"] .say::before{border-top-color:#000}:root[data-era="retro"] .say::after{border-top-color:#ffffe1}
+:root[data-era="retro"][data-theme="dark"] .say{background:#000;color:#fff;border-color:#fff}
+:root[data-era="retro"][data-theme="dark"] .say::before{border-top-color:#fff}:root[data-era="retro"][data-theme="dark"] .say::after{border-top-color:#000}
+
+/* ===== narrow: one column, picker fits 360–412px ===== */
+@media (max-width: 760px){
+  .k3-desk{padding:1rem .75rem .5rem}
+  .k3-toggles{position:static;justify-content:center;margin-bottom:.5rem}
+  .k3-hero{grid-template-columns:minmax(0,1fr);gap:1.25rem;margin-top:6.5rem}
+  .k3-main .k3-body{padding:1.1rem 1.1rem 1.2rem}
+  .k3-perch{right:.8rem}
+  .k3-perch .say{max-width:11rem;font-size:12.5px;margin-bottom:28px}
+  section{margin:1.5rem .75rem}
+  section > .wrap{padding:1.1rem 1rem 1.3rem}
+  footer{margin:1.5rem .75rem 5rem}
+  .k3-dock{grid-template-columns:auto 1fr auto;gap:.5rem;padding:.5rem}
+  .k3-picker{margin:1.25rem .25rem 0}
+}
+
+/* Picker neighbours slide in from off-stage; clip them so the page never scrolls sideways. */
+.k3-stage{overflow-x:clip;overflow-y:visible}
+/* Win95 "default button": the detected OS gets the heavy outer frame, like OK in a dialog. */
+:root[data-era="retro"] .btn:not(.quiet){outline:1px solid var(--ink);outline-offset:0;font-weight:600}
+:root[data-era="retro"][data-theme="dark"] .btn:not(.quiet){outline:2px solid #fff}

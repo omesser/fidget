@@ -1,0 +1,63 @@
+<script>
+(function(){
+  var r=document.documentElement, q=new URLSearchParams(location.search);
+  function stored(k){try{return localStorage.getItem(k)}catch(e){return null}}
+  function store(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+  function sync(){
+    document.querySelectorAll('[data-set-era]').forEach(function(b){b.setAttribute('aria-pressed', String(b.dataset.setEra===r.dataset.era))});
+    document.querySelectorAll('[data-set-theme]').forEach(function(b){b.setAttribute('aria-pressed', String(b.dataset.setTheme===r.dataset.theme))});
+    r.style.colorScheme=r.dataset.theme;
+  }
+  document.querySelectorAll('[data-set-era],[data-set-theme]').forEach(function(b){b.addEventListener('click',function(){
+    if(b.dataset.setEra){r.dataset.era=b.dataset.setEra; store('fidget.era',b.dataset.setEra)}
+    if(b.dataset.setTheme){r.dataset.theme=b.dataset.setTheme; store('fidget.theme',b.dataset.setTheme)}
+    sync(); place();
+  })});
+  // Follow the OS while the visitor hasn't chosen a theme.
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(e){
+    if(!stored('fidget.theme') && !q.get('theme')){r.dataset.theme=e.matches?'dark':'light'; sync();}
+  });
+  sync();
+
+  /* Character picker: any number of options, wraps, ←/→ on the listbox. Integer scale only:
+     the centre is 2× its declared size when that fits the stage, else 1×; neighbours are 1×. */
+  var pick=document.querySelector('.k3-picker'); if(!pick) return;
+  var stage=pick.querySelector('.k3-stage'), items=[].slice.call(stage.children), n=items.length;
+  var nm=pick.querySelector('.nm'), ct=pick.querySelector('.ct'), ln=pick.querySelector('.ln'), gal=pick.querySelector('.gal');
+  var sel=Math.max(0, items.findIndex(function(li){return li.dataset.id==='cat'}));
+  if(q.get('sel')) sel=(+q.get('sel'))%n;
+  pick.classList.add('js');
+  function place(){
+    var cw=pick.clientWidth, narrow=cw<480, maxW=narrow?cw-40:Math.min(380,cw*.45), maxH=240;
+    var gap=narrow?[0,999,999]:(cw<760?[0,Math.round(cw*.34),999]:[0,190,330]), tallest=0;
+    items.forEach(function(li,i){
+      var d=((i-sel)%n+n)%n; if(d>n/2) d-=n;
+      var img=li.querySelector('img'), w=+li.dataset.w, h=+li.dataset.h, f=li.dataset.face.split(',').map(Number);
+      var k=1; if(d===0 && w*2<=maxW && h*2<=maxH) k=2;
+      img.width=w*k; img.height=h*k;
+      // stand on the face box: feet on the dock, art centred
+      var dx=((f[0]+f[2]/2)-w/2)*k, dy=(h-(f[1]+f[3]))*k;
+      var vis=Math.abs(d)<=2 && gap[Math.abs(d)]<999;
+      var x=vis?Math.sign(d)*gap[Math.abs(d)]:Math.sign(d||1)*(cw*.8);
+      li.style.transform='translate(calc(-50% + '+(x-dx)+'px),'+dy+'px)';
+      li.dataset.pos=vis?String(d):'hide';
+      li.setAttribute('aria-selected', String(d===0));
+      // stage height = tallest any character could stand when centred, so the page never jumps while browsing
+      var kc=(w*2<=maxW && h*2<=maxH)?2:1; tallest=Math.max(tallest,f[3]*kc);
+      if(d===0){ stage.setAttribute('aria-activedescendant', li.id); }
+    });
+    stage.style.setProperty('--stage-h', Math.max(tallest,110)+'px');
+    var c=items[sel]; nm.textContent=c.dataset.name; ct.textContent=(sel+1)+' / '+n; ln.textContent=c.dataset.line;
+    gal.href='characters.html#'+c.dataset.id; gal.textContent='See '+c.dataset.name+' in the gallery';
+  }
+  function go(s){sel=((s%n)+n)%n; place();}
+  pick.querySelector('.prev').addEventListener('click',function(){go(sel-1)});
+  pick.querySelector('.next').addEventListener('click',function(){go(sel+1)});
+  items.forEach(function(li,i){li.addEventListener('click',function(){go(i)})});
+  stage.addEventListener('keydown',function(e){
+    if(e.key==='ArrowLeft'){go(sel-1);e.preventDefault()} else if(e.key==='ArrowRight'){go(sel+1);e.preventDefault()}
+    else if(e.key==='Home'){go(0);e.preventDefault()} else if(e.key==='End'){go(n-1);e.preventDefault()}
+  });
+  addEventListener('resize',place); window.k3Go=go; place();
+})();
+</script>

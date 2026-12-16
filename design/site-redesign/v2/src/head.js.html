@@ -1,0 +1,8 @@
+<script>
+/* No-flash theme state (first thing in <head>). Era: stored choice, else Modern for everyone.
+   Theme: stored choice, else prefers-color-scheme. ?era= / ?theme= override for review links and are never stored. */
+(function(){var r=document.documentElement,q=new URLSearchParams(location.search),s={};
+try{s={era:localStorage.getItem('fidget.era'),theme:localStorage.getItem('fidget.theme')}}catch(e){}
+var era=q.get('era')||s.era||'modern', theme=q.get('theme')||s.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+r.dataset.era=era==='retro'?'retro':'modern'; r.dataset.theme=theme==='dark'?'dark':'light'; r.style.colorScheme=r.dataset.theme;})();
+</script>
