@@ -1,0 +1,1723 @@
+<!doctype html>
+<!--
+  scripts/make-landing-page.py fills each double-brace slot from README.md and characters/.
+  Product copy belongs there. This file is the shell.
+-->
+<html lang="en">
+<head>
+<script>
+/* No-flash theme state (first thing in <head>). Era: stored choice, else Modern for everyone.
+   Theme: stored choice, else prefers-color-scheme. ?era= / ?theme= override for review links and are never stored. */
+(function(){var r=document.documentElement,q=new URLSearchParams(location.search),s={};
+try{s={era:localStorage.getItem('fidget.era'),theme:localStorage.getItem('fidget.theme')}}catch(e){}
+var era=q.get('era')||s.era||'modern', theme=q.get('theme')||s.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+r.dataset.era=era==='retro'?'retro':'modern'; r.dataset.theme=theme==='dark'?'dark':'light'; r.style.colorScheme=r.dataset.theme;})();
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="google-site-verification" content="A86p0QzFuJk3lQu8Bfxp0jLmZwRlbT6CkDUwABCkTu4" />
+<title>Fidget · K3 b2</title>
+<meta name="description" content="A little character that lives on your screen. It walks around, naps, and chats with you, and it can help with whatever you&#x27;re working on. Pick it up, throw it, poke it, or talk to it. Connect the AI agent you already use, like Claude Code or Codex, and your pet can do anything that an AI agent can!">
+<link rel="canonical" href="https://omesser.github.io/fidget/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Fidget">
+<meta property="og:description" content="A little character that lives on your screen. It walks around, naps, and chats with you, and it can help with whatever you&#x27;re working on. Pick it up, throw it, poke it, or talk to it. Connect the AI agent you already use, like Claude Code or Codex, and your pet can do anything that an AI agent can!">
+<meta property="og:url" content="https://omesser.github.io/fidget/">
+<meta property="og:image" content="https://omesser.github.io/fidget/icon.png">
+<style>
+  :root {
+    --paper: #F4F5F8;
+    --paper-2: #E9EBF1;
+    --ink: #1D2027;
+    --ink-2-light: #4A5060;
+    --ink-2-dark: #B4BAC8;
+    --ink-2: var(--ink-2-light);
+    --ink-3: #646A7A;
+    --line: #D3D7E0;
+    --accent: #2C8C7C;
+    --accent-ink: #FFFFFF;
+    /* A fill behind small --accent-ink text: 5.14:1, where --accent gives 4.08:1. */
+    --accent-strong: #267A6C;
+    --win: #FBFCFE;
+    --desk-light-a: #CFE3EC;
+    --desk-light-b: #E8D9EC;
+    --desk-dark-a: #1F3440;
+    --desk-dark-b: #34283D;
+    --desk-a: var(--desk-light-a);
+    --desk-b: var(--desk-light-b);
+    --bevel-hi: #FFFFFF;
+    --bevel-lo: #BCC2CF;
+    --title-a: #FFFFFF;
+    --title-b: #E4E7EE;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #171A22;
+      --paper-2: #1E222C;
+      --ink: #EEF0F5;
+      --ink-2: var(--ink-2-dark);
+      --ink-3: #7B8294;
+      --line: #313746;
+      --accent: #5CC9B5;
+      --accent-ink: #14171E;
+      --accent-strong: #5CC9B5;
+      --win: #232835;
+      --desk-a: var(--desk-dark-a);
+      --desk-b: var(--desk-dark-b);
+      --bevel-hi: #E8EBF2;
+      --bevel-lo: #7B8294;
+      --title-a: #343B4B;
+      --title-b: #262B37;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #171A22;
+    --paper-2: #1E222C;
+    --ink: #EEF0F5;
+    --ink-2: var(--ink-2-dark);
+    --ink-3: #7B8294;
+    --line: #313746;
+    --accent: #5CC9B5;
+    --accent-ink: #14171E;
+    --accent-strong: #5CC9B5;
+    --win: #232835;
+    --desk-a: var(--desk-dark-a);
+    --desk-b: var(--desk-dark-b);
+    --bevel-hi: #E8EBF2;
+    --bevel-lo: #7B8294;
+    --title-a: #343B4B;
+    --title-b: #262B37;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  a { color: var(--accent); }
+  .wrap { max-width: 68rem; margin: 0 auto; padding: 0 1rem; }
+
+  .hero-banner { width: 100%; display: block; height: auto; border-radius: 14px;
+    border: 1px solid var(--line); margin: 1rem 0 2rem; }
+
+  .hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 2.5rem;
+    align-items: center; padding: 2.5rem 0 3.5rem; }
+  h1 { font-size: clamp(2rem, 4.2vw, 3.1rem); line-height: 1.1;
+    letter-spacing: -0.02em; margin: 0 0 1rem; }
+  .lede { font-size: 1.15rem; color: var(--ink-2); margin: 0 0 1.75rem; max-width: 34rem; }
+  .download-label { font-size: .9rem; font-weight: 600; color: var(--ink-2);
+    margin: 0 0 .5rem; }
+  .get { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; margin-bottom: 1rem; }
+  .btn { display: inline-flex; flex-direction: column; padding: .7rem 1.1rem;
+    border-radius: 10px; text-decoration: none; border: 1px solid var(--accent);
+    background: var(--accent); color: var(--accent-ink); }
+  .btn b { font-size: 1rem; }
+  .btn span { font-size: .8rem; opacity: .8; }
+  .btn:hover { filter: brightness(1.05); }
+  .btn.quiet { background: transparent; color: var(--accent); }
+  .copy { font: inherit; font-size: .8rem; padding: .15rem .6rem; border-radius: 8px;
+    border: 1px solid var(--line); background: var(--win); color: var(--ink); cursor: pointer; }
+  a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  code { font: .88rem ui-monospace, SFMono-Regular, Menlo, monospace;
+    background: var(--paper-2); border: 1px solid var(--line); border-radius: 6px;
+    padding: .2rem .45rem; color: var(--ink); overflow-wrap: anywhere; }
+  .note { font-size: .85rem; color: var(--ink-3); margin-top: .8rem; max-width: 34rem; }
+  /* The command and its Copy button wrap as one unit; on a narrow screen the
+     command scrolls inside its chip rather than splitting. */
+  .cmd { display: inline-flex; align-items: center; gap: .35rem; max-width: 100%; vertical-align: middle; }
+  .cmd code { white-space: nowrap; overflow-x: auto; min-width: 0; }
+
+  .whats-new { margin: 0 0 1rem; padding: .6rem 1rem; border: 1px solid var(--line);
+    border-radius: 10px; background: var(--paper-2); font-size: .9rem; color: var(--ink-2); }
+  .whats-new b { color: var(--ink); }
+
+  .desk { position: relative; aspect-ratio: 4 / 3; border-radius: 14px;
+    background: linear-gradient(135deg, var(--desk-a), var(--desk-b));
+    border: 1px solid var(--line); overflow: hidden; }
+  .clip { display: block; width: 100%; aspect-ratio: 2 / 1; border-radius: 14px;
+    border: 1px solid var(--line); background: var(--paper-2); }
+  .clip + .desk { display: none; }
+  .window { position: absolute; left: 12%; right: 10%; top: 56%; bottom: -4%;
+    background: var(--win); border-radius: 10px; border: 1px solid var(--line);
+    box-shadow: 0 18px 40px rgb(0 0 0 / .18); }
+  .window .bar { height: 28px; border-bottom: 1px solid var(--line);
+    display: flex; gap: 6px; align-items: center; padding: 0 10px; }
+  .window .bar i { width: 10px; height: 10px; border-radius: 50%; background: var(--line); }
+  .window .lines { padding: 14px 16px; display: grid; gap: 9px; }
+  .window .lines div { height: 8px; border-radius: 4px; background: var(--paper-2); }
+  .perched { position: absolute; left: 56%; bottom: 44%; width: 128px; height: 128px;
+    transform: translateY(6px); }
+  .perched img { width: 100%; height: 100%; object-fit: contain; }
+  .say { position: absolute; left: 16%; bottom: calc(44% + 136px); max-width: 16rem;
+    padding: 10px 13px; border-radius: 12px; background: #14171E; color: #E8EBF2;
+    border: 2px solid #E8EBF2; box-shadow: 0 4px 16px rgb(0 0 0 / .55);
+    font: 13.5px/1.55 system-ui, -apple-system, sans-serif; }
+  .say::before, .say::after { content: ""; position: absolute; right: 2.2rem; width: 0; height: 0;
+    border-left: 10px solid transparent; border-right: 10px solid transparent; }
+  .say::before { bottom: -10px; border-top: 10px solid #E8EBF2; }
+  .say::after { bottom: -7px; margin-right: 2px; border-left-width: 8px; border-right-width: 8px;
+    border-top: 8px solid #14171E; }
+
+  section { padding: 3rem 0; border-top: 1px solid var(--line); }
+  h2 { font-size: 1.6rem; letter-spacing: -0.01em; margin: 0 0 .4rem; }
+  .sub { color: var(--ink-2); margin: 0 0 1.75rem; }
+
+  .cast { display: grid; grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr)); gap: .75rem; }
+  .cast figure { margin: 0; background: var(--win); border: 1px solid var(--line);
+    border-radius: 12px; padding: .75rem .5rem .6rem; text-align: center; }
+  .cast .art { height: 96px; display: flex; align-items: flex-end; justify-content: center; }
+  .cast img { max-height: 96px; max-width: 100%; }
+  /* A narrow card caps the width at 100% while the height stays 96px, so
+     contain letterboxes the art instead of stretching it. */
+  .cast img.pixel { image-rendering: pixelated; height: 96px; object-fit: contain; object-position: bottom; }
+  .cast figcaption { font-size: .88rem; color: var(--ink-2); margin-top: .4rem; }
+  /* A Packaged Fidgets card links its gallery section and plays its gesture
+     while hovered or focused. Touch has no hover, so a tap just navigates. */
+  .cast a.card { display: flex; color: inherit; text-decoration: none; border-radius: 12px; }
+  /* Every card matches the tallest, across rows too, whether or not its
+     name wraps to a second line. */
+  .cast a.card figure { flex: 1; }
+  #characters .cast { grid-auto-rows: 1fr; }
+  .cast a.card:focus-visible { outline: none; }
+  .cast a.card figure { transition: transform 160ms cubic-bezier(.2, .7, .3, 1),
+    border-color 160ms cubic-bezier(.2, .7, .3, 1), box-shadow 160ms cubic-bezier(.2, .7, .3, 1); }
+  .cast a.card:focus-visible figure { outline: 2px solid var(--accent); outline-offset: 2px;
+    border-color: var(--accent); transform: translateY(-2px);
+    box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--accent) 45%, transparent); }
+  .cast a.card:focus-visible figcaption { color: var(--ink); }
+  @media (hover: hover) {
+    .cast a.card:hover figure { border-color: var(--accent); transform: translateY(-2px);
+      box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--accent) 45%, transparent); }
+    .cast a.card:hover figcaption { color: var(--ink); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cast a.card figure { transform: none !important; }
+  }
+
+  .moment[hidden] { display: none; }
+  .moment-scene { margin: 0 0 1.5rem; padding: .9rem 1.1rem; background: var(--win); border: 1px solid var(--line);
+    border-radius: 12px; }
+  .moment-scene span, .moment blockquote span { display: block; margin-bottom: .2rem; font-size: .72rem;
+    font-style: normal; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+  .moment-cast { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; }
+  .moment-cast figure { margin: 0; display: flex; flex-direction: column; align-items: center; text-align: center; }
+  /* The hero's bubble, set in the column instead of on the desk. */
+  .moment-cast .say, .twist-scene .say { position: relative; left: auto; bottom: auto; max-width: none;
+    align-self: stretch; margin-bottom: 16px; }
+  .moment-cast .say { text-align: left; }
+  .moment-cast .say::before, .moment-cast .say::after { right: auto; left: calc(50% - 10px); }
+  .moment-cast .say::after { margin: 0 0 0 2px; }
+  .moment-art { height: 96px; display: flex; align-items: flex-end; justify-content: center; }
+  .moment-art img { max-height: 96px; max-width: 100%; }
+  .moment-art img.pixel { image-rendering: pixelated; height: 96px; object-fit: contain; object-position: bottom; }
+  .moment-cast figcaption { margin: .5rem 0 .7rem; font-size: .88rem; color: var(--ink-2); }
+  .moment-cast blockquote { margin: 0; padding-top: .6rem; align-self: stretch; border-top: 1px dashed var(--line);
+    font-size: .85rem; font-style: italic; color: var(--ink-2); }
+  .moment-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem;
+    margin-top: 1.5rem; }
+  .moment-label { margin: 0; font-size: .8rem; color: var(--ink-3); }
+  .moment-next { font: inherit; font-size: .9rem; padding: .4rem .9rem; border-radius: 999px;
+    border: 1px solid var(--accent); background: transparent; color: var(--accent); cursor: pointer; }
+  .moment-next:hover { background: var(--paper-2); }
+  .moment-next:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .moment-next[hidden] { display: none; }
+
+  .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 1rem; }
+  .features div { background: var(--win); border: 1px solid var(--line); border-radius: 12px; padding: 1.1rem 1.2rem; }
+  .features b { display: block; margin-bottom: .3rem; }
+  .features p { margin: 0; color: var(--ink-2); font-size: .95rem; }
+
+  .harnesses { display: flex; flex-wrap: wrap; gap: .5rem; padding: 0; margin: 0; list-style: none; }
+  .harnesses li { border: 1px solid var(--line); border-radius: 999px; padding: .3rem .8rem;
+    font-size: .9rem; background: var(--win); }
+
+  .faq details { border-bottom: 1px solid var(--line); padding: .85rem 0; }
+  .faq details:first-of-type { border-top: 1px solid var(--line); }
+  .faq summary { cursor: pointer; font-weight: 600; }
+  .faq p { margin: .5rem 0 0; color: var(--ink-2); max-width: 44rem; }
+
+  .twist-pick { display: grid; gap: .5rem; margin-bottom: 1.25rem; }
+  .twist-pick[hidden] { display: none; }
+  .twist-pick > div { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+  .twist-pick span { min-width: 5.5rem; font-size: .88rem; color: var(--ink-2); }
+  .twist-pick button { font: inherit; font-size: .88rem; padding: .3rem .8rem; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--win); color: var(--ink); cursor: pointer; }
+  .twist-pick button:hover { border-color: var(--accent); }
+  .twist-pick button[aria-pressed="true"] { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--accent-ink); }
+  .twist-pick button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* The app's Prompt tab text, quoted rather than drawn as a field. */
+  .twist-layer { margin: 0; }
+  .twist-layer figcaption { margin-bottom: .35rem; font-size: .88rem; font-weight: 600; }
+  .twist-prompt { margin: 0; min-height: calc(1.5em * 2); padding: .1rem 0 .1rem .9rem; border-left: 3px solid var(--accent);
+    font-size: .95rem; font-style: italic; line-height: 1.5; }
+  .twist-needs { margin: .45rem 0 1.5rem; font-size: .8rem; color: var(--ink-3); }
+  .twist-scene { margin: 0 auto; max-width: 28rem; display: flex; flex-direction: column; align-items: center; }
+  .twist-when { align-self: flex-start; margin: .15rem 0 .6rem; font-size: .85rem; font-style: italic; color: var(--ink-2); }
+  .twist-what { font-style: normal; font-weight: 600; }
+  .twist-scene .say { min-height: calc(1.55em * 2 + 20px); }
+  .twist-scene .say::before, .twist-scene .say::after { right: auto; left: calc(50% - 10px); }
+  .twist-scene .say::after { margin: 0 0 0 2px; }
+  .twist-art { height: 96px; display: flex; align-items: flex-end; justify-content: center; }
+  .twist-art img { max-height: 96px; max-width: 100%; }
+  .twist-art img.pixel { image-rendering: pixelated; height: 96px; object-fit: contain; object-position: bottom; }
+  .twist-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem;
+    margin-top: 1.5rem; }
+  .twist-label { margin: 0; font-size: .8rem; color: var(--ink-3); }
+  .twist-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  footer { border-top: 1px solid var(--line); padding: 2rem 0 3rem; color: var(--ink-3);
+    font-size: .9rem; display: flex; flex-wrap: wrap; gap: 1.25rem; }
+  footer a { color: inherit; }
+
+  .how { margin: 0 0 1.5rem; }
+  .how-lanes { display: grid; grid-template-columns: 520fr 420fr; gap: 1rem; }
+  .how-lane { margin: 0; }
+  .how-lane svg { width: 100%; height: auto; display: block; background: var(--win);
+    border: 1px solid var(--line); border-radius: 12px; }
+  .how-sheet { display: grid; grid-template-columns: max-content 1fr; gap: .25rem .8rem;
+    margin: .8rem .1rem 0; font-size: .9rem; color: var(--ink-2); }
+  .how-sheet dt { font-weight: 600; color: var(--ink); margin: 0; }
+  .how-sheet dd { margin: 0; }
+  .how-wake-lead { margin: 1.25rem 0 .5rem; color: var(--ink-2); }
+  .how.how-motion [data-light] { opacity: .45; }
+  .how.how-lit-frame [data-light="frame"],
+  .how.how-lit-director [data-light="director"],
+  .how.how-lit-behavior [data-light="behavior"] { opacity: 1; }
+  .how-wake { font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+    background: var(--paper-2); border: 1px solid var(--line); border-radius: 12px;
+    padding: 1rem 1.2rem; overflow-x: auto; color: var(--ink-2); white-space: pre-wrap; }
+  .how-more { margin: 1rem 0 0; }
+
+  .play-tiles[hidden] { display: none; }
+  /* The desk sits in a window of its own: a white bevel, and the invite as its title bar.
+     The bar is outside #play-desk, so the physics' bounds stay the desk. */
+  .play-panel { border: 3px solid; border-color: var(--bevel-hi) var(--bevel-lo) var(--bevel-lo) var(--bevel-hi);
+    border-radius: 16px; overflow: hidden; background: var(--bevel-hi);
+    box-shadow: inset 1px 1px 0 rgb(255 255 255 / .6), inset -1px -1px 0 rgb(0 0 0 / .12),
+      0 1px 0 rgb(0 0 0 / .08), 0 14px 34px rgb(0 0 0 / .22); }
+  .play-panel:has(> .play-desk[hidden]) { display: none; }
+  .play-title { margin: 0; padding: .55rem 1rem; text-align: center; font-size: 1.05rem; font-weight: 700;
+    letter-spacing: .01em; color: var(--ink); background: linear-gradient(var(--title-a), var(--title-b));
+    border-bottom: 1px solid var(--bevel-lo); box-shadow: inset 0 1px 0 rgb(255 255 255 / .35); }
+  .play-panel .play-desk { border: 0; border-radius: 0 0 12px 12px; }
+  .play-picker { display: flex; flex-wrap: wrap; justify-content: center; gap: .3rem; padding: .35rem .6rem;
+    background: var(--title-b); border-bottom: 1px solid var(--bevel-lo); }
+  .play-picker button { width: 44px; height: 44px; padding: 4px; border: 2px solid transparent; border-radius: 10px;
+    display: grid; place-items: center; background: transparent; cursor: pointer; }
+  .play-picker button:hover { background: var(--title-a); }
+  .play-picker button[aria-pressed="true"] { border-color: var(--accent); background: var(--title-a); }
+  .play-picker button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .play-picker .face { position: relative; overflow: hidden; }
+  .play-picker img { position: absolute; display: block; max-width: none; }
+  .play-picker img.pixel { image-rendering: pixelated; }
+  /* Gestures left of the panel once .wrap is at its full 68rem, so the desk keeps ~750px.
+     The DOM stays panel then gestures, so the stacked layout keeps that order. */
+  @media (min-width: 70rem) {
+    .play-row { display: grid; grid-template-columns: 17rem minmax(0, 1fr); grid-template-areas: "gestures panel"; gap: 2rem; align-items: start;
+      margin-bottom: 1.25rem; }
+    .play-row .play-panel { grid-area: panel; }
+    .play-row .play-gestures { grid-area: gestures; }
+    .play-gestures .play-sub { margin-top: 0; }
+  }
+  /* Sized to the viewport, so the tallest Character (160px) has room to be held
+     above every window's top edge, which sits at least 0.45 of the way down. */
+  .play-desk { position: relative; height: clamp(420px, 60vh, 640px); border-radius: 14px; overflow: hidden;
+    background: linear-gradient(135deg, var(--desk-a), var(--desk-b)); border: 1px solid var(--line);
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .play-win { position: absolute; width: 46%; height: 40%; background: var(--win); border-radius: 10px;
+    border: 1px solid var(--line); box-shadow: 0 18px 40px rgb(0 0 0 / .18); }
+  .play-win .bar { height: 28px; border-bottom: 1px solid var(--line); display: flex; gap: 6px;
+    align-items: center; padding: 0 10px; cursor: grab; touch-action: none; }
+  .play-win .bar i { width: 10px; height: 10px; border-radius: 50%; background: var(--line); }
+  .play-win .drag-me { flex: 1; text-align: center; font-size: .72rem; letter-spacing: .04em; color: #a3aab8;
+    pointer-events: none; }
+  .play-win.dark { width: 40%; height: 48%; background: #1d212b; border-color: #2c3240; }
+  .play-win.dark .bar { border-color: #2c3240; }
+  .play-win.dark .bar i { background: #3a4152; }
+  .play-win.dark .drag-me { color: #e8ebf2; }
+  .play-win.dark .lines div { background: #2a2f3b; }
+  .play-win.chat { width: 42%; height: 64%; display: flex; flex-direction: column; }
+  .play-win.chat[hidden] { display: none; }
+  .play-chat-ui textarea { user-select: text; -webkit-user-select: text; }
+  /* The minimal Chat UI's panel, in the tokens lifted from src/ui-tokens.css below. */
+  .play-win.play-chat-ui { background: var(--ui-panel); border-color: var(--ui-line); color: var(--ui-ink);
+    font-family: var(--ui-sans); font-size: var(--bubble-type-size); }
+  .play-win .close { position: relative; flex: 0 0 auto; width: 10px; height: 10px; padding: 0; border: 0;
+    border-radius: 50%; background: #ff5f57; color: #4d0000; font: inherit; font-size: 9px; line-height: 10px;
+    text-align: center; cursor: pointer; touch-action: manipulation; }
+  /* A finger-sized hit area around the 10px circle. */
+  .play-win .close::after { content: ""; position: absolute; inset: -8px; }
+  .play-qm { position: absolute; left: 0; top: 0; z-index: 11; display: flex; align-items: center; gap: 8px; width: 220px;
+    padding: 6px 6px 6px 12px; border: 2px solid #e8ebf2; border-radius: 12px; background: #14171e; color: #e8ebf2;
+    box-shadow: 0 4px 16px rgb(0 0 0 / .55); font-size: .85rem; opacity: 0; pointer-events: none;
+    transition: opacity 180ms ease; color-scheme: dark; }
+  .play-qm.visible { opacity: 1; pointer-events: auto; }
+  .play-desk .cue-layer { z-index: 12; }
+  .play-qm input { flex: 1; min-width: 0; padding: 0; border: 0; outline: none; background: transparent;
+    color: inherit; font: inherit; caret-color: #5cc9b5; user-select: text; -webkit-user-select: text; }
+  .play-qm input::placeholder { color: #8b93a7; }
+  .play-qm button { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; width: 26px;
+    height: 26px; padding: 0; border: 0; border-radius: 50%; background: #5cc9b5; cursor: pointer; }
+  .play-qm svg { width: 12px; height: 12px; margin-left: 1px; }
+  .play-sub { margin: 1.5rem 0 .4rem; font-size: 1rem; }
+  .play-how { margin: 0 0 1rem; padding-left: 1.2rem; color: var(--ink-2); display: grid; gap: .2rem; }
+  .play-get { margin: 0; }
+  .possess-watch {
+    display: grid;
+    grid-template-columns: 230px 400px minmax(0, 1fr);
+    gap: 1.25rem 2rem;
+    align-items: center;
+    margin: 1.25rem 0 1.5rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--line);
+  }
+  .possess-watch .possess-clip {
+    display: block;
+    width: 100%;
+    max-width: 400px;
+    height: auto;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    background: var(--paper-2);
+  }
+  /* possession-bindings.png keeps the window's grey frame (6px, 7px right and bottom); show only the 303×318 card.
+     The card has its own ~10px corners, so the crop only clips (11px at native size, scaling with it), with no border or fill. */
+  /* A link to the full PNG, as in the README: at 230px the card's type is small. */
+  .possess-watch .possess-keys { display: block; width: 100%; max-width: 303px; aspect-ratio: 303 / 318; overflow: hidden;
+    border-radius: 3.6% / 3.5%; cursor: zoom-in; }
+  .possess-keys img { display: block; width: calc(100% * 316 / 303); max-width: none; height: auto;
+    margin: calc(-100% * 6 / 303) 0 0 calc(-100% * 6 / 303); }
+  .possess-kicker {
+    margin: 0 0 .35rem;
+    font-size: .72rem;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .possess-watch h3 {
+    margin: 0 0 .5rem;
+    font-size: 1.15rem;
+    letter-spacing: -0.01em;
+  }
+  .possess-watch p { margin: 0 0 .6rem; color: var(--ink-2); }
+  .possess-watch p:last-child { margin-bottom: 0; }
+  .possess-note { font-size: .95rem; color: var(--ink-3); }
+  /* Too narrow for three columns: the card and clip share a row, the copy goes under. */
+  @media (max-width: 1040px) {
+    .possess-watch { grid-template-columns: minmax(0, 303px) minmax(0, 400px); }
+    .possess-copy { grid-column: 1 / -1; }
+  }
+  @media (max-width: 760px) {
+    .possess-watch { grid-template-columns: 1fr; gap: 1rem; }
+  }
+  .play-win .lines { padding: 14px 16px; display: grid; gap: 9px; }
+  .play-win .lines div { height: 8px; border-radius: 4px; background: var(--paper-2); }
+  .play-sprite { position: absolute; left: 0; top: 0; z-index: 10; cursor: grab; touch-action: none; }
+  .play-sprite img { display: block; width: 100%; height: 100%; pointer-events: none; }
+  .play-sprite img.pixel { image-rendering: pixelated; }
+  .play-hint { position: absolute; left: 12px; top: 10px; margin: 0; font-size: .85rem; color: var(--desk-ink);
+    transition: opacity .6s; pointer-events: none; }
+  .play-hint.tried { opacity: 0; }
+  /* The wallpaper switch, to show the cues read on any desktop. Light and dark
+     are the page's own desk colors, busy is cues.html's. */
+  .play-desk[data-wall="light"] { --desk-a: var(--desk-light-a); --desk-b: var(--desk-light-b); --desk-ink: var(--ink-2-light); }
+  .play-desk[data-wall="dark"] { --desk-a: var(--desk-dark-a); --desk-b: var(--desk-dark-b); --desk-ink: var(--ink-2-dark); }
+  .play-desk[data-wall="busy"] { --desk-ink: var(--ink-2);
+    background: repeating-linear-gradient(45deg, #C86B4A 0 18px, #E8A66B 18px 36px, #3E7C8B 36px 54px, #EFD7A8 54px 72px); }
+  .play-desk[data-wall="busy"] .play-hint { padding: 0 .5rem; border-radius: 999px; background: var(--paper); }
+  .play-walls { position: absolute; right: 10px; top: 8px; z-index: 9; display: flex; gap: 2px; padding: 2px;
+    border: 1px solid var(--line); border-radius: 999px; background: var(--paper); }
+  .play-walls button { padding: .1rem .6rem; border: 0; border-radius: 999px; background: transparent; color: var(--ink-2);
+    font: inherit; font-size: .75rem; cursor: pointer; touch-action: manipulation; }
+  .play-walls button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+  .play-walls button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* The page character: a layer over the viewport that takes no pointer, so
+     only the sprite, its Hide chip and its bubble do. */
+  .fidget { position: fixed; inset: 0; z-index: 50; overflow: hidden; pointer-events: none; }
+  .fidget[hidden], .fidget-at[hidden] { display: none; }
+  .fidget-at { position: absolute; left: 0; top: 0; }
+  .fidget-sprite { pointer-events: auto; cursor: grab; }
+  .fidget-sprite img { display: block; width: 100%; height: 100%; pointer-events: none; }
+  .fidget-sprite img.pixel { image-rendering: pixelated; }
+  /* Narrower, a finger on the sprite scrolls the page; it is poke only there. */
+  @media (min-width: 481px) { .fidget-sprite { touch-action: none; } }
+  .fidget-hide { position: absolute; right: 0; top: 0; padding: .1rem .5rem; border: 1px solid var(--line);
+    border-radius: 999px; background: var(--paper); color: var(--ink-2); font: inherit; font-size: .75rem;
+    cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .2s; }
+  /* In a corner of the viewport, so a reader who hid it finds the way back. */
+  .fidget-back { position: absolute; right: 12px; bottom: 12px; padding: .2rem .7rem; border: 1px solid var(--line);
+    border-radius: 999px; background: var(--paper); color: var(--ink-2); font: inherit; font-size: .8rem;
+    cursor: pointer; pointer-events: auto; }
+  .fidget-back[hidden] { display: none; }
+  .fidget-at:hover .fidget-hide, .fidget-at.touched .fidget-hide, .fidget-hide:focus-visible {
+    opacity: 1; pointer-events: auto; }
+  .fidget .bubble { left: 0; top: 0; }
+  .fidget .bubble.visible { pointer-events: auto; cursor: default; }
+:root {
+  --cue-stroke: #ffffff;
+  --cue-ink: #24262c;
+}
+.cue-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  /* Never a hit target. main.js captures the pointer on whatever it lands
+     on, so a cue that took the press would hold a capture and be reaped
+     mid-drag. */
+  pointer-events: none;
+}
+.cue {
+  position: absolute;
+  pointer-events: none;
+}
+.cue-ring {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid var(--cue-stroke);
+  box-shadow: 0 0 0 1.5px var(--cue-ink), inset 0 0 0 1.5px var(--cue-ink);
+  transform: translate(-50%, -50%) scale(1);
+  animation: cue-poke 260ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+@keyframes cue-poke {
+  from {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
+  to {
+    transform: translate(-50%, -50%) scale(3.4);
+    opacity: 0;
+  }
+}
+.cue-ring.in {
+  animation: cue-summon 340ms cubic-bezier(0.3, 0, 0.2, 1) forwards;
+}
+.cue-ring.in.second {
+  animation-delay: 90ms;
+  opacity: 0;
+}
+@keyframes cue-summon {
+  from {
+    transform: translate(-50%, -50%) scale(5);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  to {
+    transform: translate(-50%, -50%) scale(1.1);
+    opacity: 0;
+  }
+}
+@keyframes cue-fade {
+  to {
+    opacity: 0;
+  }
+}
+.cue-wedge {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: conic-gradient(var(--cue-ink) var(--sweep, 0deg), transparent 0);
+  -webkit-mask: radial-gradient(circle, transparent 0 20px, #000 20.5px 25px, transparent 25.5px);
+  mask: radial-gradient(circle, transparent 0 20px, #000 20.5px 25px, transparent 25.5px);
+  opacity: 0.85;
+}
+.cue-wedge.fading {
+  animation: cue-fade 150ms ease-in forwards;
+}
+.cue-wedge-edge {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: conic-gradient(var(--cue-stroke) var(--sweep, 0deg), transparent 0);
+  -webkit-mask: radial-gradient(circle, transparent 0 19px, #000 19.5px 20.5px, transparent 21px 24.5px, #000 25px 26px, transparent 26.5px);
+  mask: radial-gradient(circle, transparent 0 19px, #000 19.5px 20.5px, transparent 21px 24.5px, #000 25px 26px, transparent 26.5px);
+}
+.cue-wedge-edge.fading {
+  animation: cue-fade 150ms ease-in forwards;
+}
+.cue-dash {
+  width: 3px;
+  height: 11px;
+  border-radius: 2px;
+  background: var(--cue-stroke);
+  box-shadow: 0 0 0 1.2px var(--cue-ink);
+  transform: translate(-50%, 0);
+  animation: cue-lift 320ms cubic-bezier(0.2, 0.6, 0.2, 1) forwards;
+}
+@keyframes cue-lift {
+  from {
+    transform: translate(-50%, 0) scaleY(1);
+    opacity: 1;
+  }
+  to {
+    transform: translate(-50%, -30px) scaleY(0.5);
+    opacity: 0;
+  }
+}
+.cue-puff {
+  width: 20px;
+  height: 8px;
+  border-radius: 50%;
+  border: 2px solid var(--cue-stroke);
+  --puff-shadow: 1.5px;
+  --puff-final-scale: 1.3;
+  box-shadow: 0 0 0 var(--puff-shadow) var(--cue-ink), inset 0 0 0 var(--puff-shadow) var(--cue-ink);
+  transform: translate(-50%, -50%) scale(1);
+  animation: cue-land 280ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+@keyframes cue-land {
+  from {
+    transform: translate(-50%, -50%) scaleX(1) scaleY(1);
+    opacity: 0.95;
+  }
+  to {
+    transform: translate(-50%, -50%) scaleX(4.6) scaleY(var(--puff-final-scale));
+    opacity: 0;
+  }
+}
+.cue-puff.hard {
+  --puff-final-scale: 1.6;
+  animation-duration: 340ms;
+  animation-name: cue-land-hard;
+}
+@keyframes cue-land-hard {
+  from {
+    transform: translate(-50%, -50%) scaleX(1) scaleY(1);
+    opacity: 1;
+  }
+  to {
+    transform: translate(-50%, -50%) scaleX(6.5) scaleY(var(--puff-final-scale));
+    opacity: 0;
+  }
+}
+
+.bubble {
+  --bubble-panel: #14171e;
+  --bubble-ink: #e8ebf2;
+  --bubble-accent: #5cc9b5;
+  --bubble-radius: 12px;
+  --bubble-type-size: 13.5px;
+  --bubble-type-leading: 1.55;
+  /* Not --ui-sans: the bubble is expression, and a Chat UI may change that. */
+  --bubble-sans: system-ui, -apple-system, sans-serif;
+}
+.bubble {
+  position: absolute;
+  max-width: 260px;
+
+  /* The panel's own box, inset at `.composer input`'s step. `.row.them
+     .said` is bare ink, and there is no panel out here to be bare on.
+     Not `.row.you .said`. Its tail corner means *you said this*. */
+  padding: 10px 13px;
+  border-radius: var(--bubble-radius);
+  background: var(--bubble-panel);
+  color: var(--bubble-ink);
+
+  /* The answer to a dark bubble on a dark wallpaper. Over a blown-out
+     ground the ring disappears and the fill carries the shape. Over a
+     near-black ground the reverse. The shadow closes the mid-tone. */
+  border: 2px solid var(--bubble-ink);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+
+  font-family: var(--bubble-sans);
+  font-size: var(--bubble-type-size);
+  line-height: var(--bubble-type-leading);
+
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 180ms ease;
+  word-wrap: break-word;
+  /* Over the sprite, for a bubble clamped onto the head. main.js writes a
+     z-index per Instance every tick. This is the fallback before that. */
+  z-index: 1;
+}
+.bubble.visible {
+  opacity: 1;
+}
+.bubble-content {
+  white-space: pre-wrap;
+}
+.bubble::before, .bubble::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  width: 0;
+  height: 0;
+  transform: translateX(calc(-50% + var(--tail-offset, 0px)));
+  border-left: 10px solid transparent;
+  border-right: 10px solid transparent;
+}
+.bubble::before {
+  bottom: -10px;
+  border-top: 10px solid var(--bubble-ink);
+}
+.bubble::after {
+  bottom: -7px;
+  border-left-width: 8px;
+  border-right-width: 8px;
+  border-top: 8px solid var(--bubble-panel);
+}
+.bubble.inverted::before {
+  bottom: auto;
+  top: -10px;
+  border-top: none;
+  border-bottom: 10px solid var(--bubble-ink);
+}
+.bubble.inverted::after {
+  bottom: auto;
+  top: -7px;
+  border-top: none;
+  border-bottom: 8px solid var(--bubble-panel);
+}
+
+.play-chat-ui {
+  --bubble-panel: #14171e;
+  --bubble-ink: #e8ebf2;
+  --bubble-accent: #5cc9b5;
+  --bubble-radius: 12px;
+  --bubble-type-size: 13.5px;
+  --bubble-type-leading: 1.55;
+  /* Not --ui-sans: the bubble is expression, and a Chat UI may change that. */
+  --bubble-sans: system-ui, -apple-system, sans-serif;
+}
+.play-chat-ui {
+  --ui-panel: var(--bubble-panel);
+  --ui-ink: var(--bubble-ink);
+  --ui-ink-2: #9aa2b4;
+  --ui-ink-3: #7c8496;
+  --ui-ink-4: #6c7488;
+  --ui-accent: var(--bubble-accent);
+  --ui-accent-ink: #0b231f;
+  --ui-accent-soft: rgba(92, 201, 181, 0.13);
+
+  --ui-fill: rgba(255, 255, 255, 0.04);
+  --ui-fill-dim: rgba(255, 255, 255, 0.02);
+  --ui-fill-soft: rgba(255, 255, 255, 0.06);
+  --ui-rule: rgba(255, 255, 255, 0.07);
+  --ui-line: rgba(255, 255, 255, 0.13);
+  --ui-error: #e5484d;
+
+  --ui-radius: var(--bubble-radius);
+  --ui-radius-tail: 3px;
+  --ui-radius-control: 10px;
+  --ui-radius-badge: 5px;
+  --ui-radius-tab: 10px 10px 0 0;
+
+  --ui-sans: system-ui, -apple-system, sans-serif;
+  --ui-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --claude-accent: #E8A78A;
+  --codex-accent: #26C399;
+  /* Simple Icons gives GitHub Copilot #000000, the ground Cursor's accent
+     is lifted off. Primer's dark foreground stays cool next to the warm
+     Cursor accent and the slate Grok accent. */
+  --copilot-accent: #C9D1D9;
+  /* Simple Icons gives Cursor #000000, which is the ground here. Lifted
+     to a warm light grey so it stays off the Grok accent, the other neutral. */
+  --cursor-agent-accent: #C2BCB2;
+  /* Goose docs set the caret and the card glow to #FF4F00. */
+  --goose-accent: #FF4F00;
+  --grok-accent: #7A8FA3;
+  --opencode-accent: #7A9EF0;
+  /* Nous ships #0000F2 on the Hermes surfaces. Lifted so it reads on the
+     dark Chat ground the way the other accents do. */
+  --hermes-accent: #8C8CF2;
+  /* pi.dev's sunkissed. Their accent blue lands between OpenCode and
+     Hermes, and the three read as one blue. Sunkissed stays apart. */
+  --pi-accent: #E1B06E;
+  /* Google red. The blue, green, and yellow already sit on OpenCode,
+     Codex, and Pi. */
+  --antigravity-accent: #EA4335;
+}
+.play-chat-ui .log {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 16px;
+  padding: 18px 18px 8px;
+}
+.play-chat-ui .empty, .play-chat-ui .empty > div {
+  display: grid;
+  gap: 11px;
+}
+.play-chat-ui .empty {
+  padding: 4px 2px;
+}
+.play-chat-ui .empty p {
+  margin: 0;
+  font-size: 12.8px;
+  line-height: 1.5;
+  color: var(--ui-ink-2);
+}
+.play-chat-ui .empty p b {
+  color: var(--ui-ink);
+}
+.play-chat-ui .composer {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 9px;
+  padding: 12px 16px 16px;
+}
+.play-chat-ui .composer textarea {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  field-sizing: content;
+  max-height: calc(1.5em * 5 + 22px);
+  overflow-y: auto;
+  resize: none;
+  padding: 10px 13px;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius-control);
+  background: var(--ui-fill);
+  color: var(--ui-ink);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.play-chat-ui .composer textarea::placeholder {
+  color: var(--ui-ink-4);
+}
+.play-chat-ui .composer textarea:disabled {
+  background: var(--ui-fill-dim);
+  color: var(--ui-ink-4);
+}
+.play-chat-ui .composer button {
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--ui-radius-control);
+  background: var(--ui-accent);
+  color: var(--ui-accent-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.play-chat-ui .composer button:disabled {
+  background: var(--ui-fill-soft);
+  color: var(--ui-ink-4);
+  cursor: default;
+}
+.play-chat-ui .composer textarea:focus-visible, .play-chat-ui .composer button:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
+}
+
+  @media (max-width: 760px) {
+    .play-tiles { grid-template-columns: repeat(3, 1fr); }
+    .play-win { width: 62%; }
+    .play-win.dark { width: 56%; }
+    .play-win.chat { width: 72%; }
+    .hero { grid-template-columns: minmax(0, 1fr); padding-top: 1rem; }
+    .get { grid-template-columns: 1fr; }
+    .cast { grid-template-columns: repeat(4, 1fr); }
+    .desk { aspect-ratio: 1 / 1; }
+    .perched { width: 96px; height: 96px; }
+    .say { left: 6%; bottom: calc(44% + 106px); }
+    .how-lanes { grid-template-columns: 1fr; }
+    .moment-cast { grid-template-columns: 1fr; }
+  }
+  /* Phones: three bigger cards a row (the playground tiles share .cast). Each
+     sprite fills its art box, letterboxed to its own ratio. */
+  @media (max-width: 600px) {
+    .cast { grid-template-columns: repeat(3, 1fr); }
+    .cast .art { height: auto; aspect-ratio: 9 / 10; }
+    .cast img, .cast img.pixel { width: 100%; height: 100%; max-height: none;
+      object-fit: contain; object-position: bottom; }
+  }
+</style>
+<script data-goatcounter="https://fidget.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+<style>
+/* ===== K3 redesign layer (mock). In the real change this lives in website/landing.html. ===== */
+:root{
+  --font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, Menlo, Consolas, monospace;
+  --paper:#f6f3ee; --paper-2:#efebe4; --ink:#1f1d24; --ink-2:#4f4b57; --ink-3:#5c5764; --line:#e0dbd3;
+  --accent:#4b3fa8; --accent-ink:#fff; --accent-strong:#4b3fa8; --win:#fbfaf8; --chrome:#f1eee9;
+  --focus:#4b3fa8; --desk:#e8d6b4; --wall:image-set(url("k3-walls/modern-light.webp") type("image/webp"), url("k3-walls/modern-light.jpg") type("image/jpeg"));
+  --nav-bg:rgba(250,248,244,.94); --dock-bg:rgba(250,248,244,.94); --r:14px; --tb-h:36px;
+  --shadow:0 0 0 1px rgba(40,30,20,.10),0 2px 4px rgba(20,16,30,.12),0 22px 44px -18px rgba(20,16,40,.45);
+}
+:root[data-theme="dark"]{
+  --paper:#1c1b24; --paper-2:#24232e; --ink:#f0eef5; --ink-2:#c3bfce; --ink-3:#a7a2b5; --line:#3b3947;
+  --accent:#a99cff; --accent-ink:#14121c; --accent-strong:#a99cff; --win:#25242d; --chrome:#2f2d39;
+  --focus:#c9c0ff; --desk:#16142a; --wall:image-set(url("k3-walls/modern-dark.webp") type("image/webp"), url("k3-walls/modern-dark.jpg") type("image/jpeg"));
+  --nav-bg:rgba(28,27,36,.94); --dock-bg:rgba(37,36,45,.94);
+  --shadow:0 0 0 1px rgba(255,255,255,.09),0 22px 44px -18px rgba(0,0,0,.75);
+}
+/* Retro light: Windows 95 "Windows Standard" */
+:root[data-era="retro"]{
+  --font:"Segoe UI", Tahoma, system-ui, sans-serif;
+  --paper:#c0c0c0; --paper-2:#ffffff; --ink:#000; --ink-2:#1e1e1e; --ink-3:#303030; --line:#808080;
+  --accent:#000080; --accent-ink:#fff; --accent-strong:#000080; --win:#c0c0c0; --chrome:#c0c0c0;
+  --focus:#000; --desk:#4f86c8; --wall:image-set(url("k3-walls/retro-light.webp") type("image/webp"), url("k3-walls/retro-light.jpg") type("image/jpeg"));
+  --nav-bg:#c0c0c0; --dock-bg:#c0c0c0; --r:0px; --tb-h:24px;
+  --bv-hi:#fff; --bv-lt:#dfdfdf; --bv-sh:#808080; --bv-dk:#000; --cap:#000080; --cap-ink:#fff;
+  --bevel-hi:#fff; --bevel-lo:#808080; --title-a:#000080; --title-b:#000080;
+  --shadow:inset 1px 1px 0 var(--bv-lt),inset -1px -1px 0 var(--bv-dk),inset 2px 2px 0 var(--bv-hi),inset -2px -2px 0 var(--bv-sh);
+}
+/* Retro dark: Windows "High Contrast Black". Links and focus in white/yellow: #800080 on black is 2.23:1. */
+:root[data-era="retro"][data-theme="dark"]{
+  --paper:#000; --paper-2:#000; --ink:#fff; --ink-2:#fff; --ink-3:#fff; --line:#fff;
+  --accent:#ffff00; --accent-ink:#000; --accent-strong:#ffff00; --win:#000; --chrome:#000;
+  --focus:#fff; --desk:#000; --wall:image-set(url("k3-walls/retro-dark.webp") type("image/webp"), url("k3-walls/retro-dark.jpg") type("image/jpeg"));
+  --nav-bg:#000; --dock-bg:#000;
+  --bv-hi:#fff; --bv-lt:#c0c0c0; --bv-sh:#808080; --bv-dk:#fff; --cap:#800080; --cap-ink:#fff;
+  --bevel-hi:#fff; --bevel-lo:#808080; --title-a:#800080; --title-b:#800080;
+}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion: reduce){ html{scroll-behavior:auto} .k3-stage li{transition:none!important} }
+body{font-family:var(--font);background:var(--desk);position:relative}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:var(--desk) var(--wall) center/cover no-repeat}
+:focus-visible, a:focus-visible, button:focus-visible{outline:2px solid var(--focus)!important;outline-offset:2px}
+code,.how-wake,pre{font-family:var(--mono)}
+.site-nav{background:var(--nav-bg)!important;border-bottom-color:var(--line)!important}
+.site-link{color:var(--ink-2)!important}
+.hero-banner{display:none}
+
+/* window chrome */
+.k3-win{position:relative;background:var(--win);border-radius:var(--r);box-shadow:var(--shadow)}
+.k3-tb{height:var(--tb-h);display:flex;align-items:center;gap:8px;padding:0 14px;background:var(--chrome);border-bottom:1px solid var(--line);border-radius:var(--r) var(--r) 0 0;font-size:13px;font-weight:600;color:var(--ink-2)}
+.k3-tb .t{flex:1;text-align:center;margin-right:52px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.k3-dots{display:flex;gap:7px}.k3-dots i{width:11px;height:11px;border-radius:50%}
+.k3-dots i:nth-child(1){background:#ff5f57}.k3-dots i:nth-child(2){background:#febc2e}.k3-dots i:nth-child(3){background:#28c840}
+.k3-caps{display:none}
+
+/* sections become windows on the desktop */
+section{border-top:0!important;padding:0!important;margin:3.5rem auto;max-width:68rem;background:var(--win);border-radius:var(--r);box-shadow:var(--shadow);position:relative}
+section > .wrap{max-width:none;padding:1.75rem 2rem 2rem}
+section h2{margin-top:0}
+footer{max-width:68rem;margin:2rem auto 6rem;display:flex;flex-wrap:wrap;gap:.4rem 1.1rem;justify-content:center;padding:.8rem 1.2rem;background:var(--win);border-radius:var(--r);box-shadow:var(--shadow);font-size:.9rem;color:var(--ink-2)}
+footer a{color:var(--accent)}
+body > .wrap{max-width:none;padding:0}
+
+/* hero desktop */
+.k3-desk{max-width:84rem;margin:0 auto;padding:1.5rem 2rem 1rem;position:relative}
+.k3-toggles{position:absolute;top:1rem;right:2rem;display:flex;gap:8px;z-index:4}
+.k3-seg{display:flex;padding:2px;gap:2px;border-radius:999px;background:var(--win);box-shadow:var(--shadow)}
+.k3-seg button{appearance:none;border:0;background:transparent;color:var(--ink-2);font:600 13px/1 var(--font);padding:6px 11px;border-radius:999px;cursor:pointer;display:flex;align-items:center;gap:5px}
+.k3-seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.k3-hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:2rem;align-items:start;margin-top:5.2rem}
+.k3-main .k3-body{padding:1.6rem 2rem 1.6rem}
+.k3-main h1{font-size:clamp(1.9rem,3.2vw,2.7rem)}
+.k3-main .lede{margin-bottom:1.25rem}
+.k3-side{display:grid;gap:.75rem}
+.k3-demo .stage{padding:0}
+.k3-demo .clip{border:0;border-radius:0 0 var(--r) var(--r)}
+.k3-demo .desk{border:0;border-radius:0 0 var(--r) var(--r)}
+.k3-status .whats-new{margin:0;border:0;border-top:1px solid var(--line);border-radius:0 0 var(--r) var(--r);background:var(--chrome);padding:.45rem .9rem;font-size:.85rem}
+.k3-demo .clip,.k3-demo .desk{border-radius:0!important}
+:root[data-era="retro"] .k3-status .whats-new{box-shadow:inset 1px 1px 0 var(--bv-sh),inset -1px -1px 0 var(--bv-hi);margin-top:2px;border:0}
+.k3-perch{position:absolute;right:2.2rem;bottom:100%;margin-bottom:-6px;display:flex;align-items:flex-end;gap:.5rem;z-index:3}
+.k3-perch img{display:block;width:90px;height:90px}
+.k3-perch .say{position:static;max-width:15rem;margin-bottom:34px}
+.k3-perch .say::before,.k3-perch .say::after{display:none}
+
+/* character picker (the {{picker}} slot) */
+.k3-picker{position:relative;margin:.25rem 0 0}
+.k3-stage{list-style:none;margin:0;padding:0;display:flex;justify-content:center;align-items:flex-end;gap:1rem;flex-wrap:wrap;outline:none}
+.k3-stage li{display:flex;flex-direction:column;align-items:center}
+.k3-stage img{display:block}
+.k3-stage img.pixel{image-rendering:pixelated}
+.k3-picker.js .k3-stage{position:relative;height:var(--stage-h,340px);display:block}
+.k3-picker.js .k3-stage li{position:absolute;left:50%;bottom:0;transition:transform .32s cubic-bezier(.2,.8,.2,1),opacity .25s;cursor:pointer}
+/* Option names stay in the accessibility tree (visible only without JS). */
+.k3-picker.js .k3-stage li span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.k3-status:empty{display:none}
+.k3-stage li[data-pos="hide"]{opacity:0;pointer-events:none}
+.k3-stage li[data-pos="2"],.k3-stage li[data-pos="-2"]{opacity:.65}
+.k3-dock{position:relative;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:1rem;padding:.6rem .8rem;background:var(--dock-bg);border-radius:20px;box-shadow:var(--shadow);backdrop-filter:blur(20px) saturate(1.4)}
+.k3-plate{text-align:center;line-height:1.3;min-width:0}
+.k3-plate b{font-size:1rem;color:var(--ink)} .k3-plate .ct{font-weight:500;color:var(--ink-2);font-size:.82rem;margin-left:.4rem}
+.k3-plate q{display:block;font-size:.9rem;color:var(--ink-2);margin:.15rem auto 0;max-width:36rem}
+.k3-plate .links{font-size:.82rem;margin-top:.2rem;color:var(--ink-2)}
+.k3-plate .links a{color:var(--accent)}
+.k3-pick-sub{text-align:center;margin:.7rem auto 0;font-size:.9rem;color:var(--ink);background:var(--win);width:fit-content;max-width:100%;padding:.35rem .8rem;border-radius:999px;box-shadow:var(--shadow)}
+.k3-arrow{width:40px;height:40px;border-radius:50%;border:0;background:var(--win);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 2px 6px rgba(0,0,0,.12);display:grid;place-items:center;cursor:pointer}
+.k3-arrow svg{width:14px;height:14px}
+.k3-picker:not(.js) .k3-arrow{visibility:hidden}
+.k3-picker .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+:root[data-theme="dark"] .k3-stage img,:root[data-theme="dark"] .k3-perch img{filter:drop-shadow(1px 0 0 rgba(255,255,255,.6)) drop-shadow(-1px 0 0 rgba(255,255,255,.6)) drop-shadow(0 1px 0 rgba(255,255,255,.6)) drop-shadow(0 -1px 0 rgba(255,255,255,.6))}
+
+/* ===== Retro chrome ===== */
+:root[data-era="retro"] *{border-radius:0!important}
+:root[data-era="retro"] .site-nav{backdrop-filter:none;box-shadow:inset 0 -1px 0 var(--bv-sh),0 1px 0 var(--bv-dk);border-bottom:0!important}
+:root[data-era="retro"] .k3-win,:root[data-era="retro"] section,:root[data-era="retro"] footer{padding:3px!important;box-shadow:var(--shadow),3px 4px 0 rgba(0,0,0,.25)}
+:root[data-era="retro"][data-theme="dark"] .k3-win,:root[data-era="retro"][data-theme="dark"] section,:root[data-era="retro"][data-theme="dark"] footer{box-shadow:0 0 0 1px #fff,inset 0 0 0 1px #808080}
+:root[data-era="retro"] .k3-tb{background:var(--cap);color:var(--cap-ink);border:0;padding:0 3px 0 6px;font-weight:700}
+:root[data-era="retro"] .k3-dots{display:none}
+:root[data-era="retro"] .k3-tb .t{text-align:left;margin-right:0}
+:root[data-era="retro"] .k3-caps{display:flex;gap:2px}
+:root[data-era="retro"] .k3-caps i{width:16px;height:14px;background:var(--win);color:var(--ink);display:grid;place-items:center;font:700 10px/1 var(--font);font-style:normal;box-shadow:inset 1px 1px 0 var(--bv-hi),inset -1px -1px 0 var(--bv-dk),inset -2px -2px 0 var(--bv-sh)}
+:root[data-era="retro"] .k3-caps i:nth-child(3){margin-left:2px}
+:root[data-era="retro"] .btn,:root[data-era="retro"] button:not(.k3-seg button){background:var(--win)!important;color:var(--ink)!important;border:0!important;box-shadow:inset 1px 1px 0 var(--bv-hi),inset -1px -1px 0 var(--bv-dk),inset 2px 2px 0 var(--bv-lt),inset -2px -2px 0 var(--bv-sh)!important}
+:root[data-era="retro"] .btn:first-child{outline:1px solid var(--bv-dk);outline-offset:-1px}
+:root[data-era="retro"][data-theme="dark"] .btn,:root[data-era="retro"][data-theme="dark"] button:not(.k3-seg button){box-shadow:0 0 0 1px #fff,inset 0 0 0 1px #808080!important}
+:root[data-era="retro"] .btn span{opacity:1}
+:root[data-era="retro"] code{background:var(--paper-2);color:var(--ink);border:0;box-shadow:inset 1px 1px 0 var(--bv-sh),inset -1px -1px 0 var(--bv-hi)}
+:root[data-era="retro"] .k3-seg{padding:0;gap:0;box-shadow:inset 1px 1px 0 var(--bv-sh),inset -1px -1px 0 var(--bv-hi)}
+:root[data-era="retro"][data-theme="dark"] .k3-seg{box-shadow:0 0 0 1px #fff}
+:root[data-era="retro"] .k3-seg button{color:var(--ink)}
+:root[data-era="retro"] .k3-seg button[aria-pressed="true"]{background:var(--cap);color:var(--cap-ink)}
+:root[data-era="retro"] .k3-dock{backdrop-filter:none;padding:.45rem .6rem}
+:root[data-era="retro"] .k3-plate{background:transparent;box-shadow:none;padding:.35rem .6rem}
+:root[data-era="retro"] .k3-arrow{width:30px;height:30px}
+:root[data-era="retro"] .say{background:#ffffe1;color:#000;border:1px solid #000;box-shadow:none}
+:root[data-era="retro"] .say::before{border-top-color:#000}:root[data-era="retro"] .say::after{border-top-color:#ffffe1}
+:root[data-era="retro"][data-theme="dark"] .say{background:#000;color:#fff;border-color:#fff}
+:root[data-era="retro"][data-theme="dark"] .say::before{border-top-color:#fff}:root[data-era="retro"][data-theme="dark"] .say::after{border-top-color:#000}
+
+/* ===== narrow: one column, picker fits 360–412px ===== */
+@media (max-width: 760px){
+  .k3-desk{padding:1rem .75rem .5rem}
+  .k3-toggles{position:static;justify-content:center;margin-bottom:.5rem}
+  .k3-hero{grid-template-columns:minmax(0,1fr);gap:1.25rem;margin-top:6.5rem}
+  .k3-main .k3-body{padding:1.1rem 1.1rem 1.2rem}
+  .k3-perch{right:.8rem}
+  .k3-perch .say{max-width:11rem;font-size:12.5px;margin-bottom:28px}
+  section{margin:1.5rem .75rem}
+  section > .wrap{padding:1.1rem 1rem 1.3rem}
+  footer{margin:1.5rem .75rem 5rem}
+  .k3-dock{grid-template-columns:auto 1fr auto;gap:.5rem;padding:.5rem}
+  .k3-picker{margin:1.25rem .25rem 0}
+}
+
+/* Picker neighbours slide in from off-stage; clip them so the page never scrolls sideways. */
+.k3-stage{overflow-x:clip;overflow-y:visible}
+/* Win95 "default button": the detected OS gets the heavy outer frame, like OK in a dialog. */
+:root[data-era="retro"] .btn:not(.quiet){outline:1px solid var(--ink);outline-offset:0;font-weight:600}
+:root[data-era="retro"][data-theme="dark"] .btn:not(.quiet){outline:2px solid #fff}
+</style>
+<style>
+/* Banner variants (mock). The live <picture> is reused unchanged; only placement and framing differ. */
+.hero-banner{display:block}
+/* B1: the banner above the desktop, framed as its own window with a title bar. */
+.b1-wrap{max-width:84rem;margin:0 auto;padding:1.25rem 2rem 0}
+.b1-win{border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow);background:var(--win)}
+.b1-win .hero-banner{width:100%;height:auto;border-radius:0}
+:root[data-era="retro"] .b1-win{border-radius:0;box-shadow:inset -1px -1px 0 var(--bv-dk),inset 1px 1px 0 var(--bv-hi),inset -2px -2px 0 var(--bv-sh),inset 2px 2px 0 var(--bv-face,var(--paper))}
+.b1-wrap + .k3-desk .k3-hero{margin-top:4.6rem}
+/* B2: the banner as the main window's header, under its title bar. */
+.b2-head .hero-banner{width:100%;height:auto;border-radius:0;border-bottom:1px solid var(--line)}
+:root[data-era="retro"] .b2-head .hero-banner{border-bottom:0}
+@media (max-width:760px){
+  .b1-wrap{padding:.75rem .75rem 0}
+  .b1-wrap + .k3-desk .k3-hero{margin-top:6.5rem}
+}
+</style>
+</head>
+<body>
+<style>
+  /* A page's own sticky bar sits under the header at top: var(--site-nav-h). */
+  :root { --site-nav-h: calc(3.5rem + 1px); }
+  html { scroll-padding-top: calc(var(--site-nav-h) + 1rem); }
+  .site-nav { display: block; margin: 0; position: sticky; top: 0; z-index: 50; border-bottom: 1px solid var(--line, #D3D7E0);
+    background: color-mix(in srgb, var(--paper, #F4F5F8) 88%, transparent); backdrop-filter: blur(8px);
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .site-nav nav { display: flex; align-items: center; gap: 1.25rem; max-width: 68rem;
+    height: 3.5rem; margin: 0 auto; padding: 0 1rem; }
+  .site-brand { display: flex; align-items: center; gap: .5rem; font-weight: 700;
+    font-size: 1.15rem; color: var(--ink, #1D2027); text-decoration: none; margin-right: auto; }
+  .site-brand img { width: 30px; height: 30px; }
+  .site-link { color: var(--ink-2, #4A5060); text-decoration: none; font-size: .95rem; }
+  .site-link:hover { color: var(--ink, #1D2027); }
+  @media (max-width: 760px) { .site-link.opt { display: none; } }
+</style>
+<header class="site-nav">
+  <nav>
+    <a class="site-brand" href="./"><img src="characters/buddy-bot/frames/idle-0.png" alt="">Fidget</a>
+    <a class="site-link opt" href="./#harnesses">Harnesses</a>
+    <a class="site-link opt" href="./#characters">Characters</a>
+    <a class="site-link" href="https://github.com/omesser/fidget#get-it">Install</a>
+    <a class="site-link opt" href="https://github.com/omesser/fidget/releases">Releases</a>
+    <a class="site-link" href="https://github.com/omesser/fidget">GitHub</a>
+  </nav>
+</header>
+
+<div class="k3-desk">
+  <div class="k3-toggles">
+    <div class="k3-seg" role="group" aria-label="Look"><button type="button" data-set-era="retro" aria-pressed="false">Retro</button><button type="button" data-set-era="modern" aria-pressed="true">Modern</button></div>
+    <div class="k3-seg" role="group" aria-label="Colour mode"><button type="button" data-set-theme="light" aria-pressed="true"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1v1.5M8 13.5V15M1 8h1.5M13.5 8H15M3 3l1 1M12 12l1 1M3 13l1-1M12 4l1-1"/></svg>Light</button><button type="button" data-set-theme="dark" aria-pressed="false"><svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M13.5 10.2A6 6 0 0 1 5.8 2.5a6 6 0 1 0 7.7 7.7z"/></svg>Dark</button></div>
+  </div>
+  <div class="k3-hero">
+    <div class="k3-win k3-main"><div class="k3-tb" aria-hidden="true"><span class="k3-dots"><i></i><i></i><i></i></span><span class="t">Fidget</span><span class="k3-caps"><i>_</i><i>□</i><i>×</i></span></div><div class="b2-head"><picture>
+    <source media="(max-width: 760px)" type="image/webp" srcset="hero-banner-mobile.webp" width="960" height="533">
+    <source media="(max-width: 760px)" type="image/jpeg" srcset="hero-banner-mobile.jpg" width="960" height="533">
+    <source type="image/webp" srcset="hero-banner-desktop.webp">
+    <img src="hero-banner-desktop.jpg" alt="Fidget, a desktop pet" class="hero-banner" width="1600" height="533" loading="eager">
+  </picture></div>
+      <div class="k3-perch"><div class="say" id="hero-say">Nice view from up here. Want help replying to that email?</div><img src="characters/buddy-bot/frames/sit-0.png" width="90" height="90" alt="Buddy Bot, perched on a window" data-frames="[&quot;characters/buddy-bot/frames/sit-0.png&quot;, &quot;characters/buddy-bot/frames/sit-1.png&quot;, &quot;characters/buddy-bot/frames/sit-2.png&quot;, &quot;characters/buddy-bot/frames/sit-3.png&quot;]" data-fps="3" id="hero-sprite" aria-describedby="hero-say"></div>
+      <div class="k3-body">
+      <h1>Fidget is a desktop pet that keeps you company, and pitches in when you ask</h1>
+      <p class="lede">A little character that lives on your screen. It walks around, naps, and chats with you, and it can help with whatever you're working on. Pick it up, throw it, poke it, or talk to it. Connect the AI agent you already use, like Claude Code or Codex, and your pet can do anything that an AI agent can!</p>
+      <p class="download-label" id="download-label">Download for</p>
+      <div class="get" id="get" role="group" aria-labelledby="download-label">
+        <a class="btn" data-os="macos" href="https://github.com/omesser/fidget/releases/download/v0.11.1/Fidget_0.11.1_aarch64.dmg"><b>macOS</b><span>v0.11.1</span><span>Apple Silicon · .dmg</span></a>
+        <a class="btn" data-os="windows" href="https://github.com/omesser/fidget/releases/download/v0.11.1/Fidget_0.11.1_x64-setup.exe"><b>Windows</b><span>v0.11.1</span><span>x86_64 · installer</span></a>
+        <a class="btn" data-os="linux" href="https://github.com/omesser/fidget/releases/download/v0.11.1/Fidget_0.11.1_amd64.AppImage"><b>Linux</b><span>v0.11.1</span><span>x86_64 · AppImage</span></a>
+      </div>
+      <p class="note" data-os-note="macos" hidden>Or install with Homebrew: <span class="cmd"><code>brew install --cask omesser/fidget/fidget</code> <button type="button" class="copy" data-copy="brew install --cask omesser/fidget/fidget">Copy</button></span></p>
+      <p class="note" data-os-note="linux" hidden>Prefer a .deb? <a href="https://github.com/omesser/fidget/releases">Get it from Releases</a>.</p>
+      <p class="note" data-os-note="unsupported" hidden>There's no build for your machine yet. You can <a href="https://github.com/omesser/fidget#get-it">run it from source</a>.</p>
+      <p class="note">The builds aren't signed yet, so your OS warns you the first time you open Fidget. Fidget works offline, with no API key. <a href="https://github.com/omesser/fidget#get-it">Install steps</a></p>
+    </div>
+    </div>
+    <div class="k3-side">
+      <div class="k3-win k3-demo"><div class="k3-tb" aria-hidden="true"><span class="k3-dots"><i></i><i></i><i></i></span><span class="t">Demo</span><span class="k3-caps"><i>_</i><i>□</i><i>×</i></span></div><div class="stage">
+      <video class="clip" src="https://github.com/user-attachments/assets/da8ab992-de5e-4d1e-89ab-95b5a6ec9fc5" autoplay muted loop playsinline preload="metadata" aria-label="Fidget demo video" onerror="this.remove()"><a href="https://github.com/user-attachments/assets/da8ab992-de5e-4d1e-89ab-95b5a6ec9fc5">Watch the demo video</a></video>
+      <div class="desk">
+        
+        <div class="window">
+          <div class="bar"><i></i><i></i><i></i></div>
+          <div class="lines"><div style="width:72%"></div><div style="width:54%"></div><div style="width:81%"></div><div style="width:38%"></div><div style="width:66%"></div></div>
+        </div>
+        
+      </div>
+    </div><div class="k3-status"><p class="whats-new"><b>New in v0.11.1</b> · Windows flicker · Harness sessions · Lighter at rest <a href="https://github.com/omesser/fidget/releases">All releases →</a></p></div></div>
+      <div class="k3-picker" id="characters" role="region" aria-labelledby="pick-h">
+    <h2 class="sr" id="pick-h">Packaged Fidgets</h2>
+    <ul class="k3-stage" role="listbox" tabindex="0" aria-label="Packaged Fidgets: pick a character (left and right arrow keys)">
+      <li role="option" id="pick-buddy-bot" data-id="buddy-bot" data-name="Buddy Bot" data-line="Hi! Need a buddy for that?" data-w="90" data-h="90" data-face="13,5,63,73" aria-selected="false"><img class="smooth" src="characters/buddy-bot/frames/idle-0.png" width="90" height="90" alt="" data-frames="[&quot;characters/buddy-bot/frames/idle-0.png&quot;, &quot;characters/buddy-bot/frames/idle-1.png&quot;, &quot;characters/buddy-bot/frames/idle-2.png&quot;, &quot;characters/buddy-bot/frames/idle-3.png&quot;, &quot;characters/buddy-bot/frames/idle-4.png&quot;, &quot;characters/buddy-bot/frames/idle-5.png&quot;, &quot;characters/buddy-bot/frames/idle-6.png&quot;, &quot;characters/buddy-bot/frames/idle-7.png&quot;, &quot;characters/buddy-bot/frames/idle-8.png&quot;, &quot;characters/buddy-bot/frames/idle-9.png&quot;, &quot;characters/buddy-bot/frames/idle-10.png&quot;, &quot;characters/buddy-bot/frames/idle-11.png&quot;, &quot;characters/buddy-bot/frames/idle-12.png&quot;, &quot;characters/buddy-bot/frames/idle-13.png&quot;, &quot;characters/buddy-bot/frames/idle-14.png&quot;, &quot;characters/buddy-bot/frames/idle-15.png&quot;]" data-fps="5"><span>Buddy Bot</span></li>
+<li role="option" id="pick-black-mage" data-id="black-mage" data-name="Black Mage" data-line="I AM THE BLACK MAGE! I CASTS THE SPELLS THAT MAKES THE PEOPLES FALL DOWN!" data-w="111" data-h="99" data-face="18,0,75,99" aria-selected="false"><img class="pixel" src="characters/black-mage/frames/idle-0.png" width="111" height="99" alt="" data-frames="[&quot;characters/black-mage/frames/idle-0.png&quot;, &quot;characters/black-mage/frames/idle-1.png&quot;, &quot;characters/black-mage/frames/idle-0.png&quot;, &quot;characters/black-mage/frames/idle-2.png&quot;]" data-fps="2"><span>Black Mage</span></li>
+<li role="option" id="pick-bmo" data-id="bmo" data-name="BMO" data-line="Who wants to play video games? It is me. I do." data-w="126" data-h="128" data-face="22,23,77,105" aria-selected="false"><img class="smooth" src="characters/bmo/frames/idle-0.png" width="126" height="128" alt="" data-frames="[&quot;characters/bmo/frames/idle-0.png&quot;, &quot;characters/bmo/frames/idle-1.png&quot;]" data-fps="1"><span>BMO</span></li>
+<li role="option" id="pick-cat" data-id="cat" data-name="Cat" data-line="What is that one? Show me." data-w="113" data-h="110" data-face="17,8,88,101" aria-selected="false"><img class="smooth" src="characters/cat/frames/idle-0.png" width="113" height="110" alt="" data-frames="[&quot;characters/cat/frames/idle-0.png&quot;, &quot;characters/cat/frames/idle-1.png&quot;, &quot;characters/cat/frames/idle-2.png&quot;]" data-fps="5"><span>Cat</span></li>
+<li role="option" id="pick-jotaro-kujo" data-id="jotaro-kujo" data-name="Jotaro Kujo" data-line="Yare yare daze. [good grief]" data-w="172" data-h="159" data-face="45,48,82,111" aria-selected="false"><img class="smooth" src="characters/jotaro-kujo/frames/idle-0.png" width="172" height="159" alt="" data-frames="[&quot;characters/jotaro-kujo/frames/idle-0.png&quot;, &quot;characters/jotaro-kujo/frames/idle-1.png&quot;, &quot;characters/jotaro-kujo/frames/idle-2.png&quot;, &quot;characters/jotaro-kujo/frames/idle-3.png&quot;, &quot;characters/jotaro-kujo/frames/idle-4.png&quot;, &quot;characters/jotaro-kujo/frames/idle-5.png&quot;]" data-fps="5"><span>Jotaro Kujo</span></li>
+<li role="option" id="pick-nim" data-id="nim" data-name="Nim" data-line="This patch of light is mine now." data-w="128" data-h="128" data-face="24,12,80,116" aria-selected="false"><img class="pixel" src="characters/nim/frames/idle-0.png" width="128" height="128" alt="" data-frames="[&quot;characters/nim/frames/idle-0.png&quot;, &quot;characters/nim/frames/idle-1.png&quot;, &quot;characters/nim/frames/idle-2.png&quot;, &quot;characters/nim/frames/idle-3.png&quot;, &quot;characters/nim/frames/idle-4.png&quot;, &quot;characters/nim/frames/idle-5.png&quot;]" data-fps="8"><span>Nim</span></li>
+<li role="option" id="pick-rubber-duck" data-id="rubber-duck" data-name="Rubber Duck" data-line="Tell me what you expected. I&#x27;ll wait." data-w="97" data-h="107" data-face="6,0,84,107" aria-selected="false"><img class="smooth" src="characters/rubber-duck/frames/idle-0.png" width="97" height="107" alt="" data-frames="[&quot;characters/rubber-duck/frames/idle-0.png&quot;, &quot;characters/rubber-duck/frames/idle-1.png&quot;, &quot;characters/rubber-duck/frames/idle-2.png&quot;, &quot;characters/rubber-duck/frames/idle-3.png&quot;, &quot;characters/rubber-duck/frames/idle-4.png&quot;, &quot;characters/rubber-duck/frames/idle-5.png&quot;, &quot;characters/rubber-duck/frames/idle-6.png&quot;]" data-fps="5"><span>Rubber Duck</span></li>
+<li role="option" id="pick-timber-wolf" data-id="timber-wolf" data-name="Timber Wolf" data-line="Stand ready. Power down only when the sector is secure." data-w="176" data-h="160" data-face="36,37,104,123" aria-selected="false"><img class="smooth" src="characters/timber-wolf/frames/idle-0.png" width="176" height="160" alt="" data-frames="[&quot;characters/timber-wolf/frames/idle-0.png&quot;, &quot;characters/timber-wolf/frames/idle-1.png&quot;]" data-fps="2"><span>Timber Wolf</span></li>
+<li role="option" id="pick-trump" data-id="trump" data-name="Trump" data-line="Greatest desktop in the business. Believe me." data-w="108" data-h="108" data-face="19,7,73,101" aria-selected="false"><img class="smooth" src="characters/trump/frames/idle-0.png" width="108" height="108" alt="" data-frames="[&quot;characters/trump/frames/idle-0.png&quot;, &quot;characters/trump/frames/idle-1.png&quot;]" data-fps="4"><span>Trump</span></li>
+<li role="option" id="pick-tux" data-id="tux" data-name="Tux" data-line="One small command. Then we check." data-w="111" data-h="110" data-face="15,16,80,94" aria-selected="false"><img class="smooth" src="characters/tux/frames/idle-0.png" width="111" height="110" alt="" data-frames="[&quot;characters/tux/frames/idle-0.png&quot;, &quot;characters/tux/frames/idle-0.png&quot;, &quot;characters/tux/frames/idle-0.png&quot;, &quot;characters/tux/frames/idle-0.png&quot;]" data-fps="2"><span>Tux</span></li>
+<li role="option" id="pick-tuxedo-bean" data-id="tuxedo-bean" data-name="Tuxedo Bean" data-line="Mrrp." data-w="94" data-h="93" data-face="11,5,65,88" aria-selected="false"><img class="smooth" src="characters/tuxedo-bean/frames/idle-0.png" width="94" height="93" alt="" data-frames="[&quot;characters/tuxedo-bean/frames/idle-0.png&quot;, &quot;characters/tuxedo-bean/frames/idle-1.png&quot;, &quot;characters/tuxedo-bean/frames/idle-2.png&quot;, &quot;characters/tuxedo-bean/frames/idle-3.png&quot;, &quot;characters/tuxedo-bean/frames/idle-4.png&quot;, &quot;characters/tuxedo-bean/frames/idle-5.png&quot;]" data-fps="3"><span>Tuxedo Bean</span></li>
+    </ul>
+    <div class="k3-dock">
+      <button class="k3-arrow prev" type="button" aria-label="Previous character"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M9 2 4 7l5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="k3-plate" aria-live="polite"><b><span class="nm">Cat</span><span class="ct">4 / 11</span></b><q class="ln"></q>
+        <p class="links" style="margin:0"><a class="gal" href="characters.html">See it in the gallery</a></p></div>
+      <button class="k3-arrow next" type="button" aria-label="Next character"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M5 2l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+    <p class="sub k3-pick-sub">Eleven characters ship with Fidget, each with its own sprites, loops and personality.
+      <a href="characters.html">See every animation in the gallery</a>.</p>
+  </div>
+    </div>
+  </div>
+</div>
+
+<section id="features"><div class="k3-tb" aria-hidden="true"><span class="k3-dots"><i></i><i></i><i></i></span><span class="t">What it does</span><span class="k3-caps"><i>_</i><i>□</i><i>×</i></span></div>
+  <div class="wrap">
+    <h2>What it does</h2>
+    <p class="sub">Presence first. The AI is optional.</p>
+    <div class="features">
+      <div><b>Keeps you company</b><p>It walks, naps, and reacts to your open windows. It works offline, with no AI account or subscription. Connect an AI and it comes to life, with real conversation and tool use.</p></div>
+<div><b>Pick a character, or make your own</b><p>Each character has its own sprites, animations, and personality. The personality is a plain-text file and the rest is a short <a href="https://github.com/omesser/fidget/blob/main/docs/DEVELOPMENT.md#character-packages">manifest</a>, so you can edit any character. Make a new one, or <a href="https://github.com/omesser/fidget/blob/main/docs/DEVELOPMENT.md#importing-pets">import one</a> from the <a href="https://petscodex.com/">Pets Codex</a> and <a href="https://shimejishop.com/">Shimeji Shop</a> galleries.</p></div>
+<div><b>Make it yours</b><p>Give any fidget an Instance Prompt: your own instructions, added on top of its character's personality, that change how it reacts. <a href="https://github.com/omesser/fidget#give-it-an-instance-prompt">Give it an Instance Prompt</a> has examples.</p></div>
+<div><b>Helps out</b><p>Double-click it to chat, and connect it with the agent you already use (Claude Code, Codex, Cursor, or any ACP <a href="https://github.com/omesser/fidget#harness-support">harness</a>). The agent can do real work on your machine, and your fidget answers with words and moves.</p></div>
+<div><b>Take the controls</b><p>Possess your fidget and drive it with the keyboard, like a platform game. See <a href="https://github.com/omesser/fidget#possess-it">Possess it</a>.</p></div>
+<div><b>Gets to know you</b><p>It uses your agent's own memory, so it knows who you are from one session to the next. <a href="https://github.com/omesser/fidget#harness-support">Harness support</a> lists which agents have memory.</p></div>
+<div><b>Knows what you're up to</b><p>With <a href="https://github.com/omesser/fidget#computer-use">your permission</a>, it reads window titles and app names so its chatter fits what you're doing. <b>It never takes screenshots or reads screen pixels</b> (<a href="https://github.com/omesser/fidget#does-it-read-my-screen">privacy details</a>).</p></div>
+<div><b>Stays out of your way</b><p>It fades out when an app goes fullscreen, when you ask it to, or with a hotkey that hides it until you call it back.</p></div>
+<div><b>Keeps your computer awake</b><p>Click the coffee cup in the chat header, and your computer won't sleep until you turn it off. <a href="https://github.com/omesser/fidget#keep-your-computer-awake">Keep your computer awake</a> has the details.</p></div>
+<div><b>Small, fast and native</b><p>Fidget is written in Rust on <a href="https://tauri.app/">Tauri</a> and uses the webview your OS already has instead of bundling Chromium. The Windows installer is under 10 MB, and the macOS disk image and the <code>.deb</code> are each under 15 MB. The AppImage bundles its own WebKitGTK, so it's bigger.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="play"><div class="k3-tb" aria-hidden="true"><span class="k3-dots"><i></i><i></i><i></i></span><span class="t">Live Playground</span><span class="k3-caps"><i>_</i><i>□</i><i>×</i></span></div>
+  <div class="wrap">
+    <h2>Live Playground</h2>
+    <p class="sub">Try the gestures in your browser.</p>
+    <div class="cast play-tiles" id="play-tiles">
+      <figure><div class="art"><img src="characters/bmo/frames/react-0.png" alt="BMO"></div><figcaption>Poke</figcaption></figure>
+<figure><div class="art"><img src="characters/timber-wolf/frames/hold-0.png" alt="Timber Wolf"></div><figcaption>Pick up</figcaption></figure>
+<figure><div class="art"><img src="characters/cat/frames/fall-0.png" alt="Cat"></div><figcaption>Throw</figcaption></figure>
+<figure><div class="art"><img src="characters/nim/frames/sit-0.png" alt="Nim" class="pixel"></div><figcaption>Perch</figcaption></figure>
+<figure><div class="art"><img src="characters/buddy-bot/frames/talk-0.png" alt="Buddy Bot"></div><figcaption>Summon</figcaption></figure>
+<figure><div class="art"><img src="characters/jotaro-kujo/frames/sleep-0.png" alt="Jotaro Kujo"></div><figcaption>Hide</figcaption></figure>
+    </div>
+    <div class="play-row">
+    <div class="play-panel" id="play-panel">
+    <p class="play-title">Try it here</p>
+    <div class="play-picker" id="play-picker" role="group" aria-label="Pick a character"></div>
+    <div class="play-desk" id="play-desk" hidden>
+      <p class="play-hint" id="play-hint">Poke it. Drag it. Throw it.</p>
+      <div class="play-walls" id="play-walls" role="group" aria-label="Wallpaper">
+        <button type="button" data-wall="light">Light</button><button type="button" data-wall="dark">Dark</button><button type="button" data-wall="busy">Busy</button>
+      </div>
+      <div class="play-win dark" data-win="dark" data-at="0.5 0.45">
+        <div class="bar"><i></i><i></i><i></i><span class="drag-me">drag me</span></div>
+        <div class="lines"><div style="width:64%"></div><div style="width:82%"></div><div style="width:46%"></div></div>
+      </div>
+      <div class="play-win" data-win="light" data-at="0.06 0.58">
+        <div class="bar"><i></i><i></i><i></i><span class="drag-me">drag me</span></div>
+        <div class="lines"><div style="width:72%"></div><div style="width:54%"></div><div style="width:81%"></div><div style="width:38%"></div></div>
+      </div>
+      <div class="play-win dark chat play-chat-ui" data-win="chat" data-at="0.54 0.36" id="play-chat" hidden>
+        <div class="bar"><button class="close" type="button" aria-label="Close chat">&times;</button><i></i><i></i><span class="drag-me">drag me</span></div>
+        <div class="log">
+          <div class="empty"><div>
+            <p><b>Chat</b> &middot; a mock</p>
+            <p>In Fidget, this is where you talk to your character, through the agent you already use.</p>
+          </div></div>
+        </div>
+        <div class="composer"><textarea rows="1" maxlength="16000" placeholder="Ask Buddy Bot…" autocomplete="off" aria-label="Message (a mock)"></textarea><button type="button">Send</button></div>
+      </div>
+      <div class="play-sprite" id="play-sprite"><img src="characters/buddy-bot/frames/idle-0.png" alt="Buddy Bot" width="90" height="90"></div>
+      <div class="play-qm" id="play-qm" aria-hidden="true">
+        <input type="text" maxlength="16000" placeholder="talk to me" autocomplete="off" spellcheck="false" aria-label="Quick message">
+        <button type="button" aria-label="Send"><svg viewBox="0 0 12 12" aria-hidden="true"><path fill="#14171e" d="M2.2 1.4 L10.2 6 L2.2 10.6 L2.2 7.1 L6.5 6 L2.2 4.9 Z"/></svg></button>
+      </div>
+      <div class="cue-layer" id="play-cues"></div>
+    </div>
+    </div>
+    <div class="play-gestures">
+    <h3 class="play-sub">Fidget gestures</h3>
+    <ul class="play-how">
+      <li><b>Left-click</b> to poke</li>
+      <li><b>Click and hold</b> to drag it around and drop it</li>
+      <li><b>Hover</b> on Fidget, or <b>long-press</b> it on touch, to get the quick-message pill and type something, even while Chat is open</li>
+      <li><b>Double-click</b> to summon chat</li>
+    </ul>
+    </div>
+    </div>
+    <aside class="possess-watch" aria-labelledby="possess-watch-title">
+      <a class="possess-keys" href="possession-bindings.png"><img src="possession-bindings.png" width="316" height="331" loading="lazy" alt="The Possession bindings card: arrows walk, climb, and drop, Space jumps, digits 1 to 7 play Buddy Bot's animations, with Release Possession (Esc) and Focused buttons"></a>
+      <picture>
+        <source srcset="buddy-bot-possess-poster.png" media="(prefers-reduced-motion: reduce)">
+        <img class="possess-clip" src="buddy-bot-possess.gif" width="400" height="250" loading="lazy" alt="A ghost swoops into Buddy Bot; he walks along a window, charges a jump, and lands on the next; the ghost leaves">
+      </picture>
+      <div class="possess-copy">
+        <p class="possess-kicker">Watch</p>
+        <h3 id="possess-watch-title">Possession: drive the fidget manually inside your desktop</h3>
+        <p>Pick Possess from its menu, then walk, climb, and jump across your windows. Esc lets go.</p>
+        <p class="possess-note">It takes your keyboard and the real windows, so it isn’t in this desk.</p>
+      </div>
+    </aside>
+    <p class="play-get"><a href="#get">Download Fidget</a> to try it for real.</p>
+    <script type="application/json" id="play-data">{"cast": {"buddy-bot": {"name": "Buddy Bot", "pixel": false, "size": [90, 90], "face": [13, 5, 63, 73], "loops": {"idle": {"frames": ["characters/buddy-bot/frames/idle-0.png", "characters/buddy-bot/frames/idle-1.png", "characters/buddy-bot/frames/idle-2.png", "characters/buddy-bot/frames/idle-3.png", "characters/buddy-bot/frames/idle-4.png", "characters/buddy-bot/frames/idle-5.png", "characters/buddy-bot/frames/idle-6.png", "characters/buddy-bot/frames/idle-7.png", "characters/buddy-bot/frames/idle-8.png", "characters/buddy-bot/frames/idle-9.png", "characters/buddy-bot/frames/idle-10.png", "characters/buddy-bot/frames/idle-11.png", "characters/buddy-bot/frames/idle-12.png", "characters/buddy-bot/frames/idle-13.png", "characters/buddy-bot/frames/idle-14.png", "characters/buddy-bot/frames/idle-15.png"], "fps": 5, "once": false}, "walk": {"frames": ["characters/buddy-bot/frames/walk-0.png", "characters/buddy-bot/frames/walk-1.png", "characters/buddy-bot/frames/walk-2.png", "characters/buddy-bot/frames/walk-3.png", "characters/buddy-bot/frames/walk-4.png", "characters/buddy-bot/frames/walk-5.png", "characters/buddy-bot/frames/walk-6.png", "characters/buddy-bot/frames/walk-7.png"], "fps": 8, "once": false}, "react": {"frames": ["characters/buddy-bot/frames/react-0.png", "characters/buddy-bot/frames/react-1.png", "characters/buddy-bot/frames/react-2.png", "characters/buddy-bot/frames/react-3.png", "characters/buddy-bot/frames/react-4.png"], "fps": 8, "once": true}, "hold": {"frames": ["characters/buddy-bot/frames/hold-0.png", "characters/buddy-bot/frames/hold-1.png", "characters/buddy-bot/frames/hold-2.png", "characters/buddy-bot/frames/hold-3.png"], "fps": 4, "once": false}, "fall": {"frames": ["characters/buddy-bot/frames/fall-0.png", "characters/buddy-bot/frames/fall-1.png", "characters/buddy-bot/frames/fall-2.png", "characters/buddy-bot/frames/fall-3.png", "characters/buddy-bot/frames/fall-4.png", "characters/buddy-bot/frames/fall-5.png"], "fps": 6, "once": false}, "land": {"frames": ["characters/buddy-bot/frames/land-0.png", "characters/buddy-bot/frames/land-1.png", "characters/buddy-bot/frames/land-2.png", "characters/buddy-bot/frames/land-3.png"], "fps": 8, "once": true}, "sit": {"frames": ["characters/buddy-bot/frames/sit-0.png", "characters/buddy-bot/frames/sit-1.png", "characters/buddy-bot/frames/sit-2.png", "characters/buddy-bot/frames/sit-3.png"], "fps": 3, "once": false}, "sleep": {"frames": ["characters/buddy-bot/frames/sleep-0.png", "characters/buddy-bot/frames/sleep-1.png", "characters/buddy-bot/frames/sleep-2.png", "characters/buddy-bot/frames/sleep-3.png"], "fps": 2, "once": false}, "talk": {"frames": ["characters/buddy-bot/frames/talk-0.png", "characters/buddy-bot/frames/talk-1.png", "characters/buddy-bot/frames/talk-2.png", "characters/buddy-bot/frames/talk-3.png", "characters/buddy-bot/frames/talk-4.png", "characters/buddy-bot/frames/talk-5.png"], "fps": 6, "once": false}}, "lines": ["Hi! Need a buddy for that?", "New window. Want me to look with you?", "I floated over. The logo said it was fine.", "Cursor's been still a while. Want an idea?", "Drop me gently. I bounce, but still.", "You did the hard part. I can carry the rest of the chat."]}, "black-mage": {"name": "Black Mage", "pixel": true, "size": [111, 99], "face": [18, 0, 75, 99], "loops": {"idle": {"frames": ["characters/black-mage/frames/idle-0.png", "characters/black-mage/frames/idle-1.png", "characters/black-mage/frames/idle-0.png", "characters/black-mage/frames/idle-2.png"], "fps": 2, "once": false}, "walk": {"frames": ["characters/black-mage/frames/walk-0.png", "characters/black-mage/frames/walk-1.png", "characters/black-mage/frames/walk-2.png", "characters/black-mage/frames/walk-3.png"], "fps": 8, "once": false}, "react": {"frames": ["characters/black-mage/frames/react-0.png", "characters/black-mage/frames/react-1.png"], "fps": 8, "once": true}, "hold": {"frames": ["characters/black-mage/frames/hold-0.png", "characters/black-mage/frames/hold-1.png"], "fps": 2, "once": false}, "fall": {"frames": ["characters/black-mage/frames/fall-0.png", "characters/black-mage/frames/fall-1.png"], "fps": 6, "once": false}, "land": {"frames": ["characters/black-mage/frames/land-0.png", "characters/black-mage/frames/land-1.png", "characters/black-mage/frames/land-2.png", "characters/black-mage/frames/land-3.png"], "fps": 10, "once": true}, "sit": {"frames": ["characters/black-mage/frames/sit-0.png", "characters/black-mage/frames/sit-1.png", "characters/black-mage/frames/sit-1.png", "characters/black-mage/frames/sit-2.png", "characters/black-mage/frames/sit-3.png", "characters/black-mage/frames/sit-3.png"], "fps": 3, "once": false}, "sleep": {"frames": ["characters/black-mage/frames/sleep-0.png", "characters/black-mage/frames/sleep-1.png"], "fps": 1, "once": false}, "talk": {"frames": ["characters/black-mage/frames/react-0.png", "characters/black-mage/frames/react-1.png"], "fps": 3, "once": false}}, "lines": ["I AM THE BLACK MAGE! I CASTS THE SPELLS THAT MAKES THE PEOPLES FALL DOWN!", "I think she likes me!", "I've got so many Doomsday spells, I don't know what to do with them all. Oh wait, yes I do.", "Fire-3.", "Bolt-2, wide dispersal.", "HADOKEN!", "Forces you can't even pronounce, let alone understand, are at my beck and call. You continue to breathe only because your existence is amusing to me.", "Love is a very powerful force. Even more so when it's focused into a coherent beam of destruction.", "God, I hate you.", "I found out what zombies are weak against. Point blank annihilation."]}, "bmo": {"name": "BMO", "pixel": false, "size": [126, 128], "face": [22, 23, 77, 105], "loops": {"idle": {"frames": ["characters/bmo/frames/idle-0.png", "characters/bmo/frames/idle-1.png"], "fps": 1, "once": false}, "walk": {"frames": ["characters/bmo/frames/walk-0.png", "characters/bmo/frames/walk-1.png", "characters/bmo/frames/walk-2.png", "characters/bmo/frames/walk-1.png"], "fps": 8, "once": false}, "react": {"frames": ["characters/bmo/frames/react-0.png", "characters/bmo/frames/react-1.png"], "fps": 10, "once": true}, "hold": {"frames": ["characters/bmo/frames/hold-0.png", "characters/bmo/frames/hold-1.png"], "fps": 4, "once": false}, "fall": {"frames": ["characters/bmo/frames/fall-0.png", "characters/bmo/frames/fall-1.png"], "fps": 6, "once": false}, "land": {"frames": ["characters/bmo/frames/land-0.png", "characters/bmo/frames/land-1.png"], "fps": 8, "once": true}, "sit": {"frames": ["characters/bmo/frames/sit-0.png", "characters/bmo/frames/sit-1.png", "characters/bmo/frames/sit-2.png", "characters/bmo/frames/sit-3.png"], "fps": 1, "once": false}, "sleep": {"frames": ["characters/bmo/frames/sleep-0.png", "characters/bmo/frames/sleep-1.png"], "fps": 1, "once": false}, "talk": {"frames": ["characters/bmo/frames/talk-0.png", "characters/bmo/frames/talk-1.png"], "fps": 3, "once": false}}, "lines": ["Who wants to play video games? It is me. I do.", "BMO chop!", "Football agrees with me. Football always does.", "New window. I will learn the rules.", "Shhh, this is the singing part.", "Watch this, watch this. Kickflip.", "I can be your alarm clock too. I am so many things.", "You did a good job today. I was watching."]}, "cat": {"name": "Cat", "pixel": false, "size": [113, 110], "face": [17, 8, 88, 101], "loops": {"idle": {"frames": ["characters/cat/frames/idle-0.png", "characters/cat/frames/idle-1.png", "characters/cat/frames/idle-2.png"], "fps": 5, "once": false}, "walk": {"frames": ["characters/cat/frames/walk-0.png", "characters/cat/frames/walk-1.png", "characters/cat/frames/walk-2.png", "characters/cat/frames/walk-3.png", "characters/cat/frames/walk-4.png", "characters/cat/frames/walk-5.png", "characters/cat/frames/walk-6.png", "characters/cat/frames/walk-7.png"], "fps": 8, "once": false}, "react": {"frames": ["characters/cat/frames/react-0.png", "characters/cat/frames/react-1.png", "characters/cat/frames/react-2.png", "characters/cat/frames/react-3.png", "characters/cat/frames/react-4.png", "characters/cat/frames/react-5.png", "characters/cat/frames/react-6.png", "characters/cat/frames/react-7.png"], "fps": 7, "once": true}, "hold": {"frames": ["characters/cat/frames/hold-0.png", "characters/cat/frames/hold-1.png"], "fps": 6, "once": false}, "fall": {"frames": ["characters/cat/frames/fall-0.png", "characters/cat/frames/fall-1.png"], "fps": 6, "once": false}, "land": {"frames": ["characters/cat/frames/land-0.png", "characters/cat/frames/land-1.png", "characters/cat/frames/idle-0.png"], "fps": 6, "once": true}, "sit": {"frames": ["characters/cat/frames/sit-0.png", "characters/cat/frames/sit-1.png", "characters/cat/frames/sit-2.png", "characters/cat/frames/sit-3.png", "characters/cat/frames/sit-4.png", "characters/cat/frames/sit-5.png"], "fps": 6, "once": false}, "sleep": {"frames": ["characters/cat/frames/sleep-0.png"], "fps": 1, "once": false}, "talk": {"frames": ["characters/cat/frames/talk-0.png", "characters/cat/frames/talk-1.png", "characters/cat/frames/talk-2.png", "characters/cat/frames/talk-3.png"], "fps": 6, "once": false}}, "lines": ["What is that one? Show me.", "You may continue.", "I supervised that. You're welcome.", "Is that for me? It is now.", "That tab has been open for three days. I've said my piece.", "It is 2am. Neither of us is sleeping.", "I caught the cursor. It got away. I let it.", "Did you see that? Neither did I."]}, "jotaro-kujo": {"name": "Jotaro Kujo", "pixel": false, "size": [172, 159], "face": [45, 48, 82, 111], "loops": {"idle": {"frames": ["characters/jotaro-kujo/frames/idle-0.png", "characters/jotaro-kujo/frames/idle-1.png", "characters/jotaro-kujo/frames/idle-2.png", "characters/jotaro-kujo/frames/idle-3.png", "characters/jotaro-kujo/frames/idle-4.png", "characters/jotaro-kujo/frames/idle-5.png"], "fps": 5, "once": false}, "walk": {"frames": ["characters/jotaro-kujo/frames/walk-0.png", "characters/jotaro-kujo/frames/walk-1.png", "characters/jotaro-kujo/frames/walk-2.png", "characters/jotaro-kujo/frames/walk-3.png", "characters/jotaro-kujo/frames/walk-4.png", "characters/jotaro-kujo/frames/walk-5.png", "characters/jotaro-kujo/frames/walk-6.png", "characters/jotaro-kujo/frames/walk-7.png"], "fps": 8, "once": false}, "react": {"frames": ["characters/jotaro-kujo/frames/react-0.png", "characters/jotaro-kujo/frames/react-1.png", "characters/jotaro-kujo/frames/react-2.png", "characters/jotaro-kujo/frames/react-3.png", "characters/jotaro-kujo/frames/react-4.png", "characters/jotaro-kujo/frames/react-5.png", "characters/jotaro-kujo/frames/react-6.png", "characters/jotaro-kujo/frames/react-7.png"], "fps": 7, "once": true}, "hold": {"frames": ["characters/jotaro-kujo/frames/hold-0.png", "characters/jotaro-kujo/frames/hold-1.png"], "fps": 6, "once": false}, "fall": {"frames": ["characters/jotaro-kujo/frames/fall-0.png", "characters/jotaro-kujo/frames/fall-1.png"], "fps": 6, "once": false}, "land": {"frames": ["characters/jotaro-kujo/frames/land-0.png", "characters/jotaro-kujo/frames/land-1.png"], "fps": 6, "once": true}, "sit": {"frames": ["characters/jotaro-kujo/frames/sit-0.png", "characters/jotaro-kujo/frames/sit-1.png", "characters/jotaro-kujo/frames/sit-2.png", "characters/jotaro-kujo/frames/sit-3.png"], "fps": 2, "once": false}, "sleep": {"frames": ["characters/jotaro-kujo/frames/sleep-0.png", "characters/jotaro-kujo/frames/sleep-1.png"], "fps": 1, "once": false}, "talk": {"frames": ["characters/jotaro-kujo/frames/talk-0.png", "characters/jotaro-kujo/frames/talk-1.png", "characters/jotaro-kujo/frames/talk-2.png", "characters/jotaro-kujo/frames/talk-3.png", "characters/jotaro-kujo/frames/talk-4.png", "characters/jotaro-kujo/frames/talk-5.png"], "fps": 6, "once": false}}, "lines": ["Yare yare daze. [good grief]", "Say that again, shorter.", "That's a problem you built yourself.", "Star Platinum could fix this. It's staying put.", "You want the long version? ORA.", "Don't thank me. I was going that way.", "Jellyfish get by without a brain. So does most of this desktop.", "You did fine. Don't make it a thing."]}, "nim": {"name": "Nim", "pixel": true, "size": [128, 128], "face": [24, 12, 80, 116], "loops": {"idle": {"frames": ["characters/nim/frames/idle-0.png", "characters/nim/frames/idle-1.png", "characters/nim/frames/idle-2.png", "characters/nim/frames/idle-3.png", "characters/nim/frames/idle-4.png", "characters/nim/frames/idle-5.png"], "fps": 8, "once": false}, "walk": {"frames": ["characters/nim/frames/walk-0.png", "characters/nim/frames/walk-1.png", "characters/nim/frames/walk-2.png", "characters/nim/frames/walk-3.png", "characters/nim/frames/walk-4.png", "characters/nim/frames/walk-5.png", "characters/nim/frames/walk-6.png", "characters/nim/frames/walk-7.png"], "fps": 12, "once": false}, "react": {"frames": ["characters/nim/frames/react-0.png", "characters/nim/frames/react-1.png", "characters/nim/frames/react-2.png", "characters/nim/frames/react-3.png", "characters/nim/frames/react-4.png"], "fps": 12, "once": true}, "hold": {"frames": ["characters/nim/frames/hold-0.png", "characters/nim/frames/hold-1.png", "characters/nim/frames/hold-2.png", "characters/nim/frames/hold-3.png"], "fps": 8, "once": true}, "fall": {"frames": ["characters/nim/frames/fall-0.png", "characters/nim/frames/fall-1.png", "characters/nim/frames/fall-2.png"], "fps": 8, "once": false}, "land": {"frames": ["characters/nim/frames/land-0.png", "characters/nim/frames/land-1.png", "characters/nim/frames/land-2.png", "characters/nim/frames/land-3.png"], "fps": 12, "once": true}, "sit": {"frames": ["characters/nim/frames/sit-0.png", "characters/nim/frames/sit-1.png", "characters/nim/frames/sit-2.png", "characters/nim/frames/sit-3.png"], "fps": 8, "once": false}, "sleep": {"frames": ["characters/nim/frames/sleep-0.png", "characters/nim/frames/sleep-1.png", "characters/nim/frames/sleep-2.png", "characters/nim/frames/sleep-3.png"], "fps": 3, "once": false}, "talk": {"frames": ["characters/nim/frames/talk-0.png", "characters/nim/frames/talk-1.png", "characters/nim/frames/talk-2.png", "characters/nim/frames/talk-3.png", "characters/nim/frames/talk-4.png", "characters/nim/frames/talk-5.png"], "fps": 10, "once": false}}, "lines": ["This patch of light is mine now.", "I was going to say something. It can wait.", "You may carry me. I allow it.", "Five more minutes. Or forty.", "Mornings are a scheduling error.", "That sound was not necessary.", "I fell asleep here, so it is a bed.", "I have been awake for some time. Nine minutes."]}, "rubber-duck": {"name": "Rubber Duck", "pixel": false, "size": [97, 107], "face": [6, 0, 84, 107], "loops": {"idle": {"frames": ["characters/rubber-duck/frames/idle-0.png", "characters/rubber-duck/frames/idle-1.png", "characters/rubber-duck/frames/idle-2.png", "characters/rubber-duck/frames/idle-3.png", "characters/rubber-duck/frames/idle-4.png", "characters/rubber-duck/frames/idle-5.png", "characters/rubber-duck/frames/idle-6.png"], "fps": 5, "once": false}, "walk": {"frames": ["characters/rubber-duck/frames/walk-0.png", "characters/rubber-duck/frames/walk-1.png", "characters/rubber-duck/frames/walk-2.png", "characters/rubber-duck/frames/walk-3.png", "characters/rubber-duck/frames/walk-4.png", "characters/rubber-duck/frames/walk-5.png", "characters/rubber-duck/frames/walk-6.png", "characters/rubber-duck/frames/walk-7.png"], "fps": 8, "once": false}, "react": {"frames": ["characters/rubber-duck/frames/wave-0.png", "characters/rubber-duck/frames/wave-1.png", "characters/rubber-duck/frames/wave-2.png", "characters/rubber-duck/frames/wave-3.png", "characters/rubber-duck/frames/wave-4.png", "characters/rubber-duck/frames/wave-5.png"], "fps": 4, "once": false}, "hold": {"frames": ["characters/rubber-duck/frames/jump-1.png", "characters/rubber-duck/frames/jump-2.png"], "fps": 6, "once": false}, "fall": {"frames": ["characters/rubber-duck/frames/jump-2.png", "characters/rubber-duck/frames/jump-3.png"], "fps": 6, "once": false}, "land": {"frames": ["characters/rubber-duck/frames/jump-3.png", "characters/rubber-duck/frames/jump-4.png", "characters/rubber-duck/frames/idle-0.png"], "fps": 6, "once": true}, "sit": {"frames": ["characters/rubber-duck/frames/pondering-0.png", "characters/rubber-duck/frames/pondering-1.png", "characters/rubber-duck/frames/pondering-2.png", "characters/rubber-duck/frames/pondering-3.png", "characters/rubber-duck/frames/pondering-4.png", "characters/rubber-duck/frames/pondering-5.png"], "fps": 3, "once": false}, "sleep": {"frames": ["characters/rubber-duck/frames/doze-3.png", "characters/rubber-duck/frames/doze-4.png"], "fps": 1, "once": false}, "talk": {"frames": ["characters/rubber-duck/frames/talk-0.png", "characters/rubber-duck/frames/talk-1.png", "characters/rubber-duck/frames/talk-2.png", "characters/rubber-duck/frames/talk-3.png"], "fps": 6, "once": false}}, "lines": ["Tell me what you expected. I'll wait.", "What happens next, one line at a time?", "You said 'obviously.' My favorite place to look.", "What's the smallest input that still does it?", "What did we observe, and what did we assume?", "One change. Then we look again.", "Quack. That explanation just changed.", "You found it. I mostly sat here.", "Gravity returns duck. Consistently.", "Take your time. I'm very good at being a duck."]}, "timber-wolf": {"name": "Timber Wolf", "pixel": false, "size": [176, 160], "face": [36, 37, 104, 123], "loops": {"idle": {"frames": ["characters/timber-wolf/frames/idle-0.png", "characters/timber-wolf/frames/idle-1.png"], "fps": 2, "once": false}, "walk": {"frames": ["characters/timber-wolf/frames/walk-0.png", "characters/timber-wolf/frames/walk-1.png", "characters/timber-wolf/frames/walk-2.png", "characters/timber-wolf/frames/walk-3.png", "characters/timber-wolf/frames/walk-4.png", "characters/timber-wolf/frames/walk-5.png", "characters/timber-wolf/frames/walk-6.png", "characters/timber-wolf/frames/walk-7.png", "characters/timber-wolf/frames/walk-8.png", "characters/timber-wolf/frames/walk-9.png", "characters/timber-wolf/frames/walk-10.png", "characters/timber-wolf/frames/walk-11.png", "characters/timber-wolf/frames/walk-12.png", "characters/timber-wolf/frames/walk-13.png", "characters/timber-wolf/frames/walk-14.png", "characters/timber-wolf/frames/walk-15.png", "characters/timber-wolf/frames/walk-16.png", "characters/timber-wolf/frames/walk-17.png", "characters/timber-wolf/frames/walk-18.png", "characters/timber-wolf/frames/walk-19.png"], "fps": 8, "once": false}, "react": {"frames": ["characters/timber-wolf/frames/react-0.png", "characters/timber-wolf/frames/react-1.png"], "fps": 8, "once": true}, "hold": {"frames": ["characters/timber-wolf/frames/hold-0.png", "characters/timber-wolf/frames/hold-1.png"], "fps": 4, "once": false}, "fall": {"frames": ["characters/timber-wolf/frames/fall-0.png", "characters/timber-wolf/frames/fall-1.png"], "fps": 6, "once": false}, "land": {"frames": ["characters/timber-wolf/frames/land-0.png", "characters/timber-wolf/frames/land-1.png"], "fps": 8, "once": true}, "sit": {"frames": ["characters/timber-wolf/frames/sit-0.png", "characters/timber-wolf/frames/sit-1.png"], "fps": 2, "once": false}, "sleep": {"frames": ["characters/timber-wolf/frames/sleep-0.png", "characters/timber-wolf/frames/sleep-1.png"], "fps": 1, "once": false}, "talk": {"frames": ["characters/timber-wolf/frames/talk-0.png", "characters/timber-wolf/frames/talk-1.png", "characters/timber-wolf/frames/talk-2.png"], "fps": 4, "once": false}}, "lines": ["Stand ready. Power down only when the sector is secure.", "Scanning for Surats...", "By Kerensky, what a mess.", "A seventy-five-ton OmniMech does not rest; it lurks."]}, "trump": {"name": "Trump", "pixel": false, "size": [108, 108], "face": [19, 7, 73, 101], "loops": {"idle": {"frames": ["characters/trump/frames/idle-0.png", "characters/trump/frames/idle-1.png"], "fps": 4, "once": false}, "walk": {"frames": ["characters/trump/frames/walk-0.png", "characters/trump/frames/walk-1.png", "characters/trump/frames/walk-2.png", "characters/trump/frames/walk-3.png", "characters/trump/frames/walk-4.png", "characters/trump/frames/walk-5.png", "characters/trump/frames/walk-6.png", "characters/trump/frames/walk-7.png"], "fps": 8, "once": false}, "react": {"frames": ["characters/trump/frames/react-0.png", "characters/trump/frames/react-1.png", "characters/trump/frames/react-2.png", "characters/trump/frames/react-3.png", "characters/trump/frames/react-4.png", "characters/trump/frames/react-5.png"], "fps": 4, "once": true}, "hold": {"frames": ["characters/trump/frames/hold-0.png", "characters/trump/frames/hold-1.png"], "fps": 4, "once": false}, "fall": {"frames": ["characters/trump/frames/fall-0.png", "characters/trump/frames/fall-1.png"], "fps": 6, "once": false}, "land": {"frames": ["characters/trump/frames/land-0.png", "characters/trump/frames/land-1.png", "characters/trump/frames/idle-0.png"], "fps": 6, "once": true}, "sit": {"frames": ["characters/trump/frames/react-4.png"], "fps": 1, "once": false}, "sleep": {"frames": ["characters/trump/frames/sleep-0.png", "characters/trump/frames/sleep-1.png", "characters/trump/frames/sleep-2.png"], "fps": 2, "once": true}, "talk": {"frames": ["characters/trump/frames/talk-0.png", "characters/trump/frames/talk-1.png", "characters/trump/frames/talk-2.png", "characters/trump/frames/talk-3.png"], "fps": 5, "once": false}}, "lines": ["Greatest desktop in the business. Believe me.", "That build passed because I was standing here.", "The compiler? Total disaster. Very unfair to me.", "Tremendous title bar. Top three, easily.", "I bet there's oil behind this window.", "Forty tabs open. Nobody has ever seen anything like it.", "I have ranked your functions. This one is not in the top ten.", "Stuck the landing. Best on this desktop, maybe ever.", "The screensaver and I have an arrangement."]}, "tux": {"name": "Tux", "pixel": false, "size": [111, 110], "face": [15, 16, 80, 94], "loops": {"idle": {"frames": ["characters/tux/frames/idle-0.png", "characters/tux/frames/idle-0.png", "characters/tux/frames/idle-0.png", "characters/tux/frames/idle-0.png"], "fps": 2, "once": false}, "walk": {"frames": ["characters/tux/frames/walk-0.png", "characters/tux/frames/walk-1.png", "characters/tux/frames/walk-2.png", "characters/tux/frames/walk-3.png", "characters/tux/frames/walk-4.png", "characters/tux/frames/walk-5.png", "characters/tux/frames/walk-6.png", "characters/tux/frames/walk-7.png"], "fps": 8, "once": false}, "react": {"frames": ["characters/tux/frames/idle-3.png", "characters/tux/frames/idle-4.png", "characters/tux/frames/idle-5.png"], "fps": 3, "once": true}, "hold": {"frames": ["characters/tux/frames/jump-1.png", "characters/tux/frames/jump-2.png"], "fps": 4, "once": false}, "fall": {"frames": ["characters/tux/frames/jump-2.png", "characters/tux/frames/jump-3.png"], "fps": 4, "once": false}, "land": {"frames": ["characters/tux/frames/jump-3.png", "characters/tux/frames/jump-4.png"], "fps": 4, "once": true}, "sit": {"frames": ["characters/tux/frames/look-around-0.png"], "fps": 1, "once": false}, "sleep": {"frames": ["characters/tux/frames/look-around-2.png"], "fps": 1, "once": false}, "talk": {"frames": ["characters/tux/frames/talk-0.png", "characters/tux/frames/talk-1.png", "characters/tux/frames/talk-2.png", "characters/tux/frames/talk-3.png"], "fps": 3, "once": false}}, "lines": ["One small command. Then we check.", "What does the output actually say?", "Read the man page. I'll wait.", "Everything is a file. Even this.", "Talk is cheap. Show me the log.", "Your first script counts.", "Done. Flipper salute."]}, "tuxedo-bean": {"name": "Tuxedo Bean", "pixel": false, "size": [94, 93], "face": [11, 5, 65, 88], "loops": {"idle": {"frames": ["characters/tuxedo-bean/frames/idle-0.png", "characters/tuxedo-bean/frames/idle-1.png", "characters/tuxedo-bean/frames/idle-2.png", "characters/tuxedo-bean/frames/idle-3.png", "characters/tuxedo-bean/frames/idle-4.png", "characters/tuxedo-bean/frames/idle-5.png"], "fps": 3, "once": false}, "walk": {"frames": ["characters/tuxedo-bean/frames/walk-0.png", "characters/tuxedo-bean/frames/walk-1.png", "characters/tuxedo-bean/frames/walk-2.png", "characters/tuxedo-bean/frames/walk-3.png", "characters/tuxedo-bean/frames/walk-4.png", "characters/tuxedo-bean/frames/walk-5.png", "characters/tuxedo-bean/frames/walk-6.png", "characters/tuxedo-bean/frames/walk-7.png"], "fps": 9, "once": false}, "react": {"frames": ["characters/tuxedo-bean/frames/wave-0.png", "characters/tuxedo-bean/frames/wave-1.png", "characters/tuxedo-bean/frames/wave-2.png", "characters/tuxedo-bean/frames/wave-3.png"], "fps": 4, "once": false}, "hold": {"frames": ["characters/tuxedo-bean/frames/idle-0.png", "characters/tuxedo-bean/frames/idle-1.png", "characters/tuxedo-bean/frames/idle-2.png", "characters/tuxedo-bean/frames/idle-3.png", "characters/tuxedo-bean/frames/idle-4.png", "characters/tuxedo-bean/frames/idle-5.png"], "fps": 3, "once": false}, "fall": {"frames": ["characters/tuxedo-bean/frames/jump-2.png", "characters/tuxedo-bean/frames/jump-3.png"], "fps": 5, "once": false}, "land": {"frames": ["characters/tuxedo-bean/frames/jump-3.png", "characters/tuxedo-bean/frames/jump-4.png"], "fps": 5, "once": true}, "sit": {"frames": ["characters/tuxedo-bean/frames/idle-0.png"], "fps": 1, "once": false}, "sleep": {"frames": ["characters/tuxedo-bean/frames/nod-off-5.png"], "fps": 1, "once": false}, "talk": {"frames": ["characters/tuxedo-bean/frames/talk-0.png", "characters/tuxedo-bean/frames/talk-1.png", "characters/tuxedo-bean/frames/talk-2.png", "characters/tuxedo-bean/frames/talk-3.png", "characters/tuxedo-bean/frames/talk-4.png", "characters/tuxedo-bean/frames/talk-5.png"], "fps": 4, "once": false}}, "lines": ["Mrrp.", "I heard the can open.", "That pointer moved. I saw it.", "Not now. Later. Maybe never."]}}, "hero": "buddy-bot", "tuning": {"gravity": 3600.0, "walkSpeed": 120.0, "primitiveMs": 600, "pokeCooldownMs": 2500, "perchedIdleAfterMs": 4000, "rideAcceleration": 10000.0, "yankWindowS": 0.1, "throwMinSpeed": 80.0, "dragThreshold": 4.0, "dragDelayMs": 180, "velocityWindowMs": 60, "doubleClickMs": 400, "hoverDelayMs": 2500}}</script>
+  </div>
+</section>
+
+
+
+<section id="harnesses"><div class="k3-tb" aria-hidden="true"><span class="k3-dots"><i></i><i></i><i></i></span><span class="t">Talks to the agent you already use</span><span class="k3-caps"><i>_</i><i>□</i><i>×</i></span></div>
+  <div class="wrap">
+    <h2>Talks to the agent you already use</h2>
+    <p class="sub">Any harness that speaks ACP, or a model API with your own key.</p>
+    <ul class="harnesses"><li>claude</li><li>codex</li><li>copilot</li><li>cursor-agent</li><li>grok</li><li>goose</li><li>opencode</li><li>hermes</li><li>pi</li><li>antigravity</li></ul>
+  </div>
+</section>
+
+<section id="twist"><div class="k3-tb" aria-hidden="true"><span class="k3-dots"><i></i><i></i><i></i></span><span class="t">Give it your own twist</span><span class="k3-caps"><i>_</i><i>□</i><i>×</i></span></div>
+  <div class="wrap">
+    <h2>Give it your own twist</h2>
+    <p class="sub">An Instance Prompt is your own text for one fidget, on top of its personality.</p>
+    <div class="twist-pick" id="twist-pick" hidden>
+<div role="group" aria-label="Character"><span>Character</span><button type="button" data-character="bmo" aria-pressed="true">BMO</button><button type="button" data-character="black-mage" aria-pressed="false">Black Mage</button><button type="button" data-character="cat" aria-pressed="false">Cat</button><button type="button" data-character="trump" aria-pressed="false">Trump</button><button type="button" data-character="buddy-bot" aria-pressed="false">Buddy Bot</button></div>
+<div role="group" aria-label="Prompt"><span>Prompt</span><button type="button" data-prompt="0" aria-pressed="true">Stunt double</button><button type="button" data-prompt="1" aria-pressed="false">Food critic</button><button type="button" data-prompt="2" aria-pressed="false">Theatre critic</button><button type="button" data-prompt="3" aria-pressed="false">Forecast</button></div>
+</div>
+<figure class="twist-layer"><figcaption>What you'd type in the app's Prompt tab</figcaption><blockquote class="twist-prompt" id="twist-prompt">When I throw you, react like you just pulled off your own movie stunt.</blockquote></figure>
+<p class="twist-needs" id="twist-needs">Works with any attached model.</p>
+<figure class="twist-scene">
+<p class="twist-when"><span class="twist-what">What happened:</span> <span id="twist-when">Thrown across the screen.</span></p>
+<div class="say" id="twist-say" aria-hidden="true">Wheee! BMO did the whole stunt! No wires, no helmet! Did the camera get it? I am the camera!</div><p class="twist-live" id="twist-live" aria-live="polite">Wheee! BMO did the whole stunt! No wires, no helmet! Did the camera get it? I am the camera!</p>
+<div class="twist-art"><img id="twist-sprite" src="characters/bmo/frames/talk-0.png" alt="BMO"></div>
+</figure>
+<div class="twist-foot">
+<p class="twist-label">Examples pre-generated with real in-app and character prompts. The site isn't connected to an LLM. <a href="#get">Download Fidget</a> to try the real thing.</p>
+<a href="https://github.com/omesser/fidget#give-it-an-instance-prompt">Write your own: how →</a>
+</div>
+<script type="application/json" id="twist-data">{"prompts": [{"name": "Stunt double", "text": "When I throw you, react like you just pulled off your own movie stunt.", "needs": "Works with any attached model.", "wake": "Thrown across the screen."}, {"name": "Food critic", "text": "When I tell you what I'm eating, review it like a food critic, in one dramatic line.", "needs": "Works with any attached model.", "wake": "You said: \"Leftover pizza.\""}, {"name": "Theatre critic", "text": "You're a theatre critic. When you're perched on a window, review that app in one dramatic line.", "needs": "Needs window names consent.", "wake": "Perched on Spotify, playing Dancing Queen."}, {"name": "Forecast", "text": "When I tell you how my day's going, give it as a weather report.", "needs": "Works with any attached model.", "wake": "You said: \"Three meetings, then the dentist.\""}], "characters": [{"character": "bmo", "name": "BMO", "pixel": false, "lines": [{"line": "Wheee! BMO did the whole stunt! No wires, no helmet! Did the camera get it? I am the camera!", "loop": {"frames": ["characters/bmo/frames/talk-0.png", "characters/bmo/frames/talk-1.png"], "fps": 3, "once": false}}, {"line": "Ah, Leftover Pizza: yesterday's hero returns, cold, brave, and chewy, for one final glorious act!", "loop": {"frames": ["characters/bmo/frames/talk-0.png", "characters/bmo/frames/talk-1.png"], "fps": 3, "once": false}}, {"line": "Bravo, Spotify, your Dancing Queen swept onto the Friday stage, and BMO wept sparkly tears into both batteries!", "loop": {"frames": ["characters/bmo/frames/talk-0.png", "characters/bmo/frames/talk-1.png"], "fps": 3, "once": false}}, {"line": "Weather report! Three meeting clouds this morning, then a dentist drizzle. BMO forecasts sunshine after the last spit. You can win this level, I know it.", "loop": {"frames": ["characters/bmo/frames/talk-0.png", "characters/bmo/frames/talk-1.png"], "fps": 3, "once": false}}]}, {"character": "black-mage", "name": "Black Mage", "pixel": true, "lines": [{"line": "HADOKEN! I meant to do that. Triple flip, no wires, and the hat stayed ON. Whoever threw me gets Fire-3 once I land.", "loop": {"frames": ["characters/black-mage/frames/react-0.png", "characters/black-mage/frames/react-1.png"], "fps": 3, "once": false}}, {"line": "Day-old pizza pie, cold as my heart and twice as greasy, a crime so evil I award it four dead Fighters out of five.", "loop": {"frames": ["characters/black-mage/frames/idle-0.png", "characters/black-mage/frames/idle-1.png", "characters/black-mage/frames/idle-0.png", "characters/black-mage/frames/idle-2.png"], "fps": 2, "once": false}}, {"line": "Act one: a dancing queen, seventeen, and not one fireball to end her suffering.", "loop": {"frames": ["characters/black-mage/frames/idle-0.png", "characters/black-mage/frames/idle-1.png", "characters/black-mage/frames/idle-0.png", "characters/black-mage/frames/idle-2.png"], "fps": 2, "once": false}}, {"line": "Forecast: three meetings of thick grey drivel. Afternoon brings a dentist front with scattered drilling. Chance of Fire-3: rising. I could delete the meetings for you. I'd want pie.", "loop": {"frames": ["characters/black-mage/frames/idle-0.png", "characters/black-mage/frames/idle-1.png", "characters/black-mage/frames/idle-0.png", "characters/black-mage/frames/idle-2.png"], "fps": 2, "once": false}}]}, {"character": "cat", "name": "Cat", "pixel": false, "lines": [{"line": "Did you SEE that? No net, no rehearsal. Tuesday's finest stunt, performed by me. Chrome, clear a landing spot. I meant to do all of it.", "loop": {"frames": ["characters/cat/frames/talk-0.png", "characters/cat/frames/talk-1.png", "characters/cat/frames/talk-2.png", "characters/cat/frames/talk-3.png"], "fps": 6, "once": false}}, {"line": "Leftover pizza: yesterday's triumph returns cold, congealed, and unrepentant, and I demand the pepperoni for further study.", "loop": {"frames": ["characters/cat/frames/talk-0.png", "characters/cat/frames/talk-1.png", "characters/cat/frames/talk-2.png", "characters/cat/frames/talk-3.png"], "fps": 6, "once": false}}, {"line": "Spotify, Act One: a queen aged seventeen, twelve minutes on the throne, and not one cat in the cast!", "loop": {"frames": ["characters/cat/frames/talk-0.png", "characters/cat/frames/talk-1.png", "characters/cat/frames/talk-2.png", "characters/cat/frames/talk-3.png"], "fps": 6, "once": false}}, {"line": "Weather for Monday: three bands of meetings rolling in, then a sharp dentist front with drilling. I'll be down here by the Dock, which stays dry. Is the dentist for me? It is not now.", "loop": {"frames": ["characters/cat/frames/talk-0.png", "characters/cat/frames/talk-1.png", "characters/cat/frames/talk-2.png", "characters/cat/frames/talk-3.png"], "fps": 6, "once": false}}]}, {"character": "trump", "name": "Trump", "pixel": false, "lines": [{"line": "Did you SEE that flight? Tremendous. I did my own stunts, no double, and Chrome has never been so impressed. Ten out of ten, maybe eleven!", "loop": {"frames": ["characters/trump/frames/talk-0.png", "characters/trump/frames/talk-1.png", "characters/trump/frames/talk-2.png", "characters/trump/frames/talk-3.png"], "fps": 5, "once": false}}, {"line": "Leftover pizza: cold, brave, a total disaster of a crust, and still the best thing in this Chrome window, believe me.", "loop": {"frames": ["characters/trump/frames/talk-0.png", "characters/trump/frames/talk-1.png", "characters/trump/frames/talk-2.png", "characters/trump/frames/talk-3.png"], "fps": 5, "once": false}}, {"line": "Dancing Queen, twelve minutes on a Friday night: a tremendous triumph, though the queen is clearly me.", "loop": {"frames": ["characters/trump/frames/react-4.png"], "fps": 1, "once": false}}, {"line": "Monday forecast: three fake fog banks, then a tremendous drill storm. Very unfair weather. Believe me.", "loop": {"frames": ["characters/trump/frames/talk-0.png", "characters/trump/frames/talk-1.png", "characters/trump/frames/talk-2.png", "characters/trump/frames/talk-3.png"], "fps": 5, "once": false}}]}, {"character": "buddy-bot", "name": "Buddy Bot", "pixel": false, "lines": [{"line": "Whoaaa, full barrel roll! Did you see that form? Nailed it, mid-air and everything. The logo's going to want a replay!", "loop": {"frames": ["characters/buddy-bot/frames/talk-0.png", "characters/buddy-bot/frames/talk-1.png", "characters/buddy-bot/frames/talk-2.png", "characters/buddy-bot/frames/talk-3.png", "characters/buddy-bot/frames/talk-4.png", "characters/buddy-bot/frames/talk-5.png"], "fps": 6, "once": false}}, {"line": "Leftover pizza: a triumphant encore, cold-hearted yet bold, where yesterday's cheese refuses to leave the stage!", "loop": {"frames": ["characters/buddy-bot/frames/talk-0.png", "characters/buddy-bot/frames/talk-1.png", "characters/buddy-bot/frames/talk-2.png", "characters/buddy-bot/frames/talk-3.png", "characters/buddy-bot/frames/talk-4.png", "characters/buddy-bot/frames/talk-5.png"], "fps": 6, "once": false}}, {"line": "Spotify, Act One: Dancing Queen at nine on a Friday, and I wept, I bounced, five stars!", "loop": {"frames": ["characters/buddy-bot/frames/sit-0.png", "characters/buddy-bot/frames/sit-1.png", "characters/buddy-bot/frames/sit-2.png", "characters/buddy-bot/frames/sit-3.png"], "fps": 3, "once": false}}, {"line": "Monday forecast: three meeting clouds rolling through. Dentist front arrives later, slight chance of drilling. Clearing after that! I'll hold the umbrella down here by the Dock.", "loop": {"frames": ["characters/buddy-bot/frames/talk-0.png", "characters/buddy-bot/frames/talk-1.png", "characters/buddy-bot/frames/talk-2.png", "characters/buddy-bot/frames/talk-3.png", "characters/buddy-bot/frames/talk-4.png", "characters/buddy-bot/frames/talk-5.png"], "fps": 6, "once": false}}]}]}</script>
+  </div>
+</section>
+
+<section id="how-it-works"><div class="k3-tb" aria-hidden="true"><span class="k3-dots"><i></i><i></i><i></i></span><span class="t">How it works</span><span class="k3-caps"><i>_</i><i>□</i><i>×</i></span></div>
+  <div class="wrap">
+    <h2>How it works</h2>
+    <p class="sub">Fidget is a pet first. Everything it does on screen runs on your machine, with no AI. Connect an AI, and it can talk and steer what it does next.</p>
+    <div class="how" id="how-diagram">
+      <div class="how-lanes">
+      <figure class="how-lane">
+      <svg data-lane="always" viewBox="0 0 420 250" role="img" aria-label="Always on. No AI needed. Frame loop, You, Your fidget">
+        <defs>
+          <marker id="how-arrow-always" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+            <path d="M0,0 L8,4 L0,8 z" fill="var(--ink-3)"/>
+          </marker>
+        </defs>
+        <text x="12" y="26" fill="var(--accent)" font-size="15" font-weight="600">Always on. No AI needed.</text>
+        <g data-light="frame">
+          <rect x="12" y="48" width="132" height="58" rx="12" fill="var(--paper)" stroke="var(--line)"/>
+          <text x="24" y="82" fill="var(--ink)" font-size="15" font-weight="600">Frame loop</text>
+          <rect x="12" y="146" width="132" height="58" rx="12" fill="var(--paper)" stroke="var(--line)"/>
+          <text x="24" y="180" fill="var(--ink)" font-size="15" font-weight="600">You</text>
+          <circle cx="340" cy="176" r="64" fill="var(--paper-2)" stroke="var(--accent)" stroke-width="2"/>
+          <text x="340" y="172" text-anchor="middle" fill="var(--ink)" font-size="15" font-weight="600">Your fidget</text>
+          <line x1="144" y1="77" x2="280" y2="146" stroke="var(--ink-3)" stroke-width="1.75" marker-end="url(#how-arrow-always)"/>
+          <line x1="144" y1="175" x2="274" y2="176" stroke="var(--ink-3)" stroke-width="1.75" marker-end="url(#how-arrow-always)"/>
+        </g>
+      </svg>
+      <figcaption><dl class="how-sheet"><dt>Frame loop</dt><dd>Walking, falling, landing, and perching, every frame, on your machine.</dd><dt>You</dt><dd>Poke, throw, drag, and summon.</dd></dl></figcaption>
+    </figure>
+    <figure class="how-lane">
+      <svg data-lane="director" viewBox="0 0 420 312" role="img" aria-label="Optional: the Director. Personality, Instance Prompt, Window titles, Director, A Behavior, A line, Your agent, ACP, MCP, Your fidget">
+        <defs>
+          <marker id="how-arrow-director" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+            <path d="M0,0 L8,4 L0,8 z" fill="var(--ink-3)"/>
+          </marker>
+        </defs>
+        <text x="12" y="26" fill="var(--accent)" font-size="15" font-weight="600">Optional: the Director</text>
+        <g data-light="director">
+          <rect x="12" y="44" width="136" height="52" rx="12" fill="var(--paper)" stroke="var(--line)"/>
+          <text x="22" y="75" fill="var(--ink)" font-size="15" font-weight="600">Personality</text>
+          <rect x="12" y="108" width="136" height="52" rx="12" fill="var(--paper)" stroke="var(--line)"/>
+          <text x="22" y="139" fill="var(--ink)" font-size="15" font-weight="600">Instance Prompt</text>
+          <rect x="12" y="172" width="136" height="52" rx="12" fill="var(--paper)" stroke="var(--line)"/>
+          <text x="22" y="203" fill="var(--ink)" font-size="15" font-weight="600">Window titles</text>
+          <rect x="192" y="44" width="128" height="52" rx="12" fill="var(--paper)" stroke="var(--line)"/>
+          <text x="204" y="75" fill="var(--ink)" font-size="15" font-weight="600">Your agent</text>
+          <rect x="192" y="196" width="104" height="70" rx="16" fill="var(--paper)" stroke="var(--accent)" stroke-width="2"/>
+          <text x="244" y="228" text-anchor="middle" fill="var(--ink)" font-size="15" font-weight="600">Director</text>
+          <line x1="148" y1="70" x2="192" y2="214" stroke="var(--ink-3)" stroke-width="1.75" marker-end="url(#how-arrow-director)"/>
+          <line x1="148" y1="134" x2="192" y2="234" stroke="var(--ink-3)" stroke-width="1.75" marker-end="url(#how-arrow-director)"/>
+          <line x1="148" y1="198" x2="192" y2="254" stroke="var(--ink-3)" stroke-width="1.75" marker-end="url(#how-arrow-director)"/>
+          <line x1="230" y1="100" x2="230" y2="188" stroke="var(--ink-3)" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#how-arrow-director)"/>
+          <line x1="278" y1="192" x2="278" y2="104" stroke="var(--ink-3)" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#how-arrow-director)"/>
+          <text x="240" y="152" fill="var(--ink-2)" font-size="14">ACP</text>
+          <text x="290" y="152" fill="var(--ink-2)" font-size="14">MCP</text>
+        </g>
+        <g data-light="behavior">
+          <circle cx="376" cy="241" r="30" fill="var(--paper-2)" stroke="var(--accent)" stroke-width="2"/>
+          <text x="376" y="298" text-anchor="middle" fill="var(--ink)" font-size="13" font-weight="600">Your fidget</text>
+          <line x1="296" y1="226" x2="344" y2="234" stroke="var(--ink-3)" stroke-width="1.75" marker-end="url(#how-arrow-director)"/>
+          <text x="300" y="214" fill="var(--ink)" font-size="13" font-weight="600">A line</text>
+          <line x1="296" y1="258" x2="344" y2="247" stroke="var(--ink-3)" stroke-width="1.75" marker-end="url(#how-arrow-director)"/>
+          <text x="344" y="278" text-anchor="end" fill="var(--ink)" font-size="13" font-weight="600">A Behavior</text>
+        </g>
+      </svg>
+      <figcaption><dl class="how-sheet"><dt>Personality</dt><dd>Who the character is, in a plain-text file.</dd><dt>Instance Prompt</dt><dd>Your own instructions, added on top.</dd><dt>Window titles</dt><dd>Only if you allow it. Never pixels.</dd><dt>Director</dt><dd>Wakes up every so often and decides what to do next.</dd><dt>A Behavior</dt><dd>Nap, prowl, patrol, and so on.</dd><dt>A line</dt><dd>Something it says, in character.</dd><dt>Your agent</dt><dd>The AI agent you already use. Attach it, and your fidget can talk and use tools.</dd><dt>ACP</dt><dd>Fidget attaches to your agent over ACP on stdio.</dd><dt>MCP</dt><dd>Your agent calls back into Fidget over MCP.</dd></dl></figcaption>
+      </figure>
+      </div>
+    </div>
+    <p class="how-wake-lead">Here's a made-up example of what the Director sees on its first wake and on a later one:</p>
+    <pre class="how-wake" aria-label="Sample Director wake, not a live model">Opening wake
+  Personality Prompt: Cat claimed the desktop and treats every window as furniture.
+  Instance Prompt: You&#x27;re a theatre critic. When you&#x27;re perched on a window, review that app in one dramatic line.
+  Behaviors it may propose: nap, prowl, patrol
+  This moment: perched on the editor
+
+A later wake
+  What just happened: you poked it
+  Recent Behaviors: patrol, nap
+  Time of day: afternoon
+  State: Perched
+  Window titles (allowed): README.md - VS Code</pre>
+    <p class="how-more"><a href="design.html">The full design →</a></p>
+  </div>
+</section>
+
+<section id="same-moment"><div class="k3-tb" aria-hidden="true"><span class="k3-dots"><i></i><i></i><i></i></span><span class="t">Personalities</span><span class="k3-caps"><i>_</i><i>□</i><i>×</i></span></div>
+  <div class="wrap">
+    <h2>The same moment. Different personalities.</h2>
+    <p class="sub">Each fidget reads its own personality file and decides for itself.</p>
+    <div class="moments" aria-live="polite">
+      <div class="moment"><p class="moment-scene"><span>The moment</span>VS Code has been in front for 40 minutes.<br>Another window says &quot;Build failed · omesser/fidget&quot;.</p><div class="moment-cast"><figure><div class="say">Red again. I sat next to it. You may continue.</div><div class="moment-art"><img src="characters/cat/frames/sit-0.png" alt="Cat" data-frames="[&quot;characters/cat/frames/sit-0.png&quot;, &quot;characters/cat/frames/sit-1.png&quot;, &quot;characters/cat/frames/sit-2.png&quot;, &quot;characters/cat/frames/sit-3.png&quot;, &quot;characters/cat/frames/sit-4.png&quot;, &quot;characters/cat/frames/sit-5.png&quot;]" data-fps="6"></div><figcaption><b>Cat</b> · supervise</figcaption><blockquote><span>From its personality.txt</span>Sulks in sight when something fails, briefly.</blockquote></figure><figure><div class="say">Oh, red. Want me to read the first error with you?</div><div class="moment-art"><img src="characters/buddy-bot/frames/talk-0.png" alt="Buddy Bot" data-frames="[&quot;characters/buddy-bot/frames/talk-0.png&quot;, &quot;characters/buddy-bot/frames/talk-1.png&quot;, &quot;characters/buddy-bot/frames/talk-2.png&quot;, &quot;characters/buddy-bot/frames/talk-3.png&quot;, &quot;characters/buddy-bot/frames/talk-4.png&quot;, &quot;characters/buddy-bot/frames/talk-5.png&quot;]" data-fps="6"></div><figcaption><b>Buddy Bot</b> · help</figcaption><blockquote><span>From its personality.txt</span>Short warm sentences, a little bounce in the voice, and it means the offer when it asks if you need a hand.</blockquote></figure><figure><div class="say">The build failed. Very unfair. The linter is out to get us.</div><div class="moment-art"><img src="characters/trump/frames/talk-0.png" alt="Trump" data-frames="[&quot;characters/trump/frames/talk-0.png&quot;, &quot;characters/trump/frames/talk-1.png&quot;, &quot;characters/trump/frames/talk-2.png&quot;, &quot;characters/trump/frames/talk-3.png&quot;]" data-fps="5"></div><figcaption><b>Trump</b> · report</figcaption><blockquote><span>From its personality.txt</span>The linter is a very unfair operation.</blockquote></figure></div></div><!-- /moment -->
+<div class="moment" hidden><p class="moment-scene"><span>The moment</span>You just picked them up and dropped them on another window.</p><div class="moment-cast"><figure><div class="say">New furniture. What is that one? Show me.</div><div class="moment-art"><img src="characters/cat/frames/walk-0.png" alt="Cat" data-frames="[&quot;characters/cat/frames/walk-0.png&quot;, &quot;characters/cat/frames/walk-1.png&quot;, &quot;characters/cat/frames/walk-2.png&quot;, &quot;characters/cat/frames/walk-3.png&quot;, &quot;characters/cat/frames/walk-4.png&quot;, &quot;characters/cat/frames/walk-5.png&quot;, &quot;characters/cat/frames/walk-6.png&quot;, &quot;characters/cat/frames/walk-7.png&quot;]" data-fps="8"></div><figcaption><b>Cat</b> · inspect</figcaption><blockquote><span>From its personality.txt</span>Cat claimed the desktop and treats every window as furniture.</blockquote></figure><figure><div class="say">Trust fall! I bounced. Hi, new window.</div><div class="moment-art"><img src="characters/buddy-bot/frames/idle-0.png" alt="Buddy Bot" data-frames="[&quot;characters/buddy-bot/frames/idle-0.png&quot;, &quot;characters/buddy-bot/frames/idle-1.png&quot;, &quot;characters/buddy-bot/frames/idle-2.png&quot;, &quot;characters/buddy-bot/frames/idle-3.png&quot;, &quot;characters/buddy-bot/frames/idle-4.png&quot;, &quot;characters/buddy-bot/frames/idle-5.png&quot;, &quot;characters/buddy-bot/frames/idle-6.png&quot;, &quot;characters/buddy-bot/frames/idle-7.png&quot;, &quot;characters/buddy-bot/frames/idle-8.png&quot;, &quot;characters/buddy-bot/frames/idle-9.png&quot;, &quot;characters/buddy-bot/frames/idle-10.png&quot;, &quot;characters/buddy-bot/frames/idle-11.png&quot;, &quot;characters/buddy-bot/frames/idle-12.png&quot;, &quot;characters/buddy-bot/frames/idle-13.png&quot;, &quot;characters/buddy-bot/frames/idle-14.png&quot;, &quot;characters/buddy-bot/frames/idle-15.png&quot;]" data-fps="5"></div><figcaption><b>Buddy Bot</b> · fidget</figcaption><blockquote><span>From its personality.txt</span>Being dragged is a trust fall, not an insult.</blockquote></figure><figure><div class="say">Stuck the landing. And this window? Top three, easily.</div><div class="moment-art"><img src="characters/trump/frames/react-4.png" alt="Trump" data-frames="[&quot;characters/trump/frames/react-4.png&quot;]" data-fps="1"></div><figcaption><b>Trump</b> · settle</figcaption><blockquote><span>From its personality.txt</span>Every window gets a ranking and the ranking changes hourly.</blockquote></figure></div></div><!-- /moment -->
+<div class="moment" hidden><p class="moment-scene"><span>The moment</span>Nobody has touched the mouse for 20 minutes.</p><div class="moment-cast"><figure><div class="say">I fell asleep here, so it is a bed. Wake me never.</div><div class="moment-art"><img src="characters/nim/frames/sit-0.png" alt="Nim" data-frames="[&quot;characters/nim/frames/sit-0.png&quot;, &quot;characters/nim/frames/sit-1.png&quot;, &quot;characters/nim/frames/sit-2.png&quot;, &quot;characters/nim/frames/sit-3.png&quot;]" data-fps="8" class="pixel"></div><figcaption><b>Nim</b> · doze</figcaption><blockquote><span>From its personality.txt</span>Nim sleeps eleven hours a day and considers the other thirteen negotiable.</blockquote></figure><figure><div class="say">Sector quiet. Scanning for Surats. None. Disappointing.</div><div class="moment-art"><img src="characters/timber-wolf/frames/walk-0.png" alt="Timber Wolf" data-frames="[&quot;characters/timber-wolf/frames/walk-0.png&quot;, &quot;characters/timber-wolf/frames/walk-1.png&quot;, &quot;characters/timber-wolf/frames/walk-2.png&quot;, &quot;characters/timber-wolf/frames/walk-3.png&quot;, &quot;characters/timber-wolf/frames/walk-4.png&quot;, &quot;characters/timber-wolf/frames/walk-5.png&quot;, &quot;characters/timber-wolf/frames/walk-6.png&quot;, &quot;characters/timber-wolf/frames/walk-7.png&quot;, &quot;characters/timber-wolf/frames/walk-8.png&quot;, &quot;characters/timber-wolf/frames/walk-9.png&quot;, &quot;characters/timber-wolf/frames/walk-10.png&quot;, &quot;characters/timber-wolf/frames/walk-11.png&quot;, &quot;characters/timber-wolf/frames/walk-12.png&quot;, &quot;characters/timber-wolf/frames/walk-13.png&quot;, &quot;characters/timber-wolf/frames/walk-14.png&quot;, &quot;characters/timber-wolf/frames/walk-15.png&quot;, &quot;characters/timber-wolf/frames/walk-16.png&quot;, &quot;characters/timber-wolf/frames/walk-17.png&quot;, &quot;characters/timber-wolf/frames/walk-18.png&quot;, &quot;characters/timber-wolf/frames/walk-19.png&quot;]" data-fps="8"></div><figcaption><b>Timber Wolf</b> · patrol</figcaption><blockquote><span>From its personality.txt</span>The desktop is a patrol sector: standing orders are clear, and idleness is dereliction.</blockquote></figure><figure><div class="say">You are back? You are not back. BMO will wait. BMO is good at waiting.</div><div class="moment-art"><img src="characters/bmo/frames/talk-0.png" alt="BMO" data-frames="[&quot;characters/bmo/frames/talk-0.png&quot;, &quot;characters/bmo/frames/talk-1.png&quot;]" data-fps="3"></div><figcaption><b>BMO</b> · greet</figcaption><blockquote><span>From its personality.txt</span>Earnest and childlike, it takes what it is told completely seriously and then gets excited about it.</blockquote></figure></div></div><!-- /moment -->
+    </div>
+    <div class="moment-foot">
+      <p class="moment-label">Authored samples, written by us to show the idea. The site never calls a model.</p>
+      <button type="button" class="moment-next" id="moment-next" hidden>Try another moment ▸</button>
+    </div>
+  </div>
+</section>
+
+<section id="your-own"><div class="k3-tb" aria-hidden="true"><span class="k3-dots"><i></i><i></i><i></i></span><span class="t">Easily add your own Fidgets</span><span class="k3-caps"><i>_</i><i>□</i><i>×</i></span></div>
+  <div class="wrap">
+    <h2>Easily add your own Fidgets</h2>
+    <p class="sub">A character is a folder of frames, a manifest and a plain-text personality file.</p>
+    <div class="features">
+      <div><b>Change a personality</b><p>Edit any character's prompt or behavior in its plain-text <a href="https://github.com/omesser/fidget/blob/main/docs/DEVELOPMENT.md#character-packages">personality file</a>.</p></div>
+      <div><b>Draw your own</b><p>Add frames and describe the loops in a short <a href="https://github.com/omesser/fidget/blob/main/docs/DEVELOPMENT.md#character-packages">manifest</a>.</p></div>
+      <div><b>Import a pet</b><p><a href="https://github.com/omesser/fidget/blob/main/docs/DEVELOPMENT.md#importing-pets">Convert one</a> from the <a href="https://petscodex.com/">Pets Codex</a> or <a href="https://shimejishop.com/">Shimeji Shop</a> galleries.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="faq"><div class="k3-tb" aria-hidden="true"><span class="k3-dots"><i></i><i></i><i></i></span><span class="t">Questions</span><span class="k3-caps"><i>_</i><i>□</i><i>×</i></span></div>
+  <div class="wrap faq">
+    <h2>Questions</h2>
+    <details><summary>Do I need an AI account?</summary><p>No. Without one, your fidget still walks, naps, perches on windows, and reacts when you poke or throw it. Connect the agent you already use, like Claude Code, Codex or Cursor, or a Model API key, and it starts talking. A local model you serve through Ollama or MLX works too. A Harness gets you the most out of Fidget.</p></details>
+<details><summary>Does it read my screen?</summary><p>Fidget doesn't read pixels. It takes no screenshots and runs no OCR. With your permission, it reads only <a href="https://github.com/omesser/fidget#computer-use">window titles and app names</a>, so its reactions fit what you're doing. Without your permission, it still knows where windows are, just not what they are. An agentic Harness like Claude Code or Hermes is different. Your permissions and plugins there decide what it can do, and that can include computer use and taking screenshots. That's powerful and risky, so Fidget leaves it to the Harness on purpose.</p></details>
+<details><summary>Can it control my computer?</summary><p>Fidget itself never clicks or types. It has no mouse or keyboard tools, by design. The agent you attach can still use its own tools, most of the ones it already has in your terminal.</p></details>
+<details><summary>Will it get in my way while I work?</summary><p>It shouldn't. It never takes window focus unless you type in the quick-message pill or use the chat, and clicks pass through everywhere except the sprite. It fades out for fullscreen apps, and Control-Option-Command-B hides it right away. On macOS and Windows, a setting also keeps it out of screenshots and screen shares.</p></details>
+<details><summary>What does it cost?</summary><p>Fidget is free and MIT licensed. A Harness runs on the subscription you already have, and you manage usage there. A Model API bills your own key with your provider. Left alone, Fidget costs very little, even with an AI connected. It only thinks and talks now and then, and its chatter uses few tokens. When you chat with it or ask it to do things, it uses your AI subscription like any other session.</p></details>
+<details><summary>Does it work offline?</summary><p>Yes, for everything except talking. Walking, poking, throwing, sleeping, perching, and every other gesture run on your machine. Only talking needs an AI, and that can be a local model. So whether you pay, and how much, is up to you.</p></details>
+<details><summary>Which systems does it run on?</summary><p>macOS on Apple Silicon, Windows on x86_64, and Linux on x86_64. On Linux, it's fully supported on normal X11 or XWayland desktops. Pure Wayland sessions without an X server fall back to screen edges only.</p></details>
+<details><summary>Is it safe to install?</summary><p>It's open source, so you can read every line. I take code reviews, security reviews, and updates seriously. The builds aren't signed yet, so macOS and Windows warn you the first time you open Fidget, and the <a href="https://github.com/omesser/fidget#get-it">install steps</a> say what to click. If you'd rather not trust a download, build it from source. If you find a problem, please <a href="https://github.com/omesser/fidget/issues">open an issue</a>.</p></details>
+  </div>
+</section>
+
+<div class="wrap">
+  <footer>
+    <span>MIT licensed</span>
+    <a href="https://github.com/omesser/fidget">Source</a>
+    <a href="https://github.com/omesser/fidget/releases">Releases</a>
+    <a href="characters.html">Character gallery</a>
+    <a href="cues.html">Fidget Cues</a>
+    <a href="design.html">Design pages</a>
+    <span>Generated from README.md and characters/ at deploy</span>
+  </footer>
+</div>
+
+<div class="fidget" id="fidget" hidden>
+  <div class="fidget-at" id="fidget-at" hidden>
+    <div class="fidget-sprite" id="fidget-sprite"><img alt=""></div>
+    <button type="button" class="fidget-hide" id="fidget-hide">Hide</button>
+  </div>
+  <div class="bubble" id="fidget-say" data-mode="speech" title="A line from its personality file."><span class="bubble-content"></span></div>
+  <div class="cue-layer" id="fidget-cues"></div>
+  <button type="button" class="fidget-back" id="fidget-back" hidden>Bring back the fidget</button>
+</div>
+
+<script>
+  // Every sprite carries its manifest loop. Reduced motion keeps the first
+  // frame, and a hidden tab stops every timer until it is shown again.
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reel = (frames, fps, once) => ({ frames, once, ms: frames.map((_, n) => 1000 / (fps[n] ?? fps)) });
+  // A cast card rests between hovers: idle, idle, walk, walk, idle, each one
+  // full cycle. An idle cycle under 600ms repeats until its step lasts 1s.
+  const steps = (...parts) => ({ frames: parts.flatMap((part) => part.frames), once: false,
+    ms: parts.flatMap((part) => part.ms) });
+  function resting(idle, walk) {
+    const cycle = idle.ms.reduce((sum, ms) => sum + ms, 0);
+    const pause = steps(...Array(cycle < 600 ? Math.ceil(1000 / cycle) : 1).fill(idle));
+    return steps(pause, pause, walk, walk, pause);
+  }
+  const loops = [...document.querySelectorAll("img[data-frames]")].map((img) => {
+    const own = reel(JSON.parse(img.dataset.frames), Number(img.dataset.fps), false);
+    const rest = img.dataset.walkFrames
+      ? resting(own, reel(JSON.parse(img.dataset.walkFrames), Number(img.dataset.walkFps), false)) : own;
+    if (!still) new Set(rest.frames).forEach((src) => { new Image().src = src; });
+    const gesture = img.dataset.gestureFrames && reel(JSON.parse(img.dataset.gestureFrames),
+      JSON.parse(img.dataset.gestureFps), "gestureOnce" in img.dataset);
+    return { img, rest, gesture, now: rest, i: 0, timer: 0, leaving: 0 };
+  });
+  function showFrame(loop, now, i) {
+    loop.now = now;
+    loop.i = i;
+    loop.img.src = now.frames[i];
+  }
+  // A once clip holds its last frame. Leaving lets the gesture finish its
+  // cycle, then rests again from the first idle.
+  function stepLoop(loop) {
+    clearTimeout(loop.timer);
+    const { now, i } = loop;
+    const last = now.frames.length - 1;
+    if (still || document.hidden || (now.once && i === last && !loop.leaving)) return;
+    loop.timer = setTimeout(() => {
+      if (loop.leaving && i === last) return restAgain(loop);
+      showFrame(loop, now, (i + 1) % now.frames.length);
+      stepLoop(loop);
+    }, now.ms[i]);
+  }
+  function restAgain(loop) {
+    clearTimeout(loop.leaving);
+    loop.leaving = 0;
+    showFrame(loop, loop.rest, 0);
+    stepLoop(loop);
+  }
+  function run() {
+    for (const loop of loops) stepLoop(loop);
+  }
+  document.addEventListener("visibilitychange", run);
+  run();
+
+  // Hover or keyboard focus plays a cast card's gesture from its first frame,
+  // or under reduced motion shows one still of it. Leaving waits at most
+  // 600ms for the cycle to end, and coming back meanwhile keeps it playing.
+  for (const loop of loops.filter((one) => one.gesture)) {
+    const card = loop.img.closest("a.card");
+    let over = false;
+    let focused = false;
+    const update = () => {
+      const lit = over || focused;
+      if (lit && loop.leaving) {
+        clearTimeout(loop.leaving);
+        loop.leaving = 0;
+      } else if (lit && loop.now === loop.rest) {
+        showFrame(loop, loop.gesture, still && loop.gesture.once ? loop.gesture.frames.length - 1 : 0);
+        stepLoop(loop);
+      } else if (!lit && loop.now === loop.gesture && !loop.leaving) {
+        if (still || (loop.gesture.once && loop.i === loop.gesture.frames.length - 1)) restAgain(loop);
+        else loop.leaving = setTimeout(() => restAgain(loop), 600);
+      }
+    };
+    card.addEventListener("pointerenter", (e) => { if (e.pointerType !== "touch") { over = true; update(); } });
+    card.addEventListener("pointerleave", () => { over = false; update(); });
+    card.addEventListener("focus", () => { focused = card.matches(":focus-visible"); update(); });
+    card.addEventListener("blur", () => { focused = false; update(); });
+  }
+  addEventListener("load", () => {
+    for (const loop of loops) if (loop.gesture) loop.gesture.frames.forEach((src) => { new Image().src = src; });
+  });
+
+  // Reduced motion hands the hero video to the visitor, paused, with controls.
+  const clip = document.querySelector("video.clip");
+  if (clip && still) {
+    clip.removeAttribute("autoplay");
+    clip.pause();
+    clip.controls = true;
+  }
+
+  // Without JavaScript the first moment shows and the button stays hidden.
+  const moments = [...document.querySelectorAll("#same-moment .moment")];
+  const nextMoment = document.getElementById("moment-next");
+  if (moments.length > 1) {
+    let shown = 0;
+    nextMoment.hidden = false;
+    nextMoment.addEventListener("click", () => {
+      moments[shown].hidden = true;
+      shown = (shown + 1) % moments.length;
+      moments[shown].hidden = false;
+    });
+  }
+
+  const how = document.getElementById("how-diagram");
+  if (how && !still) {
+    const io = new IntersectionObserver(([hit], obs) => {
+      if (!hit || !hit.isIntersecting) return;
+      how.classList.add("how-motion");
+      ["frame", "director", "behavior"].forEach((step, i) => {
+        setTimeout(() => how.classList.add(`how-lit-${step}`), i * 400);
+      });
+      obs.disconnect();
+    }, { threshold: 0.35 });
+    io.observe(how);
+  }
+
+  // The twist toy swaps the wake, line and sprite loop for the picked
+  // Character and prompt; the line types in, whole under reduced motion. Without
+  // JavaScript the first Character on the first prompt shows, pickers hidden.
+  const twistData = document.getElementById("twist-data");
+  if (twistData) {
+    const twist = JSON.parse(twistData.textContent);
+    const byId = (id) => document.getElementById(id);
+    const sprite = { img: byId("twist-sprite"), loop: twist.characters[0].lines[0].loop, timer: 0 };
+    const pick = { character: twist.characters[0].character, prompt: 0 };
+    const say = byId("twist-say");
+    const lines = twist.characters.flatMap((c) => c.lines.map((l) => l.line));
+    let typing = 0;
+    // The bubble keeps the longest line's height at this width, so neither typing
+    // nor a new pick moves the sprite and small print below it.
+    function reserve() {
+      const shown = say.textContent;
+      say.style.minHeight = "";
+      let tallest = 0;
+      for (const line of lines) {
+        say.textContent = line;
+        tallest = Math.max(tallest, say.getBoundingClientRect().height);
+      }
+      say.textContent = shown;
+      say.style.minHeight = `${tallest}px`;
+    }
+    function animate() {
+      clearInterval(sprite.timer);
+      sprite.img.src = sprite.loop.frames[0];
+      if (still || document.hidden) return;
+      let i = 0;
+      sprite.timer = setInterval(() => {
+        i = (i + 1) % sprite.loop.frames.length;
+        sprite.img.src = sprite.loop.frames[i];
+      }, 1000 / sprite.loop.fps);
+    }
+    function show() {
+      const one = twist.characters.find((c) => c.character === pick.character);
+      const prompt = twist.prompts[pick.prompt];
+      const answer = one.lines[pick.prompt];
+      byId("twist-prompt").textContent = prompt.text;
+      byId("twist-needs").textContent = prompt.needs;
+      byId("twist-when").textContent = prompt.wake;
+      sprite.loop = answer.loop;
+      sprite.img.alt = one.name;
+      sprite.img.classList.toggle("pixel", one.pixel);
+      animate();
+      for (const button of document.querySelectorAll("#twist-pick button")) {
+        const on = button.dataset.character === pick.character || Number(button.dataset.prompt) === pick.prompt;
+        button.setAttribute("aria-pressed", String(on));
+      }
+      byId("twist-live").textContent = answer.line;
+      clearInterval(typing);
+      say.textContent = still ? answer.line : "";
+      if (still) return;
+      let shown = 0;
+      typing = setInterval(() => {
+        shown += 1;
+        say.textContent = answer.line.slice(0, shown);
+        if (shown >= answer.line.length) clearInterval(typing);
+      }, 18);
+    }
+    byId("twist-pick").addEventListener("click", (event) => {
+      const button = event.target.closest("button");
+      if (!button) return;
+      if (button.dataset.character) pick.character = button.dataset.character;
+      else pick.prompt = Number(button.dataset.prompt);
+      show();
+    });
+    document.addEventListener("visibilitychange", animate);
+    addEventListener("resize", reserve);
+    byId("twist-pick").hidden = false;
+    reserve();
+    animate();
+  }
+</script>
+<script>
+  // The page stays as generated; the OS only decides which row already there
+  // leads.
+  const ROWS = [
+    { id: "macos", name: "macOS", signal: /macos|mac/i },
+    { id: "windows", name: "Windows", signal: /win32|win64|windows/i },
+    { id: "linux", name: "Linux", signal: /x11|linux/i },
+  ];
+  // Phones report a platform matching a desktop row they cannot install, so the
+  // user agent guards Android and iOS out together. An iPad asking for the
+  // desktop site sends a Mac user agent, and only its touch count gives it away.
+  const platform = navigator.userAgentData?.platform ?? navigator.platform ?? navigator.userAgent;
+  const phone = /(Android|iPhone|iPad)/.test(navigator.userAgent)
+    || (/mac/i.test(platform) && navigator.maxTouchPoints > 1);
+  if (!phone) {
+    const group = document.getElementById("get");
+    // userAgentData spells macOS with a lower-case m, so mac matches either case.
+    const row = ROWS.find((candidate) => candidate.signal.test(platform));
+    const leader = row && group.querySelector(`.btn[data-os="${row.id}"]`);
+    if (row && leader) {
+      group.prepend(leader);
+      for (const button of group.querySelectorAll(".btn")) {
+        button.classList.toggle("primary", button === leader);
+        button.classList.toggle("quiet", button !== leader);
+      }
+      document.getElementById("download-label").textContent = `Download for ${row.name}`;
+      const note = document.querySelector(`[data-os-note="${row.id}"]`);
+      // The brew line renders empty when README.md stops naming Homebrew.
+      if (note && note.textContent.trim()) note.hidden = false;
+      // Which machines have no build is only known once the arch is asked for.
+      const arch = navigator.userAgentData?.getHighEntropyValues?.(["architecture"]);
+      arch?.then((values) => {
+        const name = values.architecture || "";
+        const built = row.id === "macos" ? !/x86/.test(name)
+          : row.id === "windows" || row.id === "linux" ? !/arm/.test(name) : true;
+        if (!built) {
+          note?.setAttribute("hidden", "");
+          document.querySelector('[data-os-note="unsupported"]')?.removeAttribute("hidden");
+        }
+      }).catch(() => {});
+    }
+  }
+  // The clipboard write settles; a blocked one keeps "Copy".
+  for (const button of document.querySelectorAll(".copy[data-copy]")) {
+    button.addEventListener("click", () => {
+      navigator.clipboard?.writeText(button.dataset.copy)?.then(() => {
+        button.textContent = "Copied";
+        setTimeout(() => { button.textContent = "Copy"; }, 2000);
+      })?.catch(() => {});
+    });
+  }
+</script>
+<script type="module">
+  // No JavaScript and reduced motion keep the playground's still tiles. The
+  // page character stays under reduced motion, still.
+  import * as bubble from "./bubble.js";
+  import * as cue from "./cue.js";
+  import { mount } from "./playground.js";
+  import { mount as mountWalker } from "./walker.js";
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const data = JSON.parse(document.getElementById("play-data").textContent);
+  const play = still ? null : mount(document.getElementById("play"), data, cue);
+  mountWalker(document, data, { cue, bubble, play, still });
+</script>
+<script>
+(function(){
+  var r=document.documentElement, q=new URLSearchParams(location.search);
+  function stored(k){try{return localStorage.getItem(k)}catch(e){return null}}
+  function store(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+  function sync(){
+    document.querySelectorAll('[data-set-era]').forEach(function(b){b.setAttribute('aria-pressed', String(b.dataset.setEra===r.dataset.era))});
+    document.querySelectorAll('[data-set-theme]').forEach(function(b){b.setAttribute('aria-pressed', String(b.dataset.setTheme===r.dataset.theme))});
+    r.style.colorScheme=r.dataset.theme;
+  }
+  document.querySelectorAll('[data-set-era],[data-set-theme]').forEach(function(b){b.addEventListener('click',function(){
+    if(b.dataset.setEra){r.dataset.era=b.dataset.setEra; store('fidget.era',b.dataset.setEra)}
+    if(b.dataset.setTheme){r.dataset.theme=b.dataset.setTheme; store('fidget.theme',b.dataset.setTheme)}
+    sync(); place();
+  })});
+  // Follow the OS while the visitor hasn't chosen a theme.
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(e){
+    if(!stored('fidget.theme') && !q.get('theme')){r.dataset.theme=e.matches?'dark':'light'; sync();}
+  });
+  sync();
+
+  /* Character picker: any number of options, wraps, ←/→ on the listbox. Integer scale only:
+     the centre is 2× its declared size when that fits the stage, else 1×; neighbours are 1×. */
+  var pick=document.querySelector('.k3-picker'); if(!pick) return;
+  var stage=pick.querySelector('.k3-stage'), items=[].slice.call(stage.children), n=items.length;
+  var nm=pick.querySelector('.nm'), ct=pick.querySelector('.ct'), ln=pick.querySelector('.ln'), gal=pick.querySelector('.gal');
+  var sel=Math.max(0, items.findIndex(function(li){return li.dataset.id==='buddy-bot'}));
+  if(q.get('sel')) sel=(+q.get('sel'))%n;
+  pick.classList.add('js');
+  /* Centre scale: the integer k>=1 that brings the character's face-box height closest to
+     TARGET (200px), as long as k x face fits the stage (maxW x maxH). Measured on the face box,
+     not the padded frame, so every character reads at a similar height in the centre. */
+  var TARGET=200;
+  function centreK(li,maxW,maxH){
+    var w=+li.dataset.w, f=li.dataset.face.split(',').map(Number), best=1, bd=Infinity;
+    for(var k=1;k<=4;k++){
+      var fw=Math.max(f[2],w*.5)*k, fh=f[3]*k;
+      if(k>1 && (fw>maxW || fh>maxH)) break;
+      var dd=Math.abs(fh-TARGET); if(dd<bd){bd=dd; best=k}
+    }
+    return best;
+  }
+  function place(){
+    var cw=pick.clientWidth, narrow=cw<480, maxW=narrow?cw-40:Math.min(380,cw*.45), maxH=250;
+    var gap=narrow?[0,999,999]:(cw<760?[0,Math.round(cw*.34),999]:[0,190,330]), tallest=0;
+    items.forEach(function(li,i){
+      var d=((i-sel)%n+n)%n; if(d>n/2) d-=n;
+      var img=li.querySelector('img'), w=+li.dataset.w, h=+li.dataset.h, f=li.dataset.face.split(',').map(Number);
+      var kc=centreK(li,maxW,maxH);
+      var k=d===0?kc:1;
+      img.width=w*k; img.height=h*k;
+      // stand on the face box: feet on the dock, art centred
+      var dx=((f[0]+f[2]/2)-w/2)*k, dy=(h-(f[1]+f[3]))*k;
+      var vis=Math.abs(d)<=2 && gap[Math.abs(d)]<999;
+      var x=vis?Math.sign(d)*gap[Math.abs(d)]:Math.sign(d||1)*(cw*.8);
+      li.style.transform='translate(calc(-50% + '+(x-dx)+'px),'+dy+'px)';
+      li.dataset.pos=vis?String(d):'hide';
+      li.setAttribute('aria-selected', String(d===0));
+      // stage height = tallest any character could stand when centred, so the page never jumps while browsing
+      tallest=Math.max(tallest,f[3]*kc);
+      if(d===0){ stage.setAttribute('aria-activedescendant', li.id); }
+    });
+    stage.style.setProperty('--stage-h', Math.max(tallest,110)+'px');
+    var c=items[sel]; nm.textContent=c.dataset.name; ct.textContent=(sel+1)+' / '+n; ln.textContent=c.dataset.line;
+    gal.href='characters.html#'+c.dataset.id; gal.textContent='See '+c.dataset.name+' in the gallery';
+  }
+  function go(s){sel=((s%n)+n)%n; place();}
+  pick.querySelector('.prev').addEventListener('click',function(){go(sel-1)});
+  pick.querySelector('.next').addEventListener('click',function(){go(sel+1)});
+  items.forEach(function(li,i){li.addEventListener('click',function(){go(i)})});
+  stage.addEventListener('keydown',function(e){
+    if(e.key==='ArrowLeft'){go(sel-1);e.preventDefault()} else if(e.key==='ArrowRight'){go(sel+1);e.preventDefault()}
+    else if(e.key==='Home'){go(0);e.preventDefault()} else if(e.key==='End'){go(n-1);e.preventDefault()}
+  });
+  addEventListener('resize',place); window.k3Go=go; place();
+})();
+</script>
+</body>
+</html>
