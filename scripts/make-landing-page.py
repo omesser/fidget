@@ -989,7 +989,7 @@ def render(readme_text, characters_root, rust_source, shell, release=None, engin
         "whats_new": whats_new(release),
         "nav": site_nav(hero),
         "hero": sprite(hero["loops"]["sit"], f'{hero["name"]}, perched on a window',
-                       ' id="hero-sprite" aria-describedby="hero-say"'),
+                       f' id="hero-sprite" aria-describedby="hero-say" width="{hero["size"][0]}" height="{hero["size"][1]}"'),
         **how_slots(words["how"], shell),
         "cue_css": cue_css(CUES.read_text(encoding="utf-8")),
         "bubble_css": bubble_css(CUES.read_text(encoding="utf-8"), BUBBLE_TOKENS.read_text(encoding="utf-8")),

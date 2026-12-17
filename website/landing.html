@@ -10,7 +10,8 @@
   // the visitor's stored choice, else Modern for everyone; theme is the stored
   // choice, else the OS's. ?era= and ?theme= override for review links and are
   // never stored.
-  (function () {
+  // The toggles call fidgetLook again when the OS theme changes.
+  function fidgetLook() {
     var root = document.documentElement, query = new URLSearchParams(location.search), saved = {};
     try { saved = { era: localStorage.getItem("fidget.era"), theme: localStorage.getItem("fidget.theme") }; } catch (e) {}
     var era = query.get("era") || saved.era || "modern";
@@ -18,7 +19,8 @@
     root.dataset.era = era === "retro" ? "retro" : "modern";
     root.dataset.theme = theme === "dark" ? "dark" : "light";
     root.style.colorScheme = root.dataset.theme;
-  })();
+  }
+  fidgetLook();
 </script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -562,7 +564,7 @@
   .k3-demo .stage { padding: 0; }
   .k3-demo .clip, .k3-demo .desk { border: 0; border-radius: 0 0 var(--r) var(--r); }
   .k3-perch { position: absolute; right: 2.2rem; bottom: 100%; margin-bottom: -6px; display: flex; align-items: flex-end; gap: .5rem; z-index: 3; }
-  .k3-perch img { display: block; width: 90px; height: 90px; }
+  .k3-perch img { display: block; }
   .k3-perch .say { position: static; max-width: 15rem; margin-bottom: 34px; }
   .k3-perch .say::before, .k3-perch .say::after { display: none; }
 
@@ -652,6 +654,7 @@
     .k3-perch .say { max-width: 11rem; font-size: 12.5px; margin-bottom: 28px; }
     section { margin: 1.5rem .75rem; }
     section > .wrap { padding: 1.1rem .75rem 1.3rem; }
+    #play > .wrap { padding-inline: .25rem; }
     footer { margin: 1.5rem .75rem 5rem; }
     .k3-dock { gap: .5rem; padding: .5rem; }
     .k3-picker { margin: 1.25rem .25rem 0; }
@@ -1037,6 +1040,14 @@
     card.addEventListener("pointerleave", () => { over = false; update(); });
     card.addEventListener("focus", () => { focused = card.matches(":focus-visible"); update(); });
     card.addEventListener("blur", () => { focused = false; update(); });
+    // The picker keeps focus on its listbox, so its keyboard focus lights
+    // whichever option is the centre.
+    const stage = card.closest(".k3-stage");
+    if (stage) {
+      stage.addEventListener("focus", () => { focused = stage.matches(":focus-visible"); update(); });
+      stage.addEventListener("blur", () => { focused = false; update(); });
+      stage.addEventListener("pick", update);
+    }
   }
   addEventListener("load", () => {
     for (const loop of loops) if (loop.gesture) loop.gesture.frames.forEach((src) => { new Image().src = src; });
@@ -1155,8 +1166,6 @@
   // reads and stores it. The theme keeps following the OS until one is chosen.
   (function () {
     const root = document.documentElement;
-    const query = new URLSearchParams(location.search);
-    const stored = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
     const store = (key, value) => { try { localStorage.setItem(key, value); } catch { /* Storage is off: the choice lasts this page. */ } };
     const eras = document.querySelectorAll("[data-set-era]");
     const themes = document.querySelectorAll("[data-set-theme]");
@@ -1167,9 +1176,7 @@
     };
     for (const b of eras) b.addEventListener("click", () => { root.dataset.era = b.dataset.setEra; store("fidget.era", b.dataset.setEra); sync(); });
     for (const b of themes) b.addEventListener("click", () => { root.dataset.theme = b.dataset.setTheme; store("fidget.theme", b.dataset.setTheme); sync(); });
-    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
-      if (!stored("fidget.theme") && !query.get("theme")) { root.dataset.theme = e.matches ? "dark" : "light"; sync(); }
-    });
+    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { fidgetLook(); sync(); });
     sync();
   })();
 
@@ -1187,7 +1194,8 @@
     const plate = { name: picker.querySelector(".nm"), count: picker.querySelector(".ct"), line: picker.querySelector(".ln"),
       link: picker.querySelector(".gal") };
     const query = new URLSearchParams(location.search);
-    let sel = query.get("sel") ? ((Number(query.get("sel")) % n) + n) % n : 0;
+    const asked = Number(query.get("sel"));
+    let sel = Number.isInteger(asked) ? ((asked % n) + n) % n : 0;
     stage.setAttribute("role", "listbox");
     stage.tabIndex = 0;
     for (const li of items) {
@@ -1238,6 +1246,7 @@
         tallest = Math.max(tallest, fh * kc);
       });
       stage.setAttribute("aria-activedescendant", items[sel].id);
+      stage.dispatchEvent(new Event("pick"));
       stage.style.setProperty("--stage-h", `${Math.max(tallest, 110)}px`);
       const c = items[sel].dataset;
       setText(plate.name, c.name);

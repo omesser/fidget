@@ -45,7 +45,8 @@ const landingProbe = `
     const options = [...listbox.querySelectorAll("[role=option]")];
     const centre = () => listbox.querySelector("[aria-selected=true]");
     const first = { active: listbox.getAttribute("aria-activedescendant"), centre: centre().id,
-      names: options.map((o) => o.textContent.trim()) };
+      names: options.map((o) => o.textContent.trim()),
+      links: options.map((o) => ({ id: o.id, href: o.querySelector("a").getAttribute("href") })) };
     const hover = async (option) => {
       const card = option.querySelector("a.card");
       const img = card.querySelector("img");
@@ -141,6 +142,27 @@ const restProbe = `
   });
 </script>`;
 
+// The picker as it first sets up, and the centre's gesture once the listbox
+// takes keyboard focus and again after an arrow moves the centre.
+const startProbe = `
+<script>
+  window.addEventListener("load", async () => {
+    console.log("__PROBE_READY__");
+    const listbox = document.querySelector("#characters [role=listbox]");
+    const centre = () => listbox.querySelector("[aria-selected=true]");
+    const gesturing = () => {
+      const img = centre().querySelector("img");
+      return JSON.parse(img.dataset.gestureFrames).includes(img.getAttribute("src"));
+    };
+    const start = { active: listbox.getAttribute("aria-activedescendant"), centre: centre()?.id ?? null };
+    listbox.focus();
+    const focused = { centre: centre().id, gesturing: gesturing() };
+    listbox.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    const moved = { centre: centre().id, gesturing: gesturing() };
+    console.log("__PROBE_RESULT__" + JSON.stringify({ start, focused, moved }));
+  });
+</script>`;
+
 let site;
 before((t) => {
   site = join(tempDir(t, "landing-cast-hover-"), "_site");
@@ -148,7 +170,7 @@ before((t) => {
   assert.equal(built.status, 0, `assemble-site.sh failed: ${built.stderr}`);
   for (const [page, probe, name] of [["index.html", landingProbe, "probe-index.html"],
     ["characters.html", galleryProbe, "probe-characters.html"], ["index.html", scaleProbe, "probe-scale.html"],
-    ["index.html", restProbe, "probe-rest.html"]]) {
+    ["index.html", restProbe, "probe-rest.html"], ["index.html", startProbe, "probe-start.html"]]) {
     writeFileSync(join(site, name), readFileSync(join(site, page), "utf8").replace("<head>", `<head>${probe}`));
   }
 });
@@ -178,6 +200,27 @@ test("the picker starts on Buddy Bot and names every option, one per gallery sec
   assert.equal(first.centre, "pick-buddy-bot");
   assert.equal(first.names.length, gallery.ids.length, "an option per gallery section");
   assert.ok(first.names.every((name) => name.length > 0), `every option has a name: ${JSON.stringify(first.names)}`);
+  assert.equal(first.links.length, 11);
+  for (const { id, href } of first.links) {
+    const section = id.replace(/^pick-/, "");
+    assert.equal(href, `characters.html#${section}`, `${id} links ${href}`);
+    assert.ok(gallery.ids.includes(section), `${id} links #${section}, which the gallery lacks`);
+  }
+});
+
+for (const sel of ["abc", "1.5"]) {
+  test(`a review link with ?sel=${sel} starts the picker on Buddy Bot`, { skip: chromeSkip }, async () => {
+    const { start } = await probe(pathToFileURL(join(site, "probe-start.html")).href + `?sel=${sel}`);
+    assert.deepEqual(start, { active: "pick-buddy-bot", centre: "pick-buddy-bot" });
+  });
+}
+
+test("keyboard focus on the picker plays the centre's gesture, and an arrow moves it to the new centre", { skip: chromeSkip }, async () => {
+  const { start, focused, moved } = await probe(pathToFileURL(join(site, "probe-start.html")).href + "?sel=2");
+  assert.equal(start.centre, "pick-bmo");
+  assert.deepEqual(focused, { centre: "pick-bmo", gesturing: true });
+  assert.notEqual(moved.centre, focused.centre);
+  assert.equal(moved.gesturing, true, `${moved.centre} rests after the arrow`);
 });
 
 test("the centre character plays its gesture while hovered and rests again after; a neighbour keeps resting", { skip: chromeSkip }, async () => {

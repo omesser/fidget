@@ -22,7 +22,6 @@ def save(name, sky_top, sky_bot, puff, alpha):
     sky = np.array(sky_top) * (1 - y) + np.array(sky_bot) * y
     img = sky * (1 - cloud[..., None] * alpha) + np.array(puff) * cloud[..., None] * alpha
     im = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
-    im.save(os.path.join(out, name + '.png'))
     im.save(os.path.join(out, name + '.webp'), quality=80, method=6)
     im.save(os.path.join(out, name + '.jpg'), quality=82, optimize=True, progressive=True)
 

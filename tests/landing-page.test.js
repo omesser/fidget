@@ -99,6 +99,16 @@ test("every frame the page names is in the assembled site", () => {
   }
 });
 
+// ADR-0006: the perched hero takes its generated size, so it stays on the
+// integer scale the rest of the cast uses.
+test("the hero perched on the main window is drawn at Buddy Bot's generated size", () => {
+  const page = published(PAGE);
+  const data = JSON.parse(page.match(/<script type="application\/json" id="play-data">([\s\S]*?)<\/script>/)[1]);
+  const tag = page.match(/<img [^>]*id="hero-sprite"[^>]*>/)[0];
+  const [w, h] = data.cast["buddy-bot"].size;
+  assert.match(tag, new RegExp(` width="${w}" height="${h}"`));
+});
+
 // The playground and the page character share one blob. The picker offers
 // every Character, so each carries both players' loops, its size, and the
 // lines its personality.txt quotes after "heard to say:" or "known to say:".
