@@ -2689,9 +2689,8 @@ pub(crate) fn run_frame_loop(
                 })
             });
 
-            // X11 does not read this. Its input shape is the click-through, and
+            // X11 only traces this. Its input shape is the click-through, and
             // tao's ignore-cursor call would replace that shape with a 1x1 dot.
-            #[cfg_attr(all(unix, not(target_os = "macos")), allow(unused_variables))]
             let ignore = !(presence.visible && (over_sprite || over_control || holding));
             // macOS and Windows assign this when click-through flips. X11 does not.
             #[cfg_attr(all(unix, not(target_os = "macos")), allow(unused_mut))]
