@@ -1176,7 +1176,6 @@ mod tests {
     fn dispatch_list_windows_applies_denylist() {
         let denylist = DenyList {
             excluded_applications: vec!["1Password".to_string()],
-            filter_password_fields: true,
         };
         let source = fake_source(vec![
             window("Terminal", 10.0, 20.0, 800.0, 600.0),
@@ -1197,7 +1196,6 @@ mod tests {
     fn dispatch_describe_screen_applies_denylist() {
         let denylist = DenyList {
             excluded_applications: vec!["1Password".to_string()],
-            filter_password_fields: true,
         };
         let source = fake_source(vec![
             window("Terminal", 10.0, 20.0, 800.0, 600.0),
@@ -1232,7 +1230,6 @@ mod tests {
     fn list_windows_and_describe_screen_apply_denylist_consistently() {
         let denylist = DenyList {
             excluded_applications: vec!["Keychain Access".to_string(), "1Password".to_string()],
-            filter_password_fields: true,
         };
         let source = fake_source(vec![
             window("Terminal", 10.0, 20.0, 800.0, 600.0),

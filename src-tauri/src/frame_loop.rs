@@ -1768,7 +1768,6 @@ pub(crate) fn run_frame_loop(
                         ),
                         &DenyList {
                             excluded_applications: settings.excluded_applications.clone(),
-                            filter_password_fields: true,
                         },
                     );
                 }
@@ -3711,7 +3710,6 @@ fn answer_tool_call<'c>(
         window_source: &watched,
         denylist: DenyList {
             excluded_applications,
-            filter_password_fields: true,
         },
         roster: &live,
         expression: Some(roster),
@@ -3986,7 +3984,6 @@ mod tests {
         let allowed = DenyList::default();
         let excluding_terminal = DenyList {
             excluded_applications: vec!["Terminal".to_string()],
-            filter_password_fields: true,
         };
 
         let earlier = |read: &Activity| -> Vec<String> {
