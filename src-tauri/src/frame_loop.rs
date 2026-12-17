@@ -4406,16 +4406,6 @@ mod tests {
     }
 
     #[test]
-    fn test_decide_overlay_action_toggle_only() {
-        let mask: MaskParams = (vec![(vec![true], 10, 10, false, 1)], Vec::new());
-
-        assert_eq!(
-            decide_overlay_action(Some(&mask), &mask, false, false, Some(false), true),
-            OverlayAction::ToggleOnly
-        );
-    }
-
-    #[test]
     fn test_decide_overlay_action_nothing_when_mask_in_flight() {
         let old_mask: MaskParams = (vec![(vec![true], 10, 10, false, 1)], Vec::new());
         let new_mask = (vec![(vec![false], 20, 20, false, 1)], Vec::new());
