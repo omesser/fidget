@@ -477,7 +477,7 @@ def loop(package, declared, name, default_fps):
 
 
 def gesture_names(declared):
-    """What a cast card plays while hovered: wave, else the greet Behavior's
+    """What a picker option plays while hovered: wave, else the greet Behavior's
     Animations when it does more than talk, else react."""
     animations = declared.get("animations", {})
     if "wave" in animations:
@@ -569,7 +569,7 @@ def player(package, declared, member, defaults):
     scale = declared.get("scale", defaults["scale"])
     # The picker shows only this box, so padding around the art doesn't shrink the sprite.
     face = opaque_box(art, f"{package.name}/{declared['animations']['idle']['frames'][0]}")
-    return {"name": member["name"], "pixel": member["pixel"], "size": [width * scale, height * scale],
+    return {"name": member["name"], "pixel": member["pixel"], "size": [width * scale, height * scale], "scale": scale,
             "face": [n * scale for n in face], "loops": loops, "lines": said(package)}
 
 
@@ -947,13 +947,19 @@ def render(readme_text, characters_root, rust_source, shell, release=None, engin
     hero = players[HERO]
     desk = {"cast": players, "hero": HERO, "tuning": play_tuning(engine or read_engine())}
 
-    figures = "\n".join(
-        f'<a class="card" href="characters.html#{name}"><figure><div class="art">'
-        + sprite(c["loops"]["idle"], c["name"], (' class="pixel"' if c["pixel"] else "")
+    # The hero's character picker: one option per Character, each linking its
+    # gallery section. The option's name is its <span>; the picker script scales
+    # the sprite from its declared size and stands it on its face box.
+    options = "\n".join(
+        f'<li id="pick-{name}" data-id="{name}" data-name="{html.escape(c["name"])}" '
+        f'data-line="{html.escape(c["lines"][0])}" data-w="{c["size"][0]}" data-h="{c["size"][1]}" '
+        f'data-face="{",".join(str(n) for n in c["face"])}"><a class="card" href="characters.html#{name}">'
+        + sprite(c["loops"]["idle"], "", (' class="pixel"' if c["pixel"] else "")
+                 + f' width="{c["size"][0]}" height="{c["size"][1]}"'
                  + f' data-walk-frames="{html.escape(json.dumps(c["loops"]["walk"]["frames"]))}"'
                  + f' data-walk-fps="{c["loops"]["walk"]["fps"]}"'
                  + gesture(characters_root / name, manifest(characters_root / name), defaults["fps"]))
-        + f'</div><figcaption>{html.escape(c["name"])}</figcaption></figure></a>'
+        + f'<span>{html.escape(c["name"])}</span></a></li>'
         for name, c in players.items()
     )
     slots = {
@@ -978,7 +984,7 @@ def render(readme_text, characters_root, rust_source, shell, release=None, engin
                                         CHARACTERS, defaults["fps"])),
         "count": (COUNT[len(players)] if len(players) < len(COUNT) else str(len(players)))
         + (" character ships" if len(players) == 1 else " characters ship"),
-        "cast": figures,
+        "picker": options,
         **download_slots(release),
         "whats_new": whats_new(release),
         "nav": site_nav(hero),
@@ -1169,8 +1175,9 @@ def self_check():
 
         (package / "frames" / "walk-0.png").write_bytes(art)
         page = render(readme, scratch, rust, shell)
-        assert f'<a class="card" href="characters.html#{HERO}">' in page, "a cast card does not link its gallery section"
-        assert 'data-walk-frames="' in page, "a cast card cannot walk between its idles"
+        assert f'<li id="pick-{HERO}" ' in page, "the picker has no option for the hero"
+        assert f'<a class="card" href="characters.html#{HERO}">' in page, "a picker option does not link its gallery section"
+        assert 'data-walk-frames="' in page, "a picker option cannot walk between its idles"
         engine = read_engine()
         heavy = dict(engine)
         heavy["engine.rs"] = re.sub(r"const GRAVITY: f64 = [\d_.]+;", "const GRAVITY: f64 = 1234.0;", engine["engine.rs"])
@@ -1216,7 +1223,7 @@ def self_check():
         assert "Fidget is a pet first." in page
         assert not re.search(r"<script[^>]*mermaid", page) and 'class="mermaid"' not in page
         assert "Six characters ship with Fidget" in page, "the cast count is not the package count"
-        assert "<figcaption>Solo</figcaption>" in page
+        assert "<span>Solo</span>" in page
         faq = re.search(r'<section id="faq">(.*?)</section>', page, re.S)
         assert faq and faq.group(1).count("<details><summary>") == len(words["faq"]), \
             "the Questions section lost a README question"

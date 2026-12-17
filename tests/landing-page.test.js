@@ -72,8 +72,11 @@ test("the page names every Character a manifest declares", () => {
       readFileSync(join(ROOT, "characters", dir, "character.manifest"), "utf8").match(/^name = "(.+)"$/m)[1],
     );
   assert.ok(names.length > 1, "characters/ holds the cast");
+  // The hero picker names each one under its sprite; with JS on the name is
+  // only visually hidden, so it stays the option's accessible name.
+  const picker = page.match(/<ul class="k3-stage"[^>]*>([\s\S]*?)<\/ul>/)?.[1] ?? "";
   for (const name of names) {
-    assert.ok(page.includes(`<figcaption>${name}</figcaption>`), `the cast shows ${name}`);
+    assert.ok(picker.includes(`<span>${name}</span>`), `the picker shows ${name}`);
   }
 });
 
@@ -200,10 +203,16 @@ test("the root carries a description and an Open Graph image the site publishes"
 
 // Each id is a link people share, e.g. https://omesser.github.io/fidget/#features,
 // so renaming one breaks those links.
+// Packaged Fidgets is the hero's character picker now (#2386), not a section,
+// and it keeps the #characters anchor the nav and the gallery link to.
 test("every section on the root has its own stable anchor", () => {
-  const sections = [...published(PAGE).matchAll(/<section\b[^>]*>/g)].map((m) => m[0].match(/ id="([^"]*)"/)?.[1]);
-  assert.deepEqual(sections, ["features", "play", "characters", "harnesses", "twist", "how-it-works",
+  const page = published(PAGE);
+  const sections = [...page.matchAll(/<section\b[^>]*>/g)].map((m) => m[0].match(/ id="([^"]*)"/)?.[1]);
+  assert.deepEqual(sections, ["features", "play", "harnesses", "twist", "how-it-works",
     "same-moment", "your-own", "faq"]);
+  const picker = page.indexOf('<div class="k3-picker" id="characters"');
+  assert.ok(picker > page.indexOf("<h1>") && picker < page.indexOf('<section id="features">'),
+    "#characters is the hero's picker, above the features");
 });
 
 // The asset names carry the version, so each button finds its asset by suffix
@@ -271,7 +280,8 @@ test("the static download group keeps three equal buttons and three hidden insta
 
 test("the OS lead runs as a second plain script with no network calls", () => {
   const page = published(PAGE);
-  const blocks = page.match(/<script>\n[\s\S]*?<\/script>/g) ?? [];
+  // The look script heads <head>; these are the body's plain scripts.
+  const blocks = page.slice(page.indexOf("<body>")).match(/<script>\n[\s\S]*?<\/script>/g) ?? [];
   assert.equal(blocks.length, 2);
   assert.ok(blocks[1].includes("download-label"), "the OS lead is not the second script");
   assert.ok(!blocks[1].includes("fetch(") && !blocks[1].includes("XMLHttpRequest"),
@@ -348,7 +358,8 @@ test("the How it works section is a two-lane picture from the README", () => {
   assert.ok(labels.every((label) => !label.includes(".:")),
     "a lane label reads a period straight into a colon");
 
-  const blocks = page.match(/<script>\n[\s\S]*?<\/script>/g) ?? [];
+  // The look script heads <head>; these are the body's plain scripts.
+  const blocks = page.slice(page.indexOf("<body>")).match(/<script>\n[\s\S]*?<\/script>/g) ?? [];
   assert.equal(blocks.length, 2);
   assert.ok(blocks[0].includes("IntersectionObserver"), "the observer is not in the first script");
   assert.match(blocks[0], /if \(how && !still\)/);

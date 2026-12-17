@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { feet } from "../website/playground.js";
-import { animation, start, update } from "../website/walker.js";
+import { animation, drawnSize, start, update } from "../website/walker.js";
 
 const TUNING = {
   gravity: 3600, walkSpeed: 120, primitiveMs: 600, pokeCooldownMs: 2500, perchedIdleAfterMs: 4000,
@@ -150,4 +150,15 @@ test("under reduced motion it stays where it is: no walking on, no wandering, an
   assert.equal(later.sprite.x, still.state.sprite.x);
   const poked = run(later, [{ type: "poke", now: 6000 }]).state;
   assert.ok(poked.dialogue);
+});
+
+// #2386: smaller on a phone, at a whole number of device pixels per art pixel.
+test("on a phone it is drawn at most two thirds of its desktop size, in whole device pixels per art pixel", () => {
+  const buddy = { size: [90, 90], scale: 1 };
+  const nim = { size: [128, 128], scale: 4 };
+  assert.deepEqual(drawnSize(buddy, { phone: false, dpr: 3 }), [90, 90]);
+  assert.deepEqual(drawnSize(buddy, { phone: true, dpr: 3 }), [60, 60], "2 device pixels per art pixel");
+  assert.deepEqual(drawnSize(buddy, { phone: true, dpr: 2 }), [45, 45], "1 device pixel per art pixel");
+  assert.deepEqual(drawnSize(buddy, { phone: true, dpr: 1 }), [90, 90], "never under 1 device pixel per art pixel");
+  assert.deepEqual(drawnSize(nim, { phone: true, dpr: 2 }), [80, 80], "a 32px sprite at 5 device pixels per art pixel");
 });
