@@ -12,7 +12,12 @@
   .site-brand img { width: 30px; height: 30px; }
   .site-link { color: var(--ink-2, #4A5060); text-decoration: none; font-size: .95rem; }
   .site-link:hover { color: var(--ink, #1D2027); }
-  @media (max-width: 760px) { .site-link.opt { display: none; } }
+  @media (max-width: 760px) {
+    .site-link.opt { display: none; }
+    /* The look toggles wrap onto their own row, so the bar grows to hold them.
+       Kept here, after .site-nav nav's fixed height, so it wins. */
+    .site-nav nav { flex-wrap: wrap; height: auto; min-height: 3.5rem; padding: .45rem .75rem; row-gap: .4rem; column-gap: .75rem; }
+  }
 </style>
 <header class="site-nav">
   <nav>

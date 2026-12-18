@@ -154,3 +154,60 @@ test("look persists across pages to characters.html and syncs on pageshow bfcach
     await cleanupChrome(cdp);
   }
 });
+
+// On a phone the toggles wrap onto their own row. The bar must grow to hold
+// them, and the sticky offsets that follow the bar (--site-nav-h) must follow.
+const navProbe = `
+<script>
+  window.addEventListener("load", () => {
+    console.log("__PROBE_READY__");
+    const nav = document.querySelector(".site-nav");
+    const navBottom = nav.getBoundingClientRect().bottom;
+    const toggles = [...document.querySelectorAll(".site-nav [data-set-era], .site-nav [data-set-theme]")];
+    const over = toggles.filter((b) => b.getBoundingClientRect().bottom > navBottom + 0.5).length;
+    const probe = document.createElement("div");
+    probe.style.cssText = "position:absolute;visibility:hidden;height:var(--site-nav-h)";
+    document.body.append(probe);
+    const navH = probe.getBoundingClientRect().height;
+    probe.remove();
+    console.log("__PROBE_RESULT__" + JSON.stringify({ count: toggles.length, over, navBottom, navH,
+      scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
+  });
+</script>`;
+
+async function openAt(page, width) {
+  const cdp = launchWithPipe(chromePath, [
+    "--headless=new", "--disable-gpu", "--no-sandbox", "--disable-dev-shm-usage", "--mute-audio",
+    "--allow-file-access-from-files", "--window-size=1280,900",
+  ]);
+  try {
+    const { sessionId, navigate, blockURLs } = await createPageTarget(cdp);
+    await blockURLs(["http://*", "https://*"]);
+    if (width < 500) {
+      await cdp.send("Emulation.setDeviceMetricsOverride", { width, height: 844, deviceScaleFactor: 1, mobile: true }, sessionId);
+    } else {
+      await cdp.send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: false }, sessionId);
+    }
+    return await captureConsoleLog(cdp, sessionId, "__PROBE_RESULT__", PROBE_MS, () => navigate(pathToFileURL(page).href));
+  } finally {
+    await cleanupChrome(cdp);
+  }
+}
+
+const NAV_PAGES = ["index.html", "characters.html", "expression.html", "design.html", "cues.html",
+  "bubble.html", "chat.html", "chat-mockups.html", "window-titles-hint.html"];
+
+for (const width of [390, 360, 1440]) {
+  test(`at ${width}px every page's upper bar holds all four look toggles and --site-nav-h matches its height`, { skip: chromeSkip }, async () => {
+    for (const name of NAV_PAGES) {
+      const probe = join(site, `probe-nav-${name}`);
+      writeFileSync(probe, readFileSync(join(site, name), "utf8").replace("<head>", `<head>${navProbe}`));
+      const got = await openAt(probe, width);
+      assert.equal(got.count, 4, `${name}: four toggles in the upper bar`);
+      assert.equal(got.over, 0, `${name} at ${width}px: ${got.over} toggles hang below the upper bar`);
+      assert.ok(Math.abs(got.navH - got.navBottom) <= 0.5,
+        `${name} at ${width}px: --site-nav-h is ${got.navH}px, the bar ends at ${got.navBottom}px`);
+      assert.equal(got.scroll, 0, `${name} at ${width}px scrolls sideways`);
+    }
+  });
+}

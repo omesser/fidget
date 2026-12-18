@@ -109,7 +109,6 @@ code, pre { font-family: var(--mono); }
 :root[data-era="retro"] code { background: var(--paper-2); color: var(--ink); border: 0; box-shadow: inset 1px 1px 0 var(--bv-sh), inset -1px -1px 0 var(--bv-hi); }
 
 @media (max-width: 760px) {
-  .site-nav nav { flex-wrap: wrap; height: auto; min-height: 3.5rem; padding: .45rem .75rem; row-gap: .4rem; column-gap: .75rem; }
   .site-nav .k3-toggles { width: 100%; justify-content: center; }
   .site-shell { margin: 1rem auto 3rem; padding: 0 .65rem; }
   .site-page-body { padding: 1rem .9rem 1.4rem; }

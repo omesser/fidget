@@ -54,4 +54,13 @@
     document.dispatchEvent(new Event("fidget-look"));
   });
   sync();
+  // Sticky bars and scroll margins sit under the upper bar at --site-nav-h.
+  // On a phone the bar grows to hold the wrapped toggles, and Retro's toggles
+  // are shorter than Modern's, so follow the bar's measured height.
+  const nav = document.querySelector(".site-nav");
+  if (nav) {
+    const fitNav = () => root.style.setProperty("--site-nav-h", nav.getBoundingClientRect().height + "px");
+    new ResizeObserver(fitNav).observe(nav);
+    fitNav();
+  }
 })();
