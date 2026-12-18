@@ -46,10 +46,12 @@
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
     applyLook();
     sync();
+    document.dispatchEvent(new Event("fidget-look"));
   });
   addEventListener("pageshow", () => {
     applyLook();
     sync();
+    document.dispatchEvent(new Event("fidget-look"));
   });
   sync();
 })();

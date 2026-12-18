@@ -400,6 +400,7 @@ export function mount(section, data, cue) {
   const follow = () => picked || wallpaper(getComputedStyle(document.documentElement).colorScheme === "dark" ? "dark" : "light");
   follow();
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", follow);
+  document.addEventListener("fidget-look", follow);
   for (const button of walls.children) {
     button.addEventListener("click", () => {
       picked = true;

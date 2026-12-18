@@ -83,10 +83,11 @@ code, pre { font-family: var(--mono); }
 .k3-caps { display: none; }
 
 /* Secondary page desktop window shell */
+.site-shell, .site-page-win, .site-page-body { box-sizing: border-box; }
 .site-shell { max-width: 74rem; margin: 1.5rem auto 4rem; padding: 0 1.25rem; }
-.site-page-win { background: var(--win); color: var(--ink); }
+.site-page-win { background: var(--win); color: var(--ink); overflow-x: clip; }
 .site-page-body { padding: 1.5rem 2rem 2rem; }
-.site-page-body > main, .site-page-body > .page { margin-top: 0; margin-bottom: 0; padding-top: 0; padding-bottom: 0; background: transparent; }
+.site-page-body > main, .site-page-body > .page { max-width: 100%; margin-top: 0; margin-bottom: 0; padding: 0; background: transparent; }
 
 /* Retro chrome: square corners, bevels, navy (or purple) title bars. */
 :root[data-era="retro"] * { border-radius: 0 !important; }
