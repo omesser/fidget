@@ -19,6 +19,8 @@ cp src/cue.js "$site/cue.js"
 cp src/cue-possess.css "$site/cue-possess.css"
 cp website/playground.js "$site/playground.js"
 cp website/walker.js "$site/walker.js"
+cp website/site-look.css "$site/site-look.css"
+cp website/site-look.js "$site/site-look.js"
 cp src/bubble.js "$site/bubble.js"
 python3 scripts/make-character-gallery.py --self-check
 python3 scripts/make-character-gallery.py --out "$site"
@@ -27,6 +29,8 @@ python3 scripts/make-expression-page.py --out "$site"
 # Must run last: it gives each published page the site header.
 python3 scripts/make-landing-page.py --self-check
 python3 scripts/make-landing-page.py --out "$site" --release "$release"
+python3 scripts/stamp-site-shell.py --self-check
+python3 scripts/stamp-site-shell.py --out "$site"
 cp src-tauri/icons/icon.png "$site/icon.png"
 cp website/hero-banner-desktop.webp "$site/hero-banner-desktop.webp"
 cp website/hero-banner-desktop.jpg "$site/hero-banner-desktop.jpg"

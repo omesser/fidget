@@ -953,6 +953,7 @@ def render(readme_text, characters_root, rust_source, shell, release=None, engin
     options = "\n".join(
         f'<li id="pick-{name}" data-id="{name}" data-name="{html.escape(c["name"])}" '
         f'data-line="{html.escape(c["lines"][0])}" data-w="{c["size"][0]}" data-h="{c["size"][1]}" '
+        f'data-pixel="{1 if c["pixel"] else 0}" data-scale="{c["scale"]}" '
         f'data-face="{",".join(str(n) for n in c["face"])}"><a class="card" href="characters.html#{name}">'
         + sprite(c["loops"]["idle"], "", (' class="pixel"' if c["pixel"] else "")
                  + f' width="{c["size"][0]}" height="{c["size"][1]}"'

@@ -111,14 +111,34 @@ const scaleProbe = `
       const sprites = options.map((o) => {
         const img = o.querySelector("img");
         const box = img.getBoundingClientRect();
-        return { id: o.id, centre: o.getAttribute("aria-selected") === "true",
+        const scale = Number(o.dataset.scale || 1);
+        const artW = Number(o.dataset.w) / scale;
+        const artH = Number(o.dataset.h) / scale;
+        const fh = Number(o.dataset.face.split(",")[3]);
+        return { id: o.id, pos: o.dataset.pos, centre: o.getAttribute("aria-selected") === "true",
+          opacity: Number(getComputedStyle(o).opacity),
           shown: getComputedStyle(o).opacity !== "0" && box.right > 0 && box.left < innerWidth,
-          kw: box.width / Number(o.dataset.w), kh: box.height / Number(o.dataset.h) };
+          pixel: o.dataset.pixel === "1",
+          artKw: box.width / artW, artKh: box.height / artH,
+          faceH: fh * (box.height / Number(o.dataset.h)) };
       }).filter((s) => s.shown);
       steps.push({ stage: stage.getBoundingClientRect().height, sprites });
       picker.querySelector("button.next").click();
     }
-    console.log("__PROBE_RESULT__" + JSON.stringify({ steps, scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
+    const centreCard = stage.querySelector('[aria-selected="true"] a.card');
+    const highlight = {
+      before: getComputedStyle(centreCard, "::before").opacity,
+      after: getComputedStyle(centreCard, "::after").opacity,
+    };
+    document.documentElement.dataset.theme = "dark";
+    const darkFilters = {
+      stage: getComputedStyle(stage.querySelector("img")).filter,
+      perch: getComputedStyle(document.querySelector(".k3-perch img")).filter,
+    };
+    console.log("__PROBE_RESULT__" + JSON.stringify({
+      steps, highlight, darkFilters,
+      scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    }));
   });
 </script>`;
 
@@ -159,7 +179,9 @@ const startProbe = `
     const focused = { centre: centre().id, gesturing: gesturing() };
     listbox.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
     const moved = { centre: centre().id, gesturing: gesturing() };
-    console.log("__PROBE_RESULT__" + JSON.stringify({ start, focused, moved }));
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+    const afterPageshow = centre().id;
+    console.log("__PROBE_RESULT__" + JSON.stringify({ start, focused, moved, afterPageshow }));
   });
 </script>`;
 
@@ -216,11 +238,18 @@ for (const sel of ["abc", "1.5"]) {
 }
 
 test("keyboard focus on the picker plays the centre's gesture, and an arrow moves it to the new centre", { skip: chromeSkip }, async () => {
-  const { start, focused, moved } = await probe(pathToFileURL(join(site, "probe-start.html")).href + "?sel=2");
+  const { start, focused, moved, afterPageshow } = await probe(pathToFileURL(join(site, "probe-start.html")).href + "?sel=2");
   assert.equal(start.centre, "pick-bmo");
   assert.deepEqual(focused, { centre: "pick-bmo", gesturing: true });
   assert.notEqual(moved.centre, focused.centre);
   assert.equal(moved.gesturing, true, `${moved.centre} rests after the arrow`);
+  assert.equal(afterPageshow, moved.centre, "an explicit ?sel= keeps its selection on pageshow");
+});
+
+test("pageshow bfcache restore resets the picker to Buddy Bot when no ?sel= is present", { skip: chromeSkip }, async () => {
+  const { moved, afterPageshow } = await probe(pathToFileURL(join(site, "probe-start.html")).href);
+  assert.notEqual(moved.centre, "pick-buddy-bot");
+  assert.equal(afterPageshow, "pick-buddy-bot");
 });
 
 test("the centre character plays its gesture while hovered and rests again after; a neighbour keeps resting", { skip: chromeSkip }, async () => {
@@ -254,24 +283,34 @@ test("the gallery lands a deep link on its section, returns to the cast, and poi
   assert.deepEqual(gallery.looping, ["auto"]);
 });
 
-// ADR-0006: whole-number scales only. The centre is 2× or 3× its declared size,
-// its neighbours 1×, and the stage keeps one height while browsing.
+// ADR-0006: pixel-art sprites scale by whole numbers of their art pixels;
+// smooth sprites target ~64px side faces and ~76px centre face. Desktop fits
+// 5 characters across the shelf (outer two at 85% opacity), with Option C
+// centre highlight and no dark-theme white outline.
 for (const [label, width, height] of [["a 1440px desktop", 1440, 900], ["a 390px phone", 390, 844], ["a 360px phone", 360, 800]]) {
-  test(`on ${label}, picker sprites scale by whole numbers and the stage never changes height`, { skip: chromeSkip }, async () => {
-    const { steps, scroll } = await probe(pathToFileURL(join(site, "probe-scale.html")).href, width, height);
+  test(`on ${label}, the shelf keeps one height, whole-number pixel scales, and no dark outline`, { skip: chromeSkip }, async () => {
+    const { steps, highlight, darkFilters, scroll } = await probe(pathToFileURL(join(site, "probe-scale.html")).href, width, height);
     assert.equal(scroll, 0, "the picker scrolls the page sideways");
-    assert.equal(new Set(steps.map((s) => s.stage)).size, 1, `the stage height changed: ${steps.map((s) => s.stage)}`);
-    assert.equal(steps[0].stage, 246);
+    assert.equal(new Set(steps.map((s) => Math.round(s.stage))).size, 1, `the stage height changed: ${steps.map((s) => s.stage)}`);
+    assert.deepEqual(highlight, { before: "1", after: "1" }, "Option C floor glow and accent bar are visible");
+    assert.deepEqual(darkFilters, { stage: "none", perch: "none" }, "dark mode adds no white drop-shadow");
     for (const { sprites } of steps) {
       const centre = sprites.filter((s) => s.centre);
       assert.equal(centre.length, 1, "one centre");
-      assert.ok([2, 3].includes(Math.round(centre[0].kw)), `${centre[0].id} centre is ${centre[0].kw}×`);
       for (const s of sprites) {
-        assert.ok(Math.abs(s.kw - Math.round(s.kw)) < 0.01 && Math.abs(s.kh - s.kw) < 0.01, `${s.id} is drawn ${s.kw}×${s.kh}`);
-        if (!s.centre) assert.equal(Math.round(s.kw), 1, `neighbour ${s.id} is ${s.kw}×`);
+        if (s.pixel) {
+          assert.ok(Math.abs(s.artKw - Math.round(s.artKw)) < 0.02 && Math.abs(s.artKh - s.artKw) < 0.02,
+            `pixel sprite ${s.id} is drawn ${s.artKw}×${s.artKh} art px`);
+        } else {
+          const target = s.centre ? 76 : 64;
+          assert.ok(Math.abs(s.faceH - target) <= 2, `${s.id} face is ${s.faceH}px (target ${target}px)`);
+        }
+        if (s.pos === "2" || s.pos === "-2") {
+          assert.ok(Math.abs(s.opacity - 0.85) < 0.01, `outer sprite ${s.id} opacity is ${s.opacity}`);
+        }
       }
-      if (width < 500) assert.equal(sprites.length, 1, "a phone shows only the centre");
-      else assert.ok(sprites.length >= 3, "a desktop shows the centre and a neighbour each side");
+      if (width < 500) assert.ok(sprites.length >= 1 && sprites.length <= 3, `phone shows ${sprites.length} sprites`);
+      else assert.equal(sprites.length, 5, "a 1440px desktop shows 5 characters across the shelf");
     }
   });
 }

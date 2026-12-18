@@ -100,3 +100,57 @@ test("a chosen look survives a reload, and a review link's ?era= shows without b
   assert.deepEqual(reloaded, { era: "retro", theme: "light", pressed: ["retro", "light"], stored: ["retro", "light"] });
   assert.deepEqual(review, { era: "modern", theme: "light", pressed: ["modern", "light"], stored: ["retro", "light"] });
 });
+
+const crossPageProbe = `
+<script>
+  window.addEventListener("load", () => {
+    console.log("__PROBE_READY__");
+    const root = document.documentElement;
+    const snap = () => ({
+      era: root.dataset.era,
+      theme: root.dataset.theme,
+      win: getComputedStyle(root).getPropertyValue("--win").trim(),
+      pressed: [...document.querySelectorAll("[data-set-era],[data-set-theme]")]
+        .filter((b) => b.getAttribute("aria-pressed") === "true")
+        .map((b) => b.dataset.setEra || b.dataset.setTheme),
+    });
+    const step = sessionStorage.getItem("cross-step") || "landing";
+    if (step === "landing") {
+      document.querySelector("[data-set-era='retro']").click();
+      document.querySelector("[data-set-theme='dark']").click();
+      sessionStorage.setItem("cross-step", "gallery");
+      location.href = "probe-characters.html";
+    } else {
+      const onGallery = snap();
+      localStorage.setItem("fidget.era", "modern");
+      localStorage.setItem("fidget.theme", "light");
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+      const afterPageshow = snap();
+      console.log("__PROBE_RESULT__" + JSON.stringify({ onGallery, afterPageshow }));
+    }
+  });
+</script>`;
+
+test("look persists across pages to characters.html and syncs on pageshow bfcache restore", { skip: chromeSkip }, async () => {
+  writeFileSync(join(site, "probe-cross-index.html"), readFileSync(join(site, "index.html"), "utf8").replace("<head>", `<head>${crossPageProbe}`));
+  writeFileSync(join(site, "probe-characters.html"), readFileSync(join(site, "characters.html"), "utf8").replace("<head>", `<head>${crossPageProbe}`));
+  const cdp = launchWithPipe(chromePath, [
+    "--headless=new", "--disable-gpu", "--no-sandbox", "--disable-dev-shm-usage", "--mute-audio",
+    "--allow-file-access-from-files", "--window-size=1280,800",
+  ]);
+  try {
+    const { sessionId, navigate, blockURLs } = await createPageTarget(cdp);
+    await blockURLs(["http://*", "https://*"]);
+    const got = await captureConsoleLog(cdp, sessionId, "__PROBE_RESULT__", PROBE_MS,
+      () => navigate(pathToFileURL(join(site, "probe-cross-index.html")).href));
+    assert.equal(got.onGallery.era, "retro");
+    assert.equal(got.onGallery.theme, "dark");
+    assert.deepEqual(got.onGallery.pressed, ["retro", "dark"]);
+    assert.equal(got.onGallery.win, "#000");
+    assert.equal(got.afterPageshow.era, "modern");
+    assert.equal(got.afterPageshow.theme, "light");
+    assert.deepEqual(got.afterPageshow.pressed, ["modern", "light"]);
+  } finally {
+    await cleanupChrome(cdp);
+  }
+});

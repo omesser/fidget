@@ -101,6 +101,12 @@ test("every frame the page names is in the assembled site", () => {
 
 // ADR-0006: the perched hero takes its generated size, so it stays on the
 // integer scale the rest of the cast uses.
+test("the Demo window clip uses the 23 / 13 aspect ratio of demo.mp4", () => {
+  const page = published(PAGE);
+  assert.match(page, /\.clip\s*\{[^}]*aspect-ratio:\s*23\s*\/\s*13\b/);
+  assert.doesNotMatch(page, /\.clip\s*\{[^}]*aspect-ratio:\s*2\s*\/\s*1\b/);
+});
+
 test("the hero perched on the main window is drawn at Buddy Bot's generated size", () => {
   const page = published(PAGE);
   const data = JSON.parse(page.match(/<script type="application\/json" id="play-data">([\s\S]*?)<\/script>/)[1]);
@@ -446,5 +452,37 @@ test("every published page carries the visit counter once, just before </head>",
     assert.equal(page.split(COUNTER).length - 1, 1, `${name} lacks the one visit counter`);
     // nosemgrep: javascript.lang.security.audit.unknown-value-with-script-tag.unknown-value-with-script-tag
     assert.ok(page.includes(`${COUNTER}\n</head>`), `${name} has the counter outside its <head>`);
+  }
+});
+
+const PUBLISHED_PAGES = [
+  "index.html", "characters.html", "expression.html", "design.html",
+  "cues.html", "bubble.html", "chat.html", "chat-mockups.html", "window-titles-hint.html",
+];
+
+test("all 9 published pages share the inline head init script, site-look assets, nav toggles, and valid single structure", () => {
+  const pages = readdirSync(site).filter((name) => name.endsWith(".html")).sort();
+  assert.deepEqual(pages, [...PUBLISHED_PAGES].sort(), "the assembled site publishes the 9 expected HTML pages");
+  assert.ok(existsSync(join(site, "site-look.css")), "site-look.css is published");
+  assert.ok(existsSync(join(site, "site-look.js")), "site-look.js is published");
+  for (const name of PUBLISHED_PAGES) {
+    const page = published(name);
+    const structure = page.replace(/<!--[\s\S]*?-->/g, "").replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, "");
+    assert.equal(structure.match(/<html\b/gi)?.length, 1, `${name}: expected one <html>`);
+    assert.equal(structure.match(/<head\b/gi)?.length, 1, `${name}: expected one <head>`);
+    assert.equal(structure.match(/<body\b/gi)?.length, 1, `${name}: expected one <body>`);
+    const head = page.slice(page.indexOf("<head"), page.indexOf("</head>"));
+    const initAt = head.indexOf("data-fidget-look-init");
+    assert.ok(initAt > 0, `${name}: missing inline head look init script`);
+    const firstStyle = [head.indexOf("<style"), head.indexOf('rel="stylesheet"')].filter((i) => i >= 0);
+    assert.ok(firstStyle.length > 0 && initAt < Math.min(...firstStyle),
+      `${name}: inline head init script must appear before CSS to avoid FOUC`);
+    assert.ok(head.includes('href="site-look.css"'), `${name}: missing site-look.css link`);
+    assert.ok(page.includes('src="site-look.js"'), `${name}: missing site-look.js script`);
+    assert.equal(page.match(/data-set-era="retro"/g)?.length, 1, `${name}: expected one Retro toggle (no duplicates)`);
+    assert.equal(page.match(/data-set-theme="dark"/g)?.length, 1, `${name}: expected one Dark toggle (no duplicates)`);
+    if (name !== PAGE) {
+      assert.ok(page.includes('class="site-shell"'), `${name}: missing shared desktop shell wrapper`);
+    }
   }
 });
