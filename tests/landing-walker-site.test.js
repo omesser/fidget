@@ -74,7 +74,7 @@ const probe = `
       const reloaded = { hidden: at.hidden, back: !back.hidden, layerEmpty: !document.querySelector("#fidget-say.visible") };
       const spot = back.getBoundingClientRect();
       const backInView = spot.width > 0 && spot.top >= 0 && spot.bottom <= innerHeight;
-      document.getElementById("characters").scrollIntoView({ block: "start" });
+      document.getElementById("features").scrollIntoView({ block: "start" });
       back.click();
       let returned = true;
       try {
@@ -107,7 +107,7 @@ const probe = `
 
       // The hero's stage shows its own fidget, so the page's waits below it.
       // The cast section is below the stage and clear of the playground too.
-      const belowStage = () => document.getElementById("characters").scrollIntoView({ block: "start" });
+      const belowStage = () => document.getElementById("features").scrollIntoView({ block: "start" });
       // Waits for something that must not happen: it walking on at the top.
       await wait(500);
       const atTop = at.hidden;
@@ -273,7 +273,7 @@ const twist = `
     const section = document.getElementById("twist");
     const seen = async (what, check) => { try { await until(what, check, 2000); return true; } catch { return false; } };
     try {
-      document.getElementById("characters").scrollIntoView({ block: "start" });
+      document.getElementById("features").scrollIntoView({ block: "start" });
       let lastSpot = null;
       const onPage = () => {
         const spot = at.style.transform;
@@ -321,7 +321,7 @@ const keys = `
     try {
       const at = document.getElementById("fidget-at");
       const back = document.getElementById("fidget-back");
-      document.getElementById("characters").scrollIntoView({ block: "start" });
+      document.getElementById("features").scrollIntoView({ block: "start" });
       await until("the walk onto the page", () => !at.hidden, 2000);
       document.getElementById("fidget-hide").focus();
       pressKey("Enter");
@@ -363,7 +363,7 @@ const phone = `
     try {
       const at = document.getElementById("fidget-at");
       const sprite = document.getElementById("fidget-sprite");
-      document.getElementById("characters").scrollIntoView({ block: "start" });
+      document.getElementById("features").scrollIntoView({ block: "start" });
       let lastSpot = null;
       await until("the end of the walk up", () => {
         const spot = at.style.transform;
@@ -409,7 +409,7 @@ const picks = `
       const button = (id) => document.querySelector('#play-picker button[data-id="' + id + '"]');
       const wearing = (id) => ({ alt: img.alt, width: sprite.style.width, frame: Object.values(data.cast[id].loops)
         .some((loop) => loop.frames.includes(img.getAttribute("src"))) });
-      document.getElementById("characters").scrollIntoView({ block: "start" });
+      document.getElementById("features").scrollIntoView({ block: "start" });
       await until("the walk onto the page", () => !at.hidden, 2000);
       button("cat").focus({ preventScroll: true });
       pressKey("Enter");
@@ -420,9 +420,38 @@ const picks = `
       await until("the hand over to the desk", () => at.hidden, 2000);
       button("bmo").click();
       const desked = playImg.alt;
-      document.getElementById("characters").scrollIntoView({ block: "start" });
+      document.getElementById("features").scrollIntoView({ block: "start" });
       await until("the walk back on", () => !at.hidden, 2000);
       done({ onPage, desked, entry: wearing("bmo"), sizes: { cat: data.cast.cat.size[0] + "px", bmo: data.cast.bmo.size[0] + "px" } });
+    } catch (err) {
+      done({ errors: [...errors, String(err)] });
+    }
+  });
+</script>`;
+
+// A phone (#2386): the page character stays off while the download buttons
+// are on screen or still below, walks on once they are scrolled past, and walks
+// off again when they come back. It is drawn smaller there, at a whole number
+// of device pixels per art pixel.
+const phoneScroll = `
+<script>${helpers}
+  window.addEventListener("load", async () => {
+    console.log("__PROBE_READY__");
+    try {
+      const at = document.getElementById("fidget-at");
+      const img = document.querySelector("#fidget-sprite img");
+      const get = document.getElementById("get");
+      await wait(800);
+      const atTop = !at.hidden;
+      window.scrollTo(0, scrollY + get.getBoundingClientRect().bottom + 1);
+      await until("the walk on past the downloads", () => !at.hidden, 3000);
+      await frame(); await frame();
+      const box = document.getElementById("fidget-sprite").getBoundingClientRect();
+      const drawn = { width: box.width, height: box.height, natural: [img.naturalWidth, img.naturalHeight],
+        dpr: devicePixelRatio, desktop: JSON.parse(document.getElementById("play-data").textContent).cast["buddy-bot"].size };
+      window.scrollTo(0, scrollY + get.getBoundingClientRect().top - 50);
+      await until("the walk off at the downloads", () => at.hidden, 5000);
+      done({ atTop, drawn, offAgain: at.hidden, alt: img.alt });
     } catch (err) {
       done({ errors: [...errors, String(err)] });
     }
@@ -451,7 +480,7 @@ async function play(script, flags = [], viewport = null) {
     // take seconds under load and hold up a reload, so nothing goes to the network.
     await blockURLs(["http://*", "https://*"]);
     // A window narrower than 500px is clamped, so a phone's is emulated.
-    if (viewport) await cdp.send("Emulation.setDeviceMetricsOverride", { ...viewport, deviceScaleFactor: 1, mobile: false }, sessionId);
+    if (viewport) await cdp.send("Emulation.setDeviceMetricsOverride", { deviceScaleFactor: 1, mobile: false, ...viewport }, sessionId);
     // A probe's pressKey(name) sends a real key, which a synthetic event is not.
     await cdp.send("Runtime.addBinding", { name: "pressKey" }, sessionId);
     cdp.on(sessionId, "Runtime.bindingCalled", ({ payload }) => {
@@ -520,6 +549,18 @@ test("Hide moves focus to Bring back, and Bring back to the sprite's Hide, or to
 test("on a phone a press moved across the page character pokes it rather than grabbing it", { skip: chromeSkip }, async () => {
   const result = await play(phone, [], { width: 390, height: 844 });
   assert.deepEqual(result, { errors: [], narrow: true, lifted: 0, touchAction: "auto" });
+});
+
+test("on a phone the page character waits until the downloads are scrolled past, leaves when they return, and is drawn smaller in whole device pixels", { skip: chromeSkip }, async () => {
+  const result = await play(phoneScroll, [], { width: 390, height: 844, deviceScaleFactor: 3 });
+  assert.deepEqual(result.errors, [], "the page threw nothing");
+  assert.equal(result.atTop, false, "it showed over the downloads");
+  assert.equal(result.offAgain, true, "it stayed on with the downloads back on screen");
+  const { width, height, natural, dpr, desktop } = result.drawn;
+  assert.ok(width < desktop[0] && height < desktop[1], `drawn ${width}x${height}, desktop ${desktop}`);
+  const perArt = (width * dpr) / natural[0];
+  assert.ok(perArt >= 1 && Math.abs(perArt - Math.round(perArt)) < 0.01, `${perArt} device pixels per art pixel`);
+  assert.ok(Math.abs((height * dpr) / natural[1] - perArt) < 0.01, "drawn at its own aspect ratio");
 });
 
 // On a short landscape screen the section is taller than the screen / 0.6.
