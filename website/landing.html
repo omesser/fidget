@@ -502,7 +502,7 @@
 
   /* The character picker. Without JavaScript it is a row of linked sprites
      with their names; with it, a centre character at a whole-number scale,
-     neighbours at 1x, and a dock with the name, n / 11, a line and the link. */
+     neighbours at 1x, standing on an OS bar, with one caption line below. */
   .k3-picker { position: relative; margin: .25rem 0 0; }
   .k3-stage { list-style: none; margin: 0; padding: 0; display: flex; justify-content: center; align-items: flex-end; gap: 1rem;
     flex-wrap: wrap; outline: none; overflow-x: clip; overflow-y: visible; }
@@ -532,8 +532,8 @@
   .k3-picker.js .k3-stage li[data-pos="0"] a.card::after { bottom: calc(var(--foot, 0px) - 3px); }
   .k3-picker:not(.js) :is(.k3-dock, .k3-arrow, .k3-plate) { display: none; }
   /* With JS the pets stand on an OS bar: a floating macOS Dock in Modern, a
-     Win95 taskbar in Retro. Both bars and their arrows are decoration except
-     the arrows' buttons and the Dock's Gallery folder. */
+     Win95 taskbar in Retro. The bars are decoration apart from the Dock's
+     Gallery folder; the arrows are buttons. */
   .k3-pets { position: relative; }
   .k3-picker.js .k3-stage { padding-bottom: 0; }
   .k3-picker.js .k3-stage li { bottom: 0; }
@@ -565,7 +565,9 @@
   @media (max-width: 1060px) { .k3-dock .opt { display: none; } }
   .k3-plate { margin: 14px 0 0; text-align: center; font-size: .82rem; line-height: 1.4; color: var(--ink-2); }
   .k3-plate b { font-weight: 600; color: var(--ink); }
-  .k3-plate .gal { font-weight: 500; text-decoration: none; }
+  .k3-plate .gal { font-weight: 500; text-decoration: none; white-space: nowrap; }
+  .k3-pick-sub { text-align: center; margin: .7rem auto 0; font-size: .9rem; color: var(--ink); background: var(--win); width: fit-content;
+    max-width: 100%; padding: .35rem .8rem; border-radius: 999px; box-shadow: var(--shadow); }
   .k3-plate .gr, :root[data-era="retro"] .k3-plate .gm { display: none; }
   :root[data-era="retro"] .k3-plate .gr { display: inline; }
 
@@ -616,7 +618,7 @@
   :root[data-era="retro"][data-theme="dark"] .win-bar .task { background: #800080; box-shadow: inset 0 0 0 1px #fff, inset 2px 2px 0 #000; }
   :root[data-era="retro"][data-theme="dark"] .win-bar .tray { box-shadow: inset 0 0 0 1px #808080, inset 1px 1px 0 #fff; }
   :root[data-era="retro"][data-theme="dark"] .spk path { fill: #fff; }
-  :root[data-era="retro"] .k3-arrow { width: 22px; height: 22px; background: #c0c0c0 !important; color: #000 !important; backdrop-filter: none;
+  :root[data-era="retro"] .k3-arrow { width: 24px; height: 24px; background: #c0c0c0 !important; color: #000 !important; backdrop-filter: none;
     box-shadow: inset 1px 1px 0 #fff, inset -1px -1px 0 #000, inset 2px 2px 0 #dfdfdf, inset -2px -2px 0 #808080 !important; }
   :root[data-era="retro"][data-theme="dark"] .k3-arrow { background: #000 !important; color: #fff !important;
     box-shadow: inset 0 0 0 1px #fff, inset 1px 1px 0 #fff, inset -1px -1px 0 #808080 !important; }
@@ -725,7 +727,7 @@
             <span class="tray"><svg class="spk" viewBox="0 0 16 16" shape-rendering="crispEdges"><path class="cone" d="M10 2h1v12h-1zM9 3h1v10H9zM5 4h4v8H5zM4 5h1v6H4zM3 6h1v4H3zM2 7h1v2H2z"/><path class="body" d="M5 5h3v6H5zM4 6h1v4H4zM3 7h1v2H3z"/><path class="wave" d="M13 4h1v1h-1zM14 5h1v6h-1zM13 11h1v1h-1zM11 6h1v4h-1z"/></svg><img src="fidget-tray-32.png" alt="" width="16" height="16"><span class="clk">4:26 AM</span></span>
           </div>
         </div>
-        <p class="k3-plate" aria-live="polite"><b class="nm"></b> · <span class="ct"></span> · <q class="ln"></q> · <a class="gal" href="characters.html"><span class="gm">Gallery →</span><span class="gr">All 11 in gallery →</span></a></p>
+        <p class="k3-plate" aria-live="polite"><b class="nm"></b> · <span class="ct"></span> · <q class="ln"></q> · <a class="gal" href="characters.html"><span class="gm">Gallery →</span><span class="gr">All <span class="gc"></span> in gallery →</span></a></p>
         <p class="sub k3-pick-sub">{{count}} with Fidget, each with its own sprites, loops and personality.
           <a href="characters.html">See every animation in the gallery</a>.</p>
       </div>
@@ -1177,7 +1179,7 @@
     const items = [...stage.children];
     const n = items.length;
     const plate = { name: picker.querySelector(".nm"), count: picker.querySelector(".ct"), line: picker.querySelector(".ln"),
-      link: picker.querySelector(".gal") };
+      link: picker.querySelector(".gal"), total: picker.querySelector(".gc") };
     const clock = picker.querySelector(".clk");
     const tick = () => {
       clock.textContent = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -1247,6 +1249,7 @@
       setText(plate.name, c.name);
       setText(plate.count, `${sel + 1} / ${n}`);
       setText(plate.line, c.line);
+      setText(plate.total, String(n));
       plate.link.href = items[sel].querySelector("a").getAttribute("href");
     }
     const go = (to) => { sel = ((to % n) + n) % n; place(); };
