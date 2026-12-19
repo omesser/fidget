@@ -32,6 +32,8 @@ python3 scripts/make-landing-page.py --out "$site" --release "$release"
 python3 scripts/stamp-site-shell.py --self-check
 python3 scripts/stamp-site-shell.py --out "$site"
 cp src-tauri/icons/icon.png "$site/icon.png"
+cp website/fidget-icon-128.png "$site/fidget-icon-128.png"
+cp website/fidget-tray-32.png "$site/fidget-tray-32.png"
 cp website/hero-banner-desktop.webp "$site/hero-banner-desktop.webp"
 cp website/hero-banner-desktop.jpg "$site/hero-banner-desktop.jpg"
 cp website/hero-banner-mobile.webp "$site/hero-banner-mobile.webp"
