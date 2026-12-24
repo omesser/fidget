@@ -20,6 +20,20 @@ const helpers = `
   const errors = [];
   window.addEventListener("error", (e) => errors.push(e.message));
   const frame = () => new Promise(requestAnimationFrame);
+  // The page stamps each drag sample with performance.now() as its handler runs,
+  // and a release reads only the last velocityWindowMs (60 ms) of them. Moves
+  // the test spaces by frames, or a batched touch flick the browser delivers
+  // late, can stretch past that on a busy runner, and the throw lands as a drop.
+  // While a throw is under way, that clock moves only with the drag: 10 ms per
+  // pointermove or pointerup, until the pointerup has been handled.
+  const realNow = performance.now.bind(performance);
+  let dragNow = null;
+  performance.now = () => dragNow ?? realNow();
+  const paceThrow = () => { dragNow = realNow(); };
+  const advanceDrag = () => { if (dragNow !== null) dragNow += 10; };
+  addEventListener("pointermove", advanceDrag, true);
+  addEventListener("pointerup", advanceDrag, true);
+  addEventListener("pointerup", () => { dragNow = null; });
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const until = async (what, check, ms) => {
     const end = performance.now() + ms;
@@ -126,7 +140,8 @@ const probe = `
       await until("the end of react", () => !member.loops.react.frames.includes(img.getAttribute("src")), 1000);
       let [x, y] = center();
       pointer(sprite, "pointerdown", x, y);
-      for (const [dx, dy] of [[10, -10], [40, -60], [40, -60], [40, -60]]) { await frame(); x += dx; y += dy; pointer(sprite, "pointermove", x, y); }
+      paceThrow();
+      for (const [dx, dy] of [[10, -10], [40, -60], [40, -60], [40, -60]]) { x += dx; y += dy; pointer(sprite, "pointermove", x, y); }
       const hard = cueIn(layer, ".cue-puff.hard");
       pointer(sprite, "pointerup", x, y);
       await hard;
