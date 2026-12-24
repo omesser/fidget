@@ -17,6 +17,7 @@ use std::collections::HashMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use file_rotate::compression::Compression;
 use file_rotate::suffix::AppendCount;
@@ -53,6 +54,39 @@ pub fn append_line(path: &Path, max_bytes: usize, keep: usize, line: &str) -> st
     let mut rotator = rotator.lock().unwrap_or_else(PoisonError::into_inner);
     writeln!(rotator, "{line}")?;
     rotator.flush()
+}
+
+/// Minimum seconds between two stderr reports of one log's write failures.
+const REPORT_INTERVAL_SECS: u64 = 60;
+
+/// One log's write failures on stderr, at most once per [`REPORT_INTERVAL_SECS`]
+/// so a failing write loop cannot storm it. Each log keeps its own.
+#[derive(Default)]
+pub struct FailureReports(Mutex<Option<u64>>);
+
+impl FailureReports {
+    pub const fn new() -> Self {
+        Self(Mutex::new(None))
+    }
+
+    /// Print `msg` to stderr unless this log reported within the interval.
+    pub fn report(&self, msg: &str) {
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        if admit(&mut self.0.lock().unwrap(), now) {
+            eprintln!("{msg}");
+        }
+    }
+}
+
+/// Whether a failure at `now` is reported, given when the last report was.
+fn admit(last_report: &mut Option<u64>, now: u64) -> bool {
+    let due = last_report.is_none_or(|last| now.saturating_sub(last) >= REPORT_INTERVAL_SECS);
+    if due {
+        *last_report = Some(now);
+    }
+    due
 }
 
 #[cfg(test)]

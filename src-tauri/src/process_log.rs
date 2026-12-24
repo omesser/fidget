@@ -14,8 +14,10 @@
 //! missing line. Rate-limited error reporting (once per 60s) avoids storms.
 
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, OnceLock};
+use std::sync::OnceLock;
 use std::time::{SystemTime, UNIX_EPOCH};
+
+use crate::rotating_log::FailureReports;
 
 /// The log file name, in the data folder.
 pub const FILE: &str = "process.log";
@@ -35,11 +37,7 @@ const MAX_SIZE_BYTES: usize = 2 * 1024 * 1024;
 /// How many rotated files to keep (plus the current file = K+1 total).
 const RETENTION_COUNT: usize = 10;
 
-/// Minimum seconds between error reports, to avoid log storms.
-const ERROR_REPORT_INTERVAL_SECS: u64 = 60;
-
-/// Rate-limited error state: last error timestamp and consecutive failure count.
-static ERROR_STATE: Mutex<Option<(u64, u64)>> = Mutex::new(None);
+static FAILURES: FailureReports = FailureReports::new();
 
 /// Install the panic hook and redirect stderr, `eprintln!` included, to the
 /// process log. Safe to call more than once; call it before anything can panic.
@@ -92,7 +90,7 @@ fn append_to(dir: &Path, msg: &str) {
     // init() can run before anything else creates the data folder. A startup panic
     // still has to land somewhere.
     if let Err(e) = std::fs::create_dir_all(dir) {
-        report_error(&format!("process_log: failed to create dir: {e}"));
+        FAILURES.report(&format!("process_log: failed to create dir: {e}"));
         return;
     }
 
@@ -100,42 +98,7 @@ fn append_to(dir: &Path, msg: &str) {
     if let Err(e) =
         crate::rotating_log::append_line(&log_path, MAX_SIZE_BYTES, RETENTION_COUNT, &line)
     {
-        report_error(&format!("process_log: failed to write line: {e}"));
-    }
-}
-
-/// Rate-limit error reports so a write loop cannot storm stderr.
-fn report_error(msg: &str) {
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs());
-
-    let mut state = ERROR_STATE.lock().unwrap();
-    let should_report = match *state {
-        None => {
-            *state = Some((now, 1));
-            true
-        }
-        Some((last_ts, count)) => {
-            let elapsed = now.saturating_sub(last_ts);
-            if elapsed >= ERROR_REPORT_INTERVAL_SECS {
-                *state = Some((now, 1));
-                true
-            } else {
-                *state = Some((last_ts, count + 1));
-                false
-            }
-        }
-    };
-
-    if should_report {
-        if let Some((_, count)) = *state {
-            if count > 1 {
-                eprintln!("{msg} ({count} consecutive failures)");
-            } else {
-                eprintln!("{msg}");
-            }
-        }
+        FAILURES.report(&format!("process_log: failed to write line: {e}"));
     }
 }
 

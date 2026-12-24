@@ -16,9 +16,9 @@
 //! error reporting (max once per 60s) warns operators without log storms.
 
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use fidget::rotating_log::FailureReports;
 use serde_json::{json, Value};
 
 pub const FILE: &str = "action-log.jsonl";
@@ -38,11 +38,7 @@ const MAX_SIZE_BYTES: usize = 2 * 1024 * 1024;
 /// How many rotated files to keep (plus the current file = K+1 total).
 const RETENTION_COUNT: usize = 10;
 
-/// Minimum seconds between error reports, to avoid log storms.
-const ERROR_REPORT_INTERVAL_SECS: u64 = 60;
-
-/// Rate-limited error state: last error timestamp and consecutive failure count.
-static ERROR_STATE: Mutex<Option<(u64, u64)>> = Mutex::new(None);
+static FAILURES: FailureReports = FailureReports::new();
 
 /// Write one event. Failed writes drop so a turn is never blocked.
 ///
@@ -74,41 +70,9 @@ pub fn append(dir: &Path, event: &str, mut fields: Value) {
     }
 }
 
-/// Rate-limit error reports so a write loop cannot storm stderr.
 fn report_error(msg: &str) {
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs());
-
     fidget::process_log::append(msg);
-
-    let mut state = ERROR_STATE.lock().unwrap();
-    let should_report = match *state {
-        None => {
-            *state = Some((now, 1));
-            true
-        }
-        Some((last_ts, count)) => {
-            let elapsed = now.saturating_sub(last_ts);
-            if elapsed >= ERROR_REPORT_INTERVAL_SECS {
-                *state = Some((now, 1));
-                true
-            } else {
-                *state = Some((last_ts, count + 1));
-                false
-            }
-        }
-    };
-
-    if should_report {
-        if let Some((_, count)) = *state {
-            if count > 1 {
-                eprintln!("{msg} ({count} consecutive failures)");
-            } else {
-                eprintln!("{msg}");
-            }
-        }
-    }
+    FAILURES.report(msg);
 }
 
 #[cfg(test)]
