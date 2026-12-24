@@ -3,7 +3,7 @@
 // Rust side sends every Instance's placement; this keeps the two most recent
 // per Instance to interpolate between, and drops an id that stops arriving.
 import { arrived, interpolate, onDisplay } from "./interpolate.js";
-import { hatPlacement, hatSvg } from "./santa-hat.js";
+import { hatPlacement, hatStyle, hatSvg } from "./santa-hat.js";
 import {
   createBubbleMachine,
   wrapText,
@@ -762,16 +762,22 @@ function removeView(id) {
 function drawHat(view, spriteX, spriteY) {
   const { latest, hat, sprite } = view;
   const place = characters[latest.character]
-    ? hatPlacement(latest.character, latest.width, latest.height, latest.santa_hat)
+    ? hatPlacement(
+        latest.character,
+        latest.animation,
+        latest.frame_index,
+        latest.width,
+        latest.height,
+        latest.santa_hat,
+      )
     : null;
   hat.hidden = !place;
   if (!place) return;
-  hat.style.transform = `translate(${spriteX + place.x}px, ${spriteY + place.y}px)`;
+  const style = hatStyle(place, spriteX, spriteY, latest.mirror);
+  Object.assign(hat.style, style.box);
   // Same origin as the sprite: it includes the drawn position, since `scale` applies after `transform`.
   hat.style.transformOrigin = sprite.style.transformOrigin;
-  hat.style.scale = `${latest.mirror} 1`;
-  hat.style.width = `${place.width}px`;
-  hat.style.height = `${place.height}px`;
+  hat.firstElementChild.style.transform = style.tilt;
   hat.style.transition = sprite.style.transition;
   hat.style.opacity = sprite.style.opacity;
   for (const cls of ["cue-possess", "cue-release"]) {

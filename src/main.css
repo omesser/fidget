@@ -709,4 +709,6 @@ body {
   display: block;
   width: 100%;
   height: 100%;
+  /* The brim's underside centre: santa-hat.js's PIVOT over its grid. */
+  transform-origin: 50% 85.29%;
 }
