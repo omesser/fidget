@@ -64,7 +64,6 @@
   const flakes = document.body.appendChild(document.createElement("div"));
   flakes.className = "k3-snow";
   flakes.setAttribute("aria-hidden", "true");
-  flakes.appendChild(document.createElement("span"));
   const syncSnow = () => {
     const on = !snowOff && !still.matches;
     root.dataset.snow = on ? "on" : "off";
