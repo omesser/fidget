@@ -3,6 +3,7 @@
 // Rust side sends every Instance's placement; this keeps the two most recent
 // per Instance to interpolate between, and drops an id that stops arriving.
 import { arrived, interpolate, onDisplay } from "./interpolate.js";
+import { hatPlacement, hatSvg } from "./santa-hat.js";
 import {
   createBubbleMachine,
   wrapText,
@@ -118,13 +119,20 @@ function createView(id) {
   // All three in one call: a sprite and its bubble are stacked by the z-index
   // written every tick, not by append order, which would put the first-seen
   // Instance at the back and send a reappearing id to the front.
-  stage.append(bubble, sprite, cueLayer);
+  // The Holiday Special Edition Santa hat, a sibling over the sprite that
+  // copies its placement, mirror and fade and never takes the pointer.
+  const hat = document.createElement("div");
+  hat.className = "santa-hat";
+  hat.appendChild(hatSvg());
+
+  stage.append(bubble, sprite, hat, cueLayer);
   // A ghost's flight is reported when it is drawn and dropped when it is reaped.
   new MutationObserver(reportOverlayRects).observe(cueLayer, { childList: true });
 
   const view = {
     id,
     sprite,
+    hat,
     bubble,
     bubbleContent,
     more,
@@ -736,6 +744,7 @@ function removeView(id) {
   view.bubbles.hideAllNow();
   view.quickMachine.dispose();
   view.sprite.remove();
+  view.hat.remove();
   view.bubble.remove();
   view.quick.remove();
   view.card.remove();
@@ -746,6 +755,28 @@ function removeView(id) {
   // dropped the caret; this is the report that clears a stale id.
   reportComposing();
   drafts.forget(id);
+}
+
+// The hat rides the sprite: same translate, same mirror about the sprite's
+// centre, same fade, and the possession shake classes the cue puts on the sprite.
+function drawHat(view, spriteX, spriteY) {
+  const { latest, hat, sprite } = view;
+  const place = characters[latest.character]
+    ? hatPlacement(latest.character, latest.width, latest.height, latest.santa_hat)
+    : null;
+  hat.hidden = !place;
+  if (!place) return;
+  hat.style.transform = `translate(${spriteX + place.x}px, ${spriteY + place.y}px)`;
+  // Same origin as the sprite: it includes the drawn position, since `scale` applies after `transform`.
+  hat.style.transformOrigin = sprite.style.transformOrigin;
+  hat.style.scale = `${latest.mirror} 1`;
+  hat.style.width = `${place.width}px`;
+  hat.style.height = `${place.height}px`;
+  hat.style.transition = sprite.style.transition;
+  hat.style.opacity = sprite.style.opacity;
+  for (const cls of ["cue-possess", "cue-release"]) {
+    hat.classList.toggle(cls, sprite.classList.contains(cls));
+  }
 }
 
 function drawView(view, now) {
@@ -769,6 +800,8 @@ function drawView(view, now) {
   // Rewriting the same values restarts no transition; the hotkey sends zero.
   view.sprite.style.transition = `opacity ${latest.fade_ms}ms linear`;
   view.sprite.style.opacity = latest.visible ? "1" : "0";
+
+  drawHat(view, spriteX, spriteY);
 
   // Character presence uses fade_ms; speech/thinking keep the CSS fade so a
   // line does not inherit a 0ms or multi-second presence transition.
@@ -839,6 +872,7 @@ function drawView(view, now) {
   view.sprite.dataset.animation = latest.animation;
   view.sprite.dataset.frameIndex = latest.frame_index;
   view.sprite.style.visibility = "visible";
+  view.hat.style.visibility = "visible";
 }
 
 // The Shell holds a launch sprite's drop until the overlay under it shows its
@@ -955,6 +989,7 @@ async function start() {
         view.card.style.zIndex = `${index * 2 + 3}`;
         view.bar.style.zIndex = `${index * 2 + 3}`;
         view.sprite.style.zIndex = `${index * 2}`;
+        view.hat.style.zIndex = `${index * 2}`;
         view.cueLayer.style.zIndex = `${index * 2}`;
 
         // One overlay owns each Instance's bubble. The Speech bubble hides on its reading
@@ -969,6 +1004,7 @@ async function start() {
           // Whether a cue may be heard as well as seen. Settings and Do Not
           // Disturb decide; this only obeys.
           sound: payload.sound,
+          santa_hat: payload.santa_hat,
         };
         // One sprite's share of what the Shell compares before sending, so its
         // resend of an unchanged Placement is unchanged here too.

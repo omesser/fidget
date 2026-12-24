@@ -439,6 +439,7 @@ pub(crate) fn run_frame_loop(
                 rules_now.as_deref().unwrap_or(&HideRules::default()),
                 menu_caffeinate(&settings_now, None),
                 menu::MenuSurface::Tray,
+                settings_now.santa_hat,
             );
             (description.actions.clone(), Some(description))
         };
@@ -536,6 +537,7 @@ pub(crate) fn run_frame_loop(
 
         let mut button_was_down = false;
         let mut sound_allowed = true;
+        let mut santa_hat = true;
         let mut do_not_disturb = false;
         let mut chat_ui = String::new();
         let mut chat_appearance = ChatAppearance::default();
@@ -1469,6 +1471,7 @@ pub(crate) fn run_frame_loop(
                     rules_now.as_deref().unwrap_or(&HideRules::default()),
                     menu_caffeinate(&settings_now, caffeinate_drawn.as_ref()),
                     menu::MenuSurface::Tray,
+                    settings_now.santa_hat,
                 );
                 let notice = crate::names_hint::live();
                 if notice.armed() {
@@ -1513,6 +1516,7 @@ pub(crate) fn run_frame_loop(
                 // Reread every tick, like the flags above, so a mute in
                 // Settings lands on the next frame and not the next launch.
                 sound_allowed = settings.sound_allowed();
+                santa_hat = settings.santa_hat;
                 if chat_ui != settings.chat_ui {
                     chat_ui.clone_from(&settings.chat_ui);
                 }
@@ -1646,6 +1650,7 @@ pub(crate) fn run_frame_loop(
                         rules_now.as_deref().unwrap_or(&HideRules::default()),
                         menu_caffeinate(&settings_now, caffeinate_drawn.as_ref()),
                         menu::MenuSurface::Sprite,
+                        settings_now.santa_hat,
                     );
 
                     // The overlay the cursor is on, and where in it the cursor
@@ -3288,6 +3293,7 @@ pub(crate) fn run_frame_loop(
                     sound: sound_allowed,
                     hover_delay_ms: hover_delay_ms(),
                     do_not_disturb,
+                    santa_hat,
                     aside,
                     chat_ui: &chat_ui,
                     chat_appearance,

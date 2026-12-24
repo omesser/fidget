@@ -46,6 +46,7 @@ fn a_saved_document_round_trips() {
         director_enabled: false,
         proactive_wakes: false,
         do_not_disturb: true,
+        santa_hat: true,
         sound: false,
         hidden: true,
         hide_in_fullscreen: false,
@@ -452,6 +453,14 @@ pub(super) fn director_view(api_key_set: bool) -> SettingsView {
         (api_key_set, fingerprint, String::new()),
         None,
     )
+}
+
+#[test]
+fn the_santa_hat_is_on_unless_the_file_turns_it_off() {
+    let fresh: Settings = serde_json::from_str("{}").expect("empty document");
+    let off: Settings = serde_json::from_str(r#"{"santa_hat": false}"#).expect("hat off");
+    assert!(fresh.santa_hat);
+    assert!(!off.santa_hat);
 }
 
 /// The menu must not print the stored Mac spelling on a Linux or

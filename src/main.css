@@ -693,3 +693,20 @@ body {
     transition-duration: 1ms !important;
   }
 }
+
+/* Holiday Special Edition Santa hat: a sibling of the sprite, placed by
+   transform like it, and never in the pointer's way. */
+.santa-hat {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+}
+
+.santa-hat svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}

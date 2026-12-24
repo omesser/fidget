@@ -626,6 +626,8 @@ struct Placement<'a> {
     hover_delay_ms: u64,
     /// Do Not Disturb, on every frame, so the overlay sees the switch.
     do_not_disturb: bool,
+    /// Holiday Special Edition: whether the Santa hat is worn, on every frame.
+    santa_hat: bool,
     /// A menu choice that dismisses the quick-message pill, for this tick only.
     aside: Option<&'static str>,
     /// The Chat UI and Light/Dark the Possession card wears, on every frame,
@@ -1419,6 +1421,7 @@ fn main() {
                     rules_now.as_deref().unwrap_or(&HideRules::default()),
                     menu_caffeinate(&settings_now, None),
                     menu::MenuSurface::Tray,
+                    settings_now.santa_hat,
                 );
                 #[cfg(target_os = "macos")]
                 platform::seed_tray_position();

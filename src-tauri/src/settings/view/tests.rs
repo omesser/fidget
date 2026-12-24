@@ -95,6 +95,7 @@ fn the_settings_view_is_what_the_window_shows() {
         director_enabled: false,
         proactive_wakes: false,
         do_not_disturb: true,
+        santa_hat: true,
         sound: false,
         hidden: true,
         hide_in_fullscreen: false,

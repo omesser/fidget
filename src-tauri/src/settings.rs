@@ -375,6 +375,9 @@ pub struct Settings {
     pub proactive_wakes: bool,
     /// Quiet: on screen, not starting things. Persists so a restart stays quiet.
     pub do_not_disturb: bool,
+    /// Holiday Special Edition: the Santa hat, on unless the menu turns it off.
+    #[serde(default = "default_true")]
+    pub santa_hat: bool,
     /// The cues a gesture plays are heard, not only seen.
     pub sound: bool,
     /// Off screen, same flag the hotkey flips.
@@ -503,6 +506,7 @@ impl Default for Settings {
             director_enabled: true,
             proactive_wakes: true,
             do_not_disturb: false,
+            santa_hat: true,
             sound: true,
             hidden: false,
             hide_in_fullscreen: true,

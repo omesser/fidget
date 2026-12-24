@@ -39,6 +39,8 @@ pub enum MenuAction {
     Summon,
     /// Turn Caffeinate on or off. The same request the Chat button posts.
     ToggleCaffeinate,
+    /// Holiday Special Edition: take the Santa hat off, or put it back on.
+    ToggleSantaHat,
     /// Leave. Ours, not `PredefinedMenuItem::quit`: that calls `terminate:`
     /// from inside the tray menu and deadlocks the overlay webviews.
     Quit,
@@ -59,6 +61,7 @@ pub fn quick_message_aside(action: &MenuAction) -> Option<&'static str> {
         | MenuAction::Hide
         | MenuAction::BringToThisDisplay
         | MenuAction::ToggleCaffeinate
+        | MenuAction::ToggleSantaHat
         | MenuAction::Quit => None,
     }
 }
@@ -85,6 +88,7 @@ pub struct MenuSnapshot<'a> {
     pub possessed: bool,
     pub hidden: bool,
     pub caffeinate: CaffeinateRow,
+    pub santa_hat: bool,
 }
 
 /// The caffeinate row. `enabled` is false when every flag is off.
@@ -143,6 +147,8 @@ const BRING_ID: &str = "bring-to-display";
 const CHAT_ID: &str = "chat";
 
 const CAFFEINATE_ID: &str = "caffeinate";
+
+const SANTA_HAT_ID: &str = "santa-hat";
 
 const SETTINGS_ID: &str = "settings";
 
@@ -247,6 +253,14 @@ pub fn describe(snapshot: MenuSnapshot<'_>) -> MenuDescription {
         checked: snapshot.do_not_disturb,
     });
     actions.insert(DND_ID.to_string(), MenuAction::ToggleDnd);
+
+    entries.push(MenuEntry::Check {
+        id: SANTA_HAT_ID.to_string(),
+        label: "Santa Hat".to_string(),
+        enabled: true,
+        checked: snapshot.santa_hat,
+    });
+    actions.insert(SANTA_HAT_ID.to_string(), MenuAction::ToggleSantaHat);
 
     // Beside Do Not Disturb: a switch on this Instance, named by the action
     // it will take. A checkmark would hide which way the click goes.
@@ -440,6 +454,7 @@ mod tests {
                 on: false,
                 enabled: true,
             },
+            santa_hat: true,
         }
     }
 
@@ -514,6 +529,7 @@ mod tests {
             ("Instances".to_string(), None),
             ("Caffeinate".to_string(), Some(true)),
             ("Do Not Disturb".to_string(), Some(true)),
+            ("Santa Hat".to_string(), Some(true)),
             ("Possess".to_string(), Some(true)),
             ("Go away".to_string(), Some(true)),
             ("Settings…".to_string(), Some(true)),
@@ -523,7 +539,7 @@ mod tests {
         let mut tray_snap = snapshot(&installed, "bmo", false);
         tray_snap.surface = MenuSurface::Tray;
         let mut tray_rows = expected.clone();
-        tray_rows.insert(7, ("Bring to this display".to_string(), Some(true)));
+        tray_rows.insert(8, ("Bring to this display".to_string(), Some(true)));
         let tray = describe(tray_snap);
         assert_eq!(top_rows(&tray), tray_rows);
         assert_eq!(
@@ -916,5 +932,25 @@ mod tests {
             replace_if_changed(&mut last, again).is_none(),
             "the same rows are not a rebuild"
         );
+    }
+
+    #[test]
+    fn the_santa_hat_row_is_checked_while_the_hat_is_worn() {
+        let installed = names(&["bmo"]);
+        let on = describe(snapshot(&installed, "bmo", false));
+        assert_eq!(
+            on.actions.get("santa-hat"),
+            Some(&MenuAction::ToggleSantaHat)
+        );
+        let mut off_snap = snapshot(&installed, "bmo", false);
+        off_snap.santa_hat = false;
+        let off = describe(off_snap);
+        let checked = |d: &MenuDescription| {
+            d.entries.iter().find_map(|entry| match entry {
+                MenuEntry::Check { id, checked, .. } if id == "santa-hat" => Some(*checked),
+                _ => None,
+            })
+        };
+        assert_eq!((checked(&on), checked(&off)), (Some(true), Some(false)));
     }
 }

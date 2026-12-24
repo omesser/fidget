@@ -326,6 +326,17 @@ pub(super) fn apply_menu_action(
             eprintln!("menu: bring to this display");
         }
         menu::MenuAction::OpenSettings => present_settings(app.clone()),
+        menu::MenuAction::ToggleSantaHat => {
+            if let Ok(mut guard) = settings.lock() {
+                guard.santa_hat = !guard.santa_hat;
+                eprintln!(
+                    "menu: santa hat {}",
+                    if guard.santa_hat { "on" } else { "off" }
+                );
+                drop(guard);
+                persist_settings(settings, settings_path);
+            }
+        }
         menu::MenuAction::ToggleCaffeinate => {
             if let Some(toggle) = app.try_state::<CaffeinateToggle>() {
                 let _ = toggle.0.send(fidget_core::caffeinate::Request::Toggle);
@@ -553,7 +564,7 @@ pub(super) fn menu_caffeinate(
         },
     }
 }
-
+#[allow(clippy::too_many_arguments)]
 pub(super) fn describe_menu(
     installed: &[String],
     current: &str,
@@ -562,6 +573,7 @@ pub(super) fn describe_menu(
     rules: &HideRules,
     caffeinate: menu::CaffeinateRow,
     surface: menu::MenuSurface,
+    santa_hat: bool,
 ) -> menu::MenuDescription {
     let instances = roster.list();
     menu::describe(menu::MenuSnapshot {
@@ -579,6 +591,7 @@ pub(super) fn describe_menu(
             .unwrap_or(false),
         hidden: rules.is_away(),
         caffeinate,
+        santa_hat,
     })
 }
 
