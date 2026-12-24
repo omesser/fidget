@@ -1,7 +1,6 @@
 // The holiday snow and the perched Buddy Bot's Santa hat (December). Snow is
 // on by default, the upper bar's Snow pill turns it off and remembers that
-// across a reload, reduced motion hides it, and only the perched hero wears
-// the hat.
+// across a reload, reduced motion hides it, and only the perched hero wears the hat.
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -19,6 +18,7 @@ const PROBE_MS = 20000;
 // what survived, click Snow on, reload. Third load: report that.
 const probe = [
   "<script>",
+  '  if (location.search.includes("stored-on")) localStorage.setItem("fidget.snow", "on");',
   '  window.addEventListener("load", () => {',
   '    console.log("__PROBE_READY__");',
   "    const root = document.documentElement;",
@@ -30,7 +30,8 @@ const probe = [
   "      pointerEvents: getComputedStyle(snow).pointerEvents, z: getComputedStyle(snow).zIndex,",
   '      hats: document.querySelectorAll(".k3-santa").length,',
   '      hatOnHero: document.querySelector(".k3-perch > #hero-sprite + .k3-santa") !== null,',
-  '      hatsInPicker: document.querySelectorAll("#characters .k3-santa").length });',
+  '      hatsInPicker: document.querySelectorAll("#characters .k3-santa").length,',
+  '      scroll: root.scrollWidth - root.clientWidth });',
   '    const step = Number(sessionStorage.getItem("holiday-step") || 0);',
   '    const seen = JSON.parse(sessionStorage.getItem("holiday-seen") || "[]");',
   "    seen.push(snap());",
@@ -54,7 +55,7 @@ before((t) => {
   writeFileSync(join(site, "probe.html"), readFileSync(join(site, "index.html"), "utf8").replace("<head>", "<head>" + probe));
 });
 
-async function visit(motion) {
+async function visit(motion, width = 1280, query = "") {
   const cdp = launchWithPipe(chromePath, [
     "--headless=new", "--disable-gpu", "--no-sandbox", "--disable-dev-shm-usage", "--mute-audio",
     "--allow-file-access-from-files", "--window-size=1280,800",
@@ -63,8 +64,11 @@ async function visit(motion) {
     const { sessionId, navigate, blockURLs } = await createPageTarget(cdp);
     await blockURLs(["http://*", "https://*"]);
     await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: motion }] }, sessionId);
+    if (width < 500) {
+      await cdp.send("Emulation.setDeviceMetricsOverride", { width, height: 844, deviceScaleFactor: 1, mobile: true }, sessionId);
+    }
     return await captureConsoleLog(cdp, sessionId, "__PROBE_RESULT__", PROBE_MS,
-      () => navigate(pathToFileURL(join(site, "probe.html")).href));
+      () => navigate(pathToFileURL(join(site, "probe.html")).href + query));
   } finally {
     await cleanupChrome(cdp);
   }
@@ -80,7 +84,7 @@ test("snow starts on, the Snow pill turns it off and on, and each choice survive
 });
 
 test("reduced motion hides the snow and its pill, whatever was stored", { skip: chromeSkip }, async () => {
-  const [fresh] = await visit("reduce");
+  const [fresh] = await visit("reduce", 1280, "?stored-on");
   assert.deepEqual([fresh.snow, fresh.shown, fresh.pillShown], ["off", false, false]);
 });
 
@@ -88,3 +92,11 @@ test("the Santa hat sits on the perched hero only, not on the character picker",
   const [fresh] = await visit("no-preference");
   assert.deepEqual([fresh.hats, fresh.hatOnHero, fresh.hatsInPicker], [1, true, 0]);
 });
+
+for (const width of [360, 320]) {
+  test(`at ${width}px the Snow pill fits the upper bar without sideways scroll`, { skip: chromeSkip }, async () => {
+    const [fresh] = await visit("no-preference", width);
+    assert.equal(fresh.pillShown, true);
+    assert.equal(fresh.scroll, 0, `the page scrolls sideways at ${width}px`);
+  });
+}
