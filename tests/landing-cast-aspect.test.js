@@ -28,7 +28,7 @@ const probe = `
       return { width: img.naturalWidth * scale, height: img.naturalHeight * scale };
     };
     try {
-      const sprites = [...document.querySelectorAll(".cast .art img, .moment-art img, .twist-art img")]
+      const sprites = [...document.querySelectorAll(".cast .art img, #characters img, .moment-art img, .twist-art img")]
         .filter((img) => img.getClientRects().length > 0)
         .map((img) => {
           const box = img.getBoundingClientRect();
@@ -36,12 +36,10 @@ const probe = `
           const room = img.parentElement.getBoundingClientRect();
           return { alt: img.alt, pixel: img.classList.contains("pixel"), natural: img.naturalWidth / img.naturalHeight,
             drawn: art.width / art.height, width: art.width, height: art.height, cast: !!img.closest("#characters"),
-            inside: box.width <= room.width + 0.5 && box.height <= room.height + 0.5 };
+            // A picker sprite stands on the stage at a whole-number scale, not in a card.
+            inside: !!img.closest("#characters") || (box.width <= room.width + 0.5 && box.height <= room.height + 0.5) };
         });
-      // Cards in the cast's first row: those level with the first card.
-      const cards = [...document.querySelectorAll("#characters .cast figure")];
-      const columns = cards.filter((card) => Math.abs(card.offsetTop - cards[0].offsetTop) < 1).length;
-      console.log("__PROBE_RESULT__" + JSON.stringify({ sprites, columns, cards: cards.length }));
+      console.log("__PROBE_RESULT__" + JSON.stringify({ sprites }));
     } catch (err) {
       console.log("__PROBE_RESULT__" + JSON.stringify({ error: String(err) }));
     }
@@ -87,19 +85,9 @@ for (const [label, width, height] of [["a 412px phone", 412, 915], ["a 360px pho
   });
 }
 
-// A wide sprite fills its card's width before its height, so "bigger" is its longer side.
-test("on a 412px phone, the cast is three cards a row with sprites past the old 96px cap", { skip: chromeSkip }, async () => {
-  const { error, sprites, columns } = await layOut(412, 915);
+// The picker's own whole-number sizes are tests/landing-cast-hover.test.js's.
+test("on a 1280px desktop, the card art outside the picker is at most 96px tall", { skip: chromeSkip }, async () => {
+  const { error, sprites } = await layOut(1280, 800);
   assert.equal(error, undefined);
-  assert.equal(columns, 3);
-  for (const s of sprites.filter((one) => one.cast)) {
-    assert.ok(Math.max(s.width, s.height) > 96, `${s.alt} is drawn ${s.width.toFixed(1)}x${s.height.toFixed(1)}`);
-  }
-});
-
-test("on a 1280px desktop, the cast is one row of 96px-tall art", { skip: chromeSkip }, async () => {
-  const { error, sprites, columns, cards } = await layOut(1280, 800);
-  assert.equal(error, undefined);
-  assert.equal(columns, cards);
-  for (const s of sprites) assert.ok(s.height <= 96.5, `${s.alt} is at most 96px tall, not ${s.height}`);
+  for (const s of sprites.filter((one) => !one.cast)) assert.ok(s.height <= 96.5, `${s.alt} is at most 96px tall, not ${s.height}`);
 });

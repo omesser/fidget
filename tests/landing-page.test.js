@@ -72,8 +72,11 @@ test("the page names every Character a manifest declares", () => {
       readFileSync(join(ROOT, "characters", dir, "character.manifest"), "utf8").match(/^name = "(.+)"$/m)[1],
     );
   assert.ok(names.length > 1, "characters/ holds the cast");
+  // The hero picker names each one under its sprite; with JS on the name is
+  // only visually hidden, so it stays the option's accessible name.
+  const picker = page.match(/<ul class="k3-stage"[^>]*>([\s\S]*?)<\/ul>/)?.[1] ?? "";
   for (const name of names) {
-    assert.ok(page.includes(`<figcaption>${name}</figcaption>`), `the cast shows ${name}`);
+    assert.ok(picker.includes(`<span>${name}</span>`), `the picker shows ${name}`);
   }
 });
 
@@ -94,6 +97,22 @@ test("every frame the page names is in the assembled site", () => {
   for (const path of [...srcs, ...sets, ...loops].filter((p) => !/^(https?:)?\/\//.test(p))) {
     assert.ok(existsSync(join(site, path)), `${path} is published`);
   }
+});
+
+// ADR-0006: the perched hero takes its generated size, so it stays on the
+// integer scale the rest of the cast uses.
+test("the Demo window clip uses the 23 / 13 aspect ratio of demo.mp4", () => {
+  const page = published(PAGE);
+  assert.match(page, /\.clip\s*\{[^}]*aspect-ratio:\s*23\s*\/\s*13\b/);
+  assert.doesNotMatch(page, /\.clip\s*\{[^}]*aspect-ratio:\s*2\s*\/\s*1\b/);
+});
+
+test("the hero perched on the main window is drawn at Buddy Bot's generated size", () => {
+  const page = published(PAGE);
+  const data = JSON.parse(page.match(/<script type="application\/json" id="play-data">([\s\S]*?)<\/script>/)[1]);
+  const tag = page.match(/<img [^>]*id="hero-sprite"[^>]*>/)[0];
+  const [w, h] = data.cast["buddy-bot"].size;
+  assert.match(tag, new RegExp(` width="${w}" height="${h}"`));
 });
 
 // The playground and the page character share one blob. The picker offers
@@ -200,10 +219,16 @@ test("the root carries a description and an Open Graph image the site publishes"
 
 // Each id is a link people share, e.g. https://omesser.github.io/fidget/#features,
 // so renaming one breaks those links.
+// Packaged Fidgets is the hero's character picker now (#2386), not a section,
+// and it keeps the #characters anchor the nav and the gallery link to.
 test("every section on the root has its own stable anchor", () => {
-  const sections = [...published(PAGE).matchAll(/<section\b[^>]*>/g)].map((m) => m[0].match(/ id="([^"]*)"/)?.[1]);
-  assert.deepEqual(sections, ["features", "play", "characters", "harnesses", "twist", "how-it-works",
+  const page = published(PAGE);
+  const sections = [...page.matchAll(/<section\b[^>]*>/g)].map((m) => m[0].match(/ id="([^"]*)"/)?.[1]);
+  assert.deepEqual(sections, ["features", "play", "harnesses", "twist", "how-it-works",
     "same-moment", "your-own", "faq"]);
+  const picker = page.indexOf('<div class="k3-picker" id="characters"');
+  assert.ok(picker > page.indexOf("<h1>") && picker < page.indexOf('<section id="features">'),
+    "#characters is the hero's picker, above the features");
 });
 
 // The asset names carry the version, so each button finds its asset by suffix
@@ -271,7 +296,8 @@ test("the static download group keeps three equal buttons and three hidden insta
 
 test("the OS lead runs as a second plain script with no network calls", () => {
   const page = published(PAGE);
-  const blocks = page.match(/<script>\n[\s\S]*?<\/script>/g) ?? [];
+  // The look script heads <head>; these are the body's plain scripts.
+  const blocks = page.slice(page.indexOf("<body>")).match(/<script>\n[\s\S]*?<\/script>/g) ?? [];
   assert.equal(blocks.length, 2);
   assert.ok(blocks[1].includes("download-label"), "the OS lead is not the second script");
   assert.ok(!blocks[1].includes("fetch(") && !blocks[1].includes("XMLHttpRequest"),
@@ -348,7 +374,8 @@ test("the How it works section is a two-lane picture from the README", () => {
   assert.ok(labels.every((label) => !label.includes(".:")),
     "a lane label reads a period straight into a colon");
 
-  const blocks = page.match(/<script>\n[\s\S]*?<\/script>/g) ?? [];
+  // The look script heads <head>; these are the body's plain scripts.
+  const blocks = page.slice(page.indexOf("<body>")).match(/<script>\n[\s\S]*?<\/script>/g) ?? [];
   assert.equal(blocks.length, 2);
   assert.ok(blocks[0].includes("IntersectionObserver"), "the observer is not in the first script");
   assert.match(blocks[0], /if \(how && !still\)/);
@@ -425,5 +452,37 @@ test("every published page carries the visit counter once, just before </head>",
     assert.equal(page.split(COUNTER).length - 1, 1, `${name} lacks the one visit counter`);
     // nosemgrep: javascript.lang.security.audit.unknown-value-with-script-tag.unknown-value-with-script-tag
     assert.ok(page.includes(`${COUNTER}\n</head>`), `${name} has the counter outside its <head>`);
+  }
+});
+
+const PUBLISHED_PAGES = [
+  "index.html", "characters.html", "expression.html", "design.html",
+  "cues.html", "bubble.html", "chat.html", "chat-mockups.html", "window-titles-hint.html",
+];
+
+test("all 9 published pages share the inline head init script, site-look assets, nav toggles, and valid single structure", () => {
+  const pages = readdirSync(site).filter((name) => name.endsWith(".html")).sort();
+  assert.deepEqual(pages, [...PUBLISHED_PAGES].sort(), "the assembled site publishes the 9 expected HTML pages");
+  assert.ok(existsSync(join(site, "site-look.css")), "site-look.css is published");
+  assert.ok(existsSync(join(site, "site-look.js")), "site-look.js is published");
+  for (const name of PUBLISHED_PAGES) {
+    const page = published(name);
+    const structure = page.replace(/<!--[\s\S]*?-->/g, "").replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, "");
+    assert.equal(structure.match(/<html\b/gi)?.length, 1, `${name}: expected one <html>`);
+    assert.equal(structure.match(/<head\b/gi)?.length, 1, `${name}: expected one <head>`);
+    assert.equal(structure.match(/<body\b/gi)?.length, 1, `${name}: expected one <body>`);
+    const head = page.slice(page.indexOf("<head"), page.indexOf("</head>"));
+    const initAt = head.indexOf("data-fidget-look-init");
+    assert.ok(initAt > 0, `${name}: missing inline head look init script`);
+    const firstStyle = [head.indexOf("<style"), head.indexOf('rel="stylesheet"')].filter((i) => i >= 0);
+    assert.ok(firstStyle.length > 0 && initAt < Math.min(...firstStyle),
+      `${name}: inline head init script must appear before CSS to avoid FOUC`);
+    assert.ok(head.includes('href="site-look.css"'), `${name}: missing site-look.css link`);
+    assert.ok(page.includes('src="site-look.js"'), `${name}: missing site-look.js script`);
+    assert.equal(page.match(/data-set-era="retro"/g)?.length, 1, `${name}: expected one Retro toggle (no duplicates)`);
+    assert.equal(page.match(/data-set-theme="dark"/g)?.length, 1, `${name}: expected one Dark toggle (no duplicates)`);
+    if (name !== PAGE) {
+      assert.ok(page.includes('class="site-shell"'), `${name}: missing shared desktop shell wrapper`);
+    }
   }
 });
