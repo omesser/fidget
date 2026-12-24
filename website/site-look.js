@@ -64,9 +64,16 @@
   const flakes = document.body.appendChild(document.createElement("div"));
   flakes.className = "k3-snow";
   flakes.setAttribute("aria-hidden", "true");
+  flakes.appendChild(document.createElement("span"));
   const syncSnow = () => {
     const on = !snowOff && !still.matches;
     root.dataset.snow = on ? "on" : "off";
+    // The Christmas hero banner shows while the snow is on.
+    const banner = document.querySelector(".hero-banner");
+    for (const el of banner ? [banner, ...banner.parentElement.querySelectorAll("source")] : []) {
+      const attr = el === banner ? "src" : "srcset";
+      el.setAttribute(attr, el.getAttribute(attr).replace(/hero-banner-(xmas-)?/, on ? "hero-banner-xmas-" : "hero-banner-"));
+    }
     if (snowButton) {
       snowButton.setAttribute("aria-pressed", String(on));
       snowButton.parentElement.hidden = still.matches;
@@ -75,10 +82,34 @@
   snowButton?.addEventListener("click", () => {
     snowOff = !snowOff;
     store("fidget.snow", snowOff ? "off" : "on");
-    syncSnow();
+    syncHoliday();
   });
-  still.addEventListener("change", syncSnow);
-  syncSnow();
+  // Holiday jingle bells (December; revert after New Year). The video has no
+  // src until the bell is clicked, then plays once over the banner.
+  const video = document.querySelector(".k3-banner-video");
+  const bell = document.querySelector(".k3-bell");
+  const stopVideo = () => {
+    if (!video) return;
+    video.pause();
+    video.parentElement.classList.remove("playing");
+  };
+  if (video && bell) {
+    video.addEventListener("playing", () => video.parentElement.classList.add("playing"));
+    video.addEventListener("ended", stopVideo);
+    bell.addEventListener("click", () => {
+      if (!video.paused) return stopVideo();
+      const size = matchMedia("(max-width: 760px)").matches ? "mobile" : "desktop";
+      video.src = "hero-banner-xmas-" + size + ".mp4";
+      video.muted = false;
+      video.play().catch(stopVideo);
+    });
+  }
+  const syncHoliday = () => {
+    syncSnow();
+    if (root.dataset.snow !== "on") stopVideo();
+  };
+  still.addEventListener("change", syncHoliday);
+  syncHoliday();
 
   // The perched Buddy Bot's Santa hat follows its sit loop, which bobs the
   // head down by 0, 1, 2, 2 px over its four frames.
@@ -88,7 +119,9 @@
   if (hat) {
     const follow = () => {
       const frame = Number(hero.getAttribute("src").match(/sit-(\d)/)?.[1] ?? 0);
-      hat.style.translate = scarf.style.translate = "0 " + ([0, 1, 2, 2][frame] ?? 0) + "px";
+      const bob = "0 " + ([0, 1, 2, 2][frame] ?? 0) + "px";
+      hat.style.translate = bob;
+      if (scarf) scarf.style.translate = bob;
     };
     new MutationObserver(follow).observe(hero, { attributeFilter: ["src"] });
     follow();

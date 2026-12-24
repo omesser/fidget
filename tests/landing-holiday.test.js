@@ -1,8 +1,6 @@
-// The holiday snow and the perched Buddy Bot's Santa hat (December). Snow is
-// on by default, the upper bar's Snow pill turns it off and remembers that
-// across a reload, reduced motion hides it, and only the perched hero wears the hat.
-// The perched hero also wears a scarf under a tilted hat, a tree stands on the
-// Demo window, and a tree with "Merry Christmas" waits below the footer.
+// The holiday site (December): snow on by default with a Snow pill that remembers the choice, reduced motion hides it,
+// and only the perched Buddy Bot wears the Santa hat and scarf. A tree stands on the Demo window, a tree with
+// "Merry Christmas" waits below the footer, and a jingle bell plays the animated Christmas banner once.
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -44,7 +42,12 @@ const probe = [
   "          const controls = [...document.querySelectorAll(\".k3-demo .k3-tb .k3-dots, .k3-demo .k3-tb .k3-caps, .k3-demo .stage\")]",
   "            .filter((el) => el.getClientRects().length > 0);",
   "          const footer = document.querySelector(\"footer\");",
+  "          const banner = document.querySelector(\".hero-banner\");",
+  "          const bell = document.querySelector(\".k3-bell\");",
+  "          const video = document.querySelector(\".k3-banner-video\");",
   "          return {",
+  "            banner: document.querySelector('.hero-banner').currentSrc.split('/').pop(),",
+  "            bannerLoaded: document.querySelector('.hero-banner').complete && document.querySelector('.hero-banner').naturalWidth > 0,",
   "            scarves: document.querySelectorAll(\".k3-scarf\").length,",
   "            scarfOnHero: document.querySelector(\".k3-perch > #hero-sprite ~ .k3-scarf\") !== null,",
   "            scarvesInPicker: document.querySelectorAll(\"#characters .k3-scarf\").length,",
@@ -59,6 +62,13 @@ const probe = [
   "            merryLabel: merry?.querySelector(\".k3-merry-text\")?.getAttribute(\"aria-label\") ?? null,",
   "            merryBelowFooter: merry !== null && Boolean(footer.compareDocumentPosition(merry) & Node.DOCUMENT_POSITION_FOLLOWING),",
   "            merryInside: merry !== null && [...merry.querySelectorAll(\"svg\")].every((el) => box(el).left >= 0 && box(el).right <= root.clientWidth),",
+  "            bellShown: shown(bell),",
+  "            bellInside: bell !== null && box(bell).left >= 0 && box(bell).right <= root.clientWidth",
+  "              && box(bell).top >= box(banner).top && box(bell).bottom <= box(banner).bottom,",
+  "            bellLabel: bell?.getAttribute(\"aria-label\") ?? null,",
+  "            videoPreload: video?.preload ?? null,",
+  "            videoSrc: video?.getAttribute(\"src\") ?? null,",
+  "            video: videoInfo,",
   "          };",
   "        }",
   // The sit loop bobs the hat, so follow its src for two seconds and keep the
@@ -69,15 +79,40 @@ const probe = [
   '    const hero = document.getElementById("hero-sprite");',
   '    new MutationObserver(() => { minHatGap = Math.min(minHatGap, hatGap()); }).observe(hero, { attributeFilter: ["src"] });',
   '    if (location.search.includes("hat-gap")) await new Promise((done) => setTimeout(done, 2000));',
+  "    let videoInfo = null;",
   '    const step = Number(sessionStorage.getItem("holiday-step") || 0);',
   '    const seen = JSON.parse(sessionStorage.getItem("holiday-seen") || "[]");',
   "    seen.push(snap());",
+  "    const video = document.querySelector(\".k3-banner-video\");",
+  "    if (location.search.includes(\"bell\") && !sessionStorage.getItem(\"holiday-step\")) {",
+  "      const bell = document.querySelector(\".k3-bell\");",
+  "      const wrap = video.parentElement;",
+  "      const frames = () => new Promise((done) => setTimeout(done, 100));",
+  "      bell.click();",
+  "      const src = video.getAttribute(\"src\");",
+  "      // Headless Chrome may refuse sound, so start playback directly if needed.",
+  "      if (video.paused) await video.play().catch(() => {});",
+  "      for (let i = 0; i < 40 && !wrap.classList.contains(\"playing\"); i++) await frames();",
+  "      const fadedIn = wrap.classList.contains(\"playing\") && getComputedStyle(video).transitionDuration === \"0.28s\";",
+  "      bell.click();",
+  "      for (let i = 0; i < 20 && Number(getComputedStyle(video).opacity) > 0; i++) await frames();",
+  "      const stoppedEarly = video.paused && !wrap.classList.contains(\"playing\");",
+  "      bell.click();",
+  "      if (video.paused) await video.play().catch(() => {});",
+  "      for (let i = 0; i < 40 && !wrap.classList.contains(\"playing\"); i++) await frames();",
+  "      document.querySelector(\"[data-set-snow]\").click();",
+  "      const stoppedBySnowOff = video.paused && !wrap.classList.contains(\"playing\");",
+  "      document.querySelector(\"[data-set-snow]\").click();",
+  "      videoInfo = { src, fadedIn, stoppedEarly, stoppedBySnowOff };",
+  "      sessionStorage.setItem(\"holiday-video\", JSON.stringify(videoInfo));",
+  "    }",
   "    if (step < 2) {",
   "      button.click();",
   '      sessionStorage.setItem("holiday-step", String(step + 1));',
   '      sessionStorage.setItem("holiday-seen", JSON.stringify(seen));',
   "      location.reload();",
   "    } else {",
+  '      seen[0].video = JSON.parse(sessionStorage.getItem("holiday-video") || "null");',
   '      console.log("__PROBE_RESULT__" + JSON.stringify(seen));',
   "    }",
   "  });",
@@ -95,7 +130,7 @@ before((t) => {
 async function visit(motion, width = 1280, query = "") {
   const cdp = launchWithPipe(chromePath, [
     "--headless=new", "--disable-gpu", "--no-sandbox", "--disable-dev-shm-usage", "--mute-audio",
-    "--allow-file-access-from-files", "--window-size=1280,800",
+    "--allow-file-access-from-files", "--autoplay-policy=no-user-gesture-required", "--window-size=1280,800",
   ]);
   try {
     const { sessionId, navigate, blockURLs } = await createPageTarget(cdp);
@@ -161,3 +196,35 @@ for (const width of [1280, 800, 390, 320]) {
     assert.equal(fresh.scroll, 0, "the page scrolls sideways at " + width + "px");
   });
 }
+
+for (const width of [1280, 390]) {
+  test("at " + width + "px the Christmas hero banner loads while the snow is on and the standard one returns when it is off", { skip: chromeSkip }, async () => {
+    const [fresh, off, on] = await visit("no-preference", width);
+    const size = width > 760 ? "desktop" : "mobile";
+    assert.deepEqual([fresh.bannerLoaded, off.bannerLoaded, on.bannerLoaded], [true, true, true]);
+    assert.match(fresh.banner, new RegExp("^hero-banner-xmas-" + size + "\\.(webp|jpg)$"));
+    assert.match(off.banner, new RegExp("^hero-banner-" + size + "\\.(webp|jpg)$"));
+    assert.equal(on.banner, fresh.banner);
+  });
+}
+
+for (const width of [1280, 390]) {
+  test("at " + width + "px the jingle bell loads no video until clicked, then plays the " + (width > 760 ? "desktop" : "mobile") + " banner once", { skip: chromeSkip }, async () => {
+    const [fresh] = await visit("no-preference", width, "?bell");
+    const size = width > 760 ? "desktop" : "mobile";
+    assert.deepEqual([fresh.bellShown, fresh.bellInside, fresh.videoPreload, fresh.videoSrc], [true, true, "none", null]);
+    assert.match(fresh.bellLabel, /jingle bells/);
+    assert.equal(fresh.video.src, "hero-banner-xmas-" + size + ".mp4");
+    assert.deepEqual([fresh.video.fadedIn, fresh.video.stoppedEarly, fresh.video.stoppedBySnowOff], [true, true, true]);
+  });
+}
+
+test("reduced motion hides the jingle bell", { skip: chromeSkip }, async () => {
+  const [fresh] = await visit("reduce", 1280, "?stored-on");
+  assert.equal(fresh.bellShown, false);
+});
+
+test("turning the snow off hides the jingle bell", { skip: chromeSkip }, async () => {
+  const [, off] = await visit("no-preference");
+  assert.equal(off.bellShown, false);
+});
