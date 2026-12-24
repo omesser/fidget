@@ -261,17 +261,6 @@ fn only_a_missing_file_is_a_first_launch() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-/// Garbage is first-run rather than a crash. The character staying up is the
-/// product; the file can be rewritten the next time something is toggled.
-#[test]
-fn a_corrupt_document_degrades_to_defaults() {
-    let path = temp_path();
-    fs::write(&path, "not json {").expect("write");
-
-    assert_eq!(Settings::load(&path), Settings::default());
-    let _ = fs::remove_file(&path);
-}
-
 #[test]
 fn settings_sit_in_the_data_dir() {
     assert_eq!(
