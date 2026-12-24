@@ -497,6 +497,8 @@
   .k3-demo .clip, .k3-demo .desk { border: 0; border-radius: 0 0 var(--r) var(--r); }
   .k3-perch { position: absolute; right: 2.2rem; bottom: 100%; margin-bottom: -6px; display: flex; align-items: flex-end; gap: .5rem; z-index: 3; }
   .k3-perch img { display: block; }
+  /* Holiday Santa hat on the perched Buddy Bot (December; revert after New Year). */
+  .k3-santa { position: absolute; right: 20px; bottom: 70px; pointer-events: none; }
   .k3-perch .say { position: static; max-width: 15rem; margin-bottom: 34px; }
   .k3-perch .say::before, .k3-perch .say::after { display: none; }
 
@@ -668,6 +670,7 @@
       <div class="k3-perch">
         <div class="say" id="hero-say">Nice view from up here. Want help replying to that email?</div>
         {{hero}}
+        <svg class="k3-santa" viewBox="0 0 16 12" width="48" height="36" shape-rendering="crispEdges" aria-hidden="true"><g fill="#2a0a0a"><rect x="12" y="0" width="3" height="3"/><rect x="10" y="1" width="2" height="2"/><rect x="9" y="2" width="2" height="2"/><rect x="7" y="3" width="3" height="1"/><rect x="6" y="4" width="2" height="1"/><rect x="5" y="5" width="2" height="1"/><rect x="4" y="6" width="2" height="1"/><rect x="3" y="7" width="2" height="1"/><rect x="11" y="3" width="1" height="1"/><rect x="12" y="4" width="1" height="2"/><rect x="13" y="6" width="1" height="2"/><rect x="1" y="8" width="14" height="1"/><rect x="0" y="9" width="1" height="2"/><rect x="15" y="9" width="1" height="2"/><rect x="1" y="11" width="14" height="1"/></g><g fill="#d7262f"><rect x="10" y="2" width="1" height="1"/><rect x="8" y="3" width="3" height="1"/><rect x="7" y="4" width="5" height="1"/><rect x="6" y="5" width="6" height="1"/><rect x="5" y="6" width="8" height="1"/><rect x="4" y="7" width="9" height="1"/></g><rect x="13" y="1" width="1" height="1" fill="#fff"/><rect x="1" y="9" width="14" height="2" fill="#f4f4f4"/><rect x="1" y="10" width="14" height="1" fill="#dcdce4"/></svg>
       </div>
       <div class="k3-body">
         <h1>{{headline}}</h1>

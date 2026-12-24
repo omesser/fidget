@@ -113,3 +113,19 @@ code, pre { font-family: var(--mono); }
   .site-shell { margin: 1rem auto 3rem; padding: 0 .65rem; }
   .site-page-body { padding: 1rem .9rem 1.4rem; }
 }
+
+/* Holiday snow (December; revert after New Year). The layer sits at z-index -1
+   with the wallpaper, after it in tree order, so it paints over the wallpaper
+   and behind every window. Off when <html data-snow="off">. */
+.k3-snow { position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .9;
+  background-image:
+    radial-gradient(circle, #fff 0 1.6px, rgba(70, 90, 140, .35) 2.2px, transparent 3px),
+    radial-gradient(circle, #fff 0 1.1px, rgba(70, 90, 140, .3) 1.6px, transparent 2.2px),
+    radial-gradient(circle, #fff 0 2.2px, rgba(70, 90, 140, .35) 2.8px, transparent 3.6px);
+  background-size: 190px 230px, 120px 150px, 290px 330px;
+  animation: k3-snowfall 14s linear infinite, k3-snowfall-drift 9s ease-in-out infinite alternate; }
+@keyframes k3-snowfall { to { background-position: 40px 230px, -30px 150px, 60px 330px; } }
+@keyframes k3-snowfall-drift { to { translate: 18px 0; } }
+:root[data-snow="off"] .k3-snow { display: none; }
+@media (prefers-reduced-motion: reduce) { .k3-snow { display: none; } }
+.k3-seg[hidden] { display: none; }
