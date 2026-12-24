@@ -19,7 +19,7 @@ const PROBE_MS = 20000;
 const probe = [
   "<script>",
   '  if (location.search.includes("stored-on")) localStorage.setItem("fidget.snow", "on");',
-  '  window.addEventListener("load", () => {',
+  '  window.addEventListener("load", async () => {',
   '    console.log("__PROBE_READY__");',
   "    const root = document.documentElement;",
   '    const snow = document.querySelector(".k3-snow");',
@@ -31,7 +31,15 @@ const probe = [
   '      hats: document.querySelectorAll(".k3-santa").length,',
   '      hatOnHero: document.querySelector(".k3-perch > #hero-sprite + .k3-santa") !== null,',
   '      hatsInPicker: document.querySelectorAll("#characters .k3-santa").length,',
-  '      scroll: root.scrollWidth - root.clientWidth });',
+  '      scroll: root.scrollWidth - root.clientWidth, minHatGap });',
+  // The sit loop bobs the hat, so follow its src for two seconds and keep the
+  // smallest gap between the hat's top and the sticky bar's bottom.
+  '    const hatGap = () => document.querySelector(".k3-santa").getBoundingClientRect().top',
+  '      - document.querySelector(".site-nav").getBoundingClientRect().bottom;',
+  '    let minHatGap = hatGap();',
+  '    const hero = document.getElementById("hero-sprite");',
+  '    new MutationObserver(() => { minHatGap = Math.min(minHatGap, hatGap()); }).observe(hero, { attributeFilter: ["src"] });',
+  '    if (location.search.includes("hat-gap")) await new Promise((done) => setTimeout(done, 2000));',
   '    const step = Number(sessionStorage.getItem("holiday-step") || 0);',
   '    const seen = JSON.parse(sessionStorage.getItem("holiday-seen") || "[]");',
   "    seen.push(snap());",
@@ -64,8 +72,9 @@ async function visit(motion, width = 1280, query = "") {
     const { sessionId, navigate, blockURLs } = await createPageTarget(cdp);
     await blockURLs(["http://*", "https://*"]);
     await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: motion }] }, sessionId);
-    if (width < 500) {
-      await cdp.send("Emulation.setDeviceMetricsOverride", { width, height: 844, deviceScaleFactor: 1, mobile: true }, sessionId);
+    if (width !== 1280) {
+      await cdp.send("Emulation.setDeviceMetricsOverride",
+        { width, height: width < 500 ? 844 : 800, deviceScaleFactor: 1, mobile: width < 500 }, sessionId);
     }
     return await captureConsoleLog(cdp, sessionId, "__PROBE_RESULT__", PROBE_MS,
       () => navigate(pathToFileURL(join(site, "probe.html")).href + query));
@@ -93,10 +102,17 @@ test("the Santa hat sits on the perched hero only, not on the character picker",
   assert.deepEqual([fresh.hats, fresh.hatOnHero, fresh.hatsInPicker], [1, true, 0]);
 });
 
-for (const width of [360, 320]) {
+for (const width of [800, 360, 320]) {
   test(`at ${width}px the Snow pill fits the upper bar without sideways scroll`, { skip: chromeSkip }, async () => {
     const [fresh] = await visit("no-preference", width);
     assert.equal(fresh.pillShown, true);
     assert.equal(fresh.scroll, 0, `the page scrolls sideways at ${width}px`);
+  });
+}
+
+for (const era of ["modern", "retro"]) {
+  test(`in ${era}, the sticky bar never covers the Santa hat through its bob`, { skip: chromeSkip }, async () => {
+    const [fresh] = await visit("no-preference", 1280, `?era=${era}&hat-gap`);
+    assert.ok(fresh.minHatGap >= 0, `the hat starts ${-fresh.minHatGap}px under the bar`);
   });
 }

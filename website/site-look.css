@@ -108,7 +108,7 @@ code, pre { font-family: var(--mono); }
 :root[data-era="retro"] .k3-seg button[aria-pressed="true"] { background: var(--cap); color: var(--cap-ink); }
 :root[data-era="retro"] code { background: var(--paper-2); color: var(--ink); border: 0; box-shadow: inset 1px 1px 0 var(--bv-sh), inset -1px -1px 0 var(--bv-hi); }
 
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   .site-nav .k3-toggles { width: 100%; justify-content: center; flex-wrap: wrap; }
   .site-shell { margin: 1rem auto 3rem; padding: 0 .65rem; }
   .site-page-body { padding: 1rem .9rem 1.4rem; }

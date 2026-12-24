@@ -499,6 +499,8 @@
   .k3-perch img { display: block; }
   /* Holiday Santa hat on the perched Buddy Bot (December; revert after New Year). */
   .k3-santa { position: absolute; right: 20px; bottom: 70px; pointer-events: none; }
+  /* Holiday: room above the perched hero so the sticky bar never covers the hat's pom-pom. */
+  @media (min-width: 761px) { .k3-hero { margin-top: calc(4.5rem + 8px); } }
   .k3-perch .say { position: static; max-width: 15rem; margin-bottom: 34px; }
   .k3-perch .say::before, .k3-perch .say::after { display: none; }
 
