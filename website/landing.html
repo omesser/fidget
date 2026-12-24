@@ -5,6 +5,23 @@
 -->
 <html lang="en">
 <head>
+<script data-fidget-look-init>
+  // The look, set before any CSS so the first paint is right (#2386). Era is
+  // the visitor's stored choice, else Modern for everyone; theme is the stored
+  // choice, else the OS's. ?era= and ?theme= override for review links and are
+  // never stored.
+  // The toggles call fidgetLook again when the OS theme changes.
+  function fidgetLook() {
+    var root = document.documentElement, query = new URLSearchParams(location.search), saved = {};
+    try { saved = { era: localStorage.getItem("fidget.era"), theme: localStorage.getItem("fidget.theme") }; } catch (e) {}
+    var era = query.get("era") || saved.era || "modern";
+    var theme = query.get("theme") || saved.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    root.dataset.era = era === "retro" ? "retro" : "modern";
+    root.dataset.theme = theme === "dark" ? "dark" : "light";
+    root.style.colorScheme = root.dataset.theme;
+  }
+  fidgetLook();
+</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="google-site-verification" content="A86p0QzFuJk3lQu8Bfxp0jLmZwRlbT6CkDUwABCkTu4" />
@@ -93,11 +110,8 @@
   a { color: var(--accent); }
   .wrap { max-width: 68rem; margin: 0 auto; padding: 0 1rem; }
 
-  .hero-banner { width: 100%; display: block; height: auto; border-radius: 14px;
-    border: 1px solid var(--line); margin: 1rem 0 2rem; }
+  .hero-banner { width: 100%; display: block; height: auto; }
 
-  .hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 2.5rem;
-    align-items: center; padding: 2.5rem 0 3.5rem; }
   h1 { font-size: clamp(2rem, 4.2vw, 3.1rem); line-height: 1.1;
     letter-spacing: -0.02em; margin: 0 0 1rem; }
   .lede { font-size: 1.15rem; color: var(--ink-2); margin: 0 0 1.75rem; max-width: 34rem; }
@@ -130,7 +144,7 @@
   .desk { position: relative; aspect-ratio: 4 / 3; border-radius: 14px;
     background: linear-gradient(135deg, var(--desk-a), var(--desk-b));
     border: 1px solid var(--line); overflow: hidden; }
-  .clip { display: block; width: 100%; aspect-ratio: 2 / 1; border-radius: 14px;
+  .clip { display: block; width: 100%; aspect-ratio: 23 / 13; border-radius: 14px;
     border: 1px solid var(--line); background: var(--paper-2); }
   .clip + .desk { display: none; }
   .window { position: absolute; left: 12%; right: 10%; top: 56%; bottom: -4%;
@@ -167,29 +181,6 @@
      contain letterboxes the art instead of stretching it. */
   .cast img.pixel { image-rendering: pixelated; height: 96px; object-fit: contain; object-position: bottom; }
   .cast figcaption { font-size: .88rem; color: var(--ink-2); margin-top: .4rem; }
-  /* A Packaged Fidgets card links its gallery section and plays its gesture
-     while hovered or focused. Touch has no hover, so a tap just navigates. */
-  .cast a.card { display: flex; color: inherit; text-decoration: none; border-radius: 12px; }
-  /* Every card matches the tallest, across rows too, whether or not its
-     name wraps to a second line. */
-  .cast a.card figure { flex: 1; }
-  #characters .cast { grid-auto-rows: 1fr; }
-  .cast a.card:focus-visible { outline: none; }
-  .cast a.card figure { transition: transform 160ms cubic-bezier(.2, .7, .3, 1),
-    border-color 160ms cubic-bezier(.2, .7, .3, 1), box-shadow 160ms cubic-bezier(.2, .7, .3, 1); }
-  .cast a.card:focus-visible figure { outline: 2px solid var(--accent); outline-offset: 2px;
-    border-color: var(--accent); transform: translateY(-2px);
-    box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--accent) 45%, transparent); }
-  .cast a.card:focus-visible figcaption { color: var(--ink); }
-  @media (hover: hover) {
-    .cast a.card:hover figure { border-color: var(--accent); transform: translateY(-2px);
-      box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--accent) 45%, transparent); }
-    .cast a.card:hover figcaption { color: var(--ink); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .cast a.card figure { transform: none !important; }
-  }
-
   .moment[hidden] { display: none; }
   .moment-scene { margin: 0 0 1.5rem; padding: .9rem 1.1rem; background: var(--win); border: 1px solid var(--line);
     border-radius: 12px; }
@@ -457,7 +448,6 @@
     .play-win { width: 62%; }
     .play-win.dark { width: 56%; }
     .play-win.chat { width: 72%; }
-    .hero { grid-template-columns: minmax(0, 1fr); padding-top: 1rem; }
     .get { grid-template-columns: 1fr; }
     .cast { grid-template-columns: repeat(4, 1fr); }
     .desk { aspect-ratio: 1 / 1; }
@@ -475,51 +465,278 @@
       object-fit: contain; object-position: bottom; }
   }
 </style>
+<link rel="stylesheet" href="site-look.css">
+<style>
+  @media (prefers-reduced-motion: reduce) {
+    .k3-stage li { transition: none !important; }
+  }
+  .how-wake { font-family: var(--mono); }
+
+  /* Every section is a window on the desktop; its title repeats the heading. */
+  section { border-top: 0 !important; padding: 0 !important; margin: 3.5rem auto; max-width: 68rem; background: var(--win);
+    border-radius: var(--r); box-shadow: var(--shadow); position: relative; }
+  section > .wrap { max-width: none; padding: 1.75rem 2rem 2rem; }
+  section h2 { margin-top: 0; }
+  footer { max-width: 68rem; margin: 2rem auto 6rem; display: flex; flex-wrap: wrap; gap: .4rem 1.1rem; justify-content: center;
+    padding: .8rem 1.2rem; background: var(--win); border-radius: var(--r); box-shadow: var(--shadow); font-size: .9rem; color: var(--ink-2); }
+  footer a { color: var(--accent); }
+  body > .wrap { max-width: none; padding: 0; }
+
+  /* The hero: the main window (banner, What's new, copy, downloads) and the
+     Demo window over the character picker. */
+  .k3-desk { max-width: 84rem; margin: 0 auto; padding: 1.5rem 2rem 1rem; position: relative; }
+  .k3-hero { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 2rem; align-items: start; margin-top: 4.5rem; }
+  .k3-main .hero-banner { margin: 0; border-bottom: 1px solid var(--line); }
+  .k3-main .whats-new { margin: 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: var(--chrome);
+    padding: .5rem 2rem; font-size: .88rem; }
+  .k3-main .k3-body { padding: 1.6rem 2rem; }
+  .k3-main h1 { font-size: clamp(1.9rem, 3.2vw, 2.7rem); }
+  .k3-main .lede { margin-bottom: 1.25rem; }
+  .k3-side { display: grid; gap: .75rem; }
+  .k3-demo .stage { padding: 0; }
+  .k3-demo .clip, .k3-demo .desk { border: 0; border-radius: 0 0 var(--r) var(--r); }
+  .k3-perch { position: absolute; right: 2.2rem; bottom: 100%; margin-bottom: -6px; display: flex; align-items: flex-end; gap: .5rem; z-index: 3; }
+  .k3-perch img { display: block; }
+  .k3-perch .say { position: static; max-width: 15rem; margin-bottom: 34px; }
+  .k3-perch .say::before, .k3-perch .say::after { display: none; }
+
+  /* The character picker. Without JavaScript it is a row of linked sprites
+     with their names; with it, a centre character at a whole-number scale,
+     neighbours at 1x, standing on an OS bar, with one caption line below. */
+  .k3-picker { position: relative; margin: .25rem 0 0; }
+  .k3-stage { list-style: none; margin: 0; padding: 0; display: flex; justify-content: center; align-items: flex-end; gap: 1rem;
+    flex-wrap: wrap; outline: none; overflow-x: clip; overflow-y: visible; }
+  .k3-stage a.card { position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: center; color: inherit; text-decoration: none; }
+  .k3-stage a.card::before, .k3-stage a.card::after { content: ""; position: absolute; pointer-events: none; opacity: 0; }
+  .k3-stage span { font-size: .88rem; color: var(--ink); }
+  .k3-stage img { display: block; }
+  .k3-stage img.pixel { image-rendering: pixelated; }
+  .k3-picker.js .k3-stage { position: relative; height: var(--stage-h, 150px); display: block; padding-bottom: 22px; box-sizing: content-box; }
+  .k3-picker.js .k3-stage li { position: absolute; left: 50%; bottom: 22px; transition: transform .28s cubic-bezier(.2, .8, .2, 1), opacity .2s; }
+  /* The names stay in the accessibility tree: each one names its option. */
+  .k3-picker.js .k3-stage li span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .k3-stage li[data-pos="hide"] { opacity: 0; pointer-events: none; }
+  .k3-stage li[data-pos="2"], .k3-stage li[data-pos="-2"] { opacity: .85; }
+  .k3-stage li[data-pos="0"] { z-index: 2; }
+  /* Centre highlight: subtle grounded floor glow + thin accent bar under the feet. */
+  .k3-stage li[data-pos="0"] a.card::before {
+    opacity: 1; z-index: -1; left: 50%; bottom: -4px; width: 124px; height: 14px; transform: translateX(-50%);
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 70%, transparent), transparent 100%); }
+  .k3-stage li[data-pos="0"] a.card::after {
+    opacity: 1; left: 50%; bottom: -8px; width: 40px; height: 3px; transform: translateX(-50%);
+    border-radius: 2px; background: var(--accent); }
+  :root[data-era="retro"] .k3-stage li[data-pos="0"] a.card::after { border-radius: 0; height: 3px; }
+  /* The feet stand on the OS bar now, so the glow and accent bar sit at the feet
+     (--foot above the image bottom), along the bar's top edge. */
+  .k3-picker.js .k3-stage li[data-pos="0"] a.card::before { bottom: calc(var(--foot, 0px) - 4px); }
+  .k3-picker.js .k3-stage li[data-pos="0"] a.card::after { bottom: calc(var(--foot, 0px) - 3px); }
+  .k3-picker:not(.js) :is(.k3-dock, .k3-arrow, .k3-plate) { display: none; }
+  /* With JS the pets stand on an OS bar: a floating macOS Dock in Modern, a
+     Win95 taskbar in Retro. The bars are decoration apart from the Dock's
+     Gallery folder; the arrows are buttons. */
+  .k3-pets { position: relative; }
+  .k3-picker.js .k3-stage { padding-bottom: 0; }
+  .k3-picker.js .k3-stage li { bottom: 0; }
+  .k3-arrow { position: absolute; z-index: 3; width: 30px; height: 30px; border-radius: 50%; border: 0; padding: 0;
+    display: grid; place-items: center; cursor: pointer; color: rgba(30, 30, 40, .7);
+    background: rgba(245, 247, 252, .55); backdrop-filter: blur(20px) saturate(1.6);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .75), 0 2px 6px rgba(0, 0, 0, .14); }
+  :root[data-theme="dark"] .k3-arrow { color: rgba(255, 255, 255, .8); background: rgba(40, 44, 54, .55);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22), 0 2px 6px rgba(0, 0, 0, .4); }
+  .k3-arrow svg { width: 12px; height: 12px; }
+  .k3-arrow.prev { left: 0; } .k3-arrow.next { right: 0; }
+  .k3-picker.js .k3-arrow { bottom: 22px; }
+  .k3-dock { position: relative; display: flex; justify-content: center; align-items: flex-end; gap: 9px;
+    width: fit-content; max-width: 100%; height: 58px; margin: 0 auto; padding: 0 11px 12px; border-radius: 18px;
+    background: rgba(245, 247, 252, .58); backdrop-filter: blur(24px) saturate(1.6);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .85), 0 0 0 1px rgba(0, 0, 0, .08), 0 10px 28px -6px rgba(20, 24, 40, .35); }
+  :root[data-theme="dark"] .k3-dock { background: rgba(30, 34, 42, .58);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2), 0 0 0 1px rgba(0, 0, 0, .55), 0 10px 28px -6px rgba(0, 0, 0, .6); }
+  .mac-dock { display: contents; }
+  .k3-dock .ic { position: relative; display: block; width: 36px; height: 36px; flex: none; }
+  .k3-dock .ic svg, .k3-dock .ic img { display: block; width: 36px; height: 36px; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .28)); }
+  .k3-dock .ic.run::after { content: ""; position: absolute; left: 50%; bottom: -8px; width: 4px; height: 4px; margin-left: -2px;
+    border-radius: 50%; background: rgba(0, 0, 0, .55); }
+  :root[data-theme="dark"] .k3-dock .ic.run::after { background: rgba(255, 255, 255, .85); }
+  .k3-dock .sep { width: 1px; height: 40px; margin: 0 3px; align-self: center; flex: none; background: rgba(0, 0, 0, .22); }
+  :root[data-theme="dark"] .k3-dock .sep { background: rgba(255, 255, 255, .28); }
+  .win-bar { display: none; }
+  /* Below ~1060px the hero's right column is narrower than the full Dock. */
+  @media (max-width: 1060px) { .k3-dock .opt { display: none; } }
+  .k3-plate { margin: 14px 0 0; text-align: center; font-size: .82rem; line-height: 1.4; color: var(--ink-2); }
+  .k3-plate b { font-weight: 600; color: var(--ink); }
+  .k3-plate .gal { font-weight: 500; text-decoration: none; white-space: nowrap; }
+  .k3-pick-sub { text-align: center; margin: .7rem auto 0; font-size: .9rem; color: var(--ink); background: var(--win); width: fit-content;
+    max-width: 100%; padding: .35rem .8rem; border-radius: 999px; box-shadow: var(--shadow); }
+  .k3-plate .gr, :root[data-era="retro"] .k3-plate .gm { display: none; }
+  :root[data-era="retro"] .k3-plate .gr { display: inline; }
+
+  .k3-picker .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  /* Landing-specific Retro overrides (shared chrome lives in site-look.css). */
+  :root[data-era="retro"] section, :root[data-era="retro"] footer {
+    padding: 3px !important; box-shadow: var(--shadow), 3px 4px 0 rgba(0, 0, 0, .25); }
+  :root[data-era="retro"][data-theme="dark"] section,
+  :root[data-era="retro"][data-theme="dark"] footer { box-shadow: 0 0 0 1px #fff, inset 0 0 0 1px #808080; }
+  :root[data-era="retro"] .k3-main .hero-banner { border-bottom: 0; }
+  :root[data-era="retro"] .k3-main .whats-new { box-shadow: inset 1px 1px 0 var(--bv-sh), inset -1px -1px 0 var(--bv-hi); border: 0; margin-top: 2px; }
+  :root[data-era="retro"] .btn, :root[data-era="retro"] button:not(.k3-seg button) {
+    background: var(--win) !important; color: var(--ink) !important; border: 0 !important;
+    box-shadow: inset 1px 1px 0 var(--bv-hi), inset -1px -1px 0 var(--bv-dk), inset 2px 2px 0 var(--bv-lt), inset -2px -2px 0 var(--bv-sh) !important; }
+  :root[data-era="retro"][data-theme="dark"] .btn, :root[data-era="retro"][data-theme="dark"] button:not(.k3-seg button) {
+    box-shadow: 0 0 0 1px #fff, inset 0 0 0 1px #808080 !important; }
+  :root[data-era="retro"] .btn span { opacity: 1; }
+  /* Win95's default button: the detected OS gets the heavy frame, like OK in a dialog. */
+  :root[data-era="retro"] .btn:not(.quiet) { outline: 1px solid var(--ink); outline-offset: 0; font-weight: 600; }
+  :root[data-era="retro"][data-theme="dark"] .btn:not(.quiet) { outline: 2px solid #fff; }
+  /* Retro: the Win95 taskbar. Raised bevels in light; High Contrast Black's white frames in dark. */
+  :root[data-era="retro"] .k3-dock { display: block; width: auto; height: 30px; padding: 0; margin: 0; background: #c0c0c0;
+    backdrop-filter: none; box-shadow: inset 0 1px 0 #fff, inset 0 2px 0 #dfdfdf; }
+  :root[data-era="retro"][data-theme="dark"] .k3-dock { background: #000; box-shadow: inset 0 1px 0 #fff, inset 0 2px 0 #fff; }
+  :root[data-era="retro"] .k3-dock > :not(.win-bar) { display: none; }
+  :root[data-era="retro"] .win-bar { display: flex; align-items: center; height: 30px; padding: 0 3px;
+    font: 700 12px/1 "Segoe UI", Tahoma, sans-serif; color: #000; }
+  :root[data-era="retro"] .win-bar .start, :root[data-era="retro"] .win-bar .task { height: 24px; margin-top: 2px; display: flex;
+    align-items: center; gap: 5px; background: #c0c0c0; flex: none; }
+  :root[data-era="retro"] .win-bar .start { padding: 0 7px 0 5px;
+    box-shadow: inset 1px 1px 0 #fff, inset -1px -1px 0 #000, inset 2px 2px 0 #dfdfdf, inset -2px -2px 0 #808080; }
+  :root[data-era="retro"] .win-bar .task { margin-left: 4px; padding: 0 10px 0 6px;
+    background: #c0c0c0 repeating-conic-gradient(#fff 0 25%, #c0c0c0 0 50%) 1px 2px / 2px 2px;
+    box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff, inset 2px 2px 0 #808080, inset -2px -2px 0 #dfdfdf; }
+  :root[data-era="retro"] .win-bar .flag { width: 16px; height: 14px; }
+  :root[data-era="retro"] .win-bar img { display: block; image-rendering: pixelated; }
+  :root[data-era="retro"] .win-bar .task img { border-radius: 3px; }
+  :root[data-era="retro"] .win-bar .tray { margin-left: auto; height: 22px; margin-top: 2px; display: flex; align-items: center; gap: 6px;
+    padding: 0 8px 0 6px; font-weight: 400; font-size: 11px; box-shadow: inset 1px 1px 0 #808080, inset -1px -1px 0 #fff; }
+  :root[data-era="retro"] .win-bar .tray svg, :root[data-era="retro"] .win-bar .tray img { width: 16px; height: 16px; display: block; }
+  :root[data-era="retro"] .spk .cone { fill: #000; } :root[data-era="retro"] .spk .body { fill: #c0c0c0; } :root[data-era="retro"] .spk .wave { fill: #008080; }
+  :root[data-era="retro"] .win-bar .clk { padding-left: 2px; white-space: nowrap; }
+  :root[data-era="retro"][data-theme="dark"] .win-bar { color: #fff; }
+  :root[data-era="retro"][data-theme="dark"] .win-bar .start, :root[data-era="retro"][data-theme="dark"] .win-bar .task,
+  :root[data-era="retro"][data-theme="dark"] .win-bar .tray { background: #000; }
+  :root[data-era="retro"][data-theme="dark"] .win-bar .start { box-shadow: inset 0 0 0 1px #fff, inset 2px 2px 0 #c0c0c0, inset -2px -2px 0 #808080; }
+  :root[data-era="retro"][data-theme="dark"] .win-bar .task { background: #800080; box-shadow: inset 0 0 0 1px #fff, inset 2px 2px 0 #000; }
+  :root[data-era="retro"][data-theme="dark"] .win-bar .tray { box-shadow: inset 0 0 0 1px #808080, inset 1px 1px 0 #fff; }
+  :root[data-era="retro"][data-theme="dark"] .spk path { fill: #fff; }
+  :root[data-era="retro"] .k3-arrow { width: 24px; height: 24px; background: #c0c0c0 !important; color: #000 !important; backdrop-filter: none;
+    box-shadow: inset 1px 1px 0 #fff, inset -1px -1px 0 #000, inset 2px 2px 0 #dfdfdf, inset -2px -2px 0 #808080 !important; }
+  :root[data-era="retro"][data-theme="dark"] .k3-arrow { background: #000 !important; color: #fff !important;
+    box-shadow: inset 0 0 0 1px #fff, inset 1px 1px 0 #fff, inset -1px -1px 0 #808080 !important; }
+  :root[data-era="retro"] .k3-picker.js .k3-arrow { bottom: 3px; }
+  :root[data-era="retro"] .k3-arrow.prev { left: 4px; } :root[data-era="retro"] .k3-arrow.next { right: 4px; }
+  :root[data-era="retro"] .k3-plate { margin-top: 9px; font-size: .78rem; color: var(--ink); }
+  :root[data-era="retro"] .k3-plate b { font-weight: 700; }
+  :root[data-era="retro"] .k3-plate .gal { text-decoration: underline; color: #0000ee; }
+  :root[data-era="retro"][data-theme="dark"] .k3-plate .gal { color: #ff0; }
+  :root[data-era="retro"] .say { background: #ffffe1; color: #000; border: 1px solid #000; box-shadow: none; }
+  :root[data-era="retro"] .say::before { border-top-color: #000; }
+  :root[data-era="retro"] .say::after { border-top-color: #ffffe1; }
+  :root[data-era="retro"][data-theme="dark"] .say { background: #000; color: #fff; border-color: #fff; }
+  :root[data-era="retro"][data-theme="dark"] .say::before { border-top-color: #fff; }
+  :root[data-era="retro"][data-theme="dark"] .say::after { border-top-color: #000; }
+
+  /* Narrow: one column, the hero windows in normal flow, the picker shows its centre only. */
+  @media (max-width: 760px) {
+    .k3-desk { padding: 1rem .75rem .5rem; }
+    .k3-hero { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; margin-top: 7.75rem; }
+    .k3-main .whats-new { padding: .5rem 1.1rem; }
+    .k3-main .k3-body { padding: 1.1rem 1.1rem 1.2rem; }
+    .k3-perch { right: .8rem; }
+    .k3-perch .say { max-width: 11rem; font-size: 12.5px; margin-bottom: 28px; }
+    section { margin: 1.5rem .75rem; }
+    section > .wrap { padding: 1.1rem .75rem 1.3rem; }
+    #play > .wrap { padding-inline: .25rem; }
+    footer { margin: 1.5rem .75rem 5rem; }
+    .k3-dock { gap: 7px; padding: 0 9px 12px; }
+    .k3-picker { margin: 1.25rem .25rem 0; }
+  }
+</style>
 </head>
 <body>
 {{nav}}
-<div class="wrap">
-
-  <picture>
-    <source media="(max-width: 760px)" type="image/webp" srcset="hero-banner-mobile.webp" width="960" height="533">
-    <source media="(max-width: 760px)" type="image/jpeg" srcset="hero-banner-mobile.jpg" width="960" height="533">
-    <source type="image/webp" srcset="hero-banner-desktop.webp">
-    <img src="hero-banner-desktop.jpg" alt="Fidget, a desktop pet" class="hero-banner" width="1600" height="533" loading="eager">
-  </picture>
-
-  <div class="hero">
-    <div>
-      <h1>{{headline}}</h1>
-      <p class="lede">{{lede}}</p>
-      <p class="download-label" id="download-label">Download for</p>
-      <div class="get" id="get" role="group" aria-labelledby="download-label">
-        <a class="btn" data-os="macos" href="{{download_macos}}"><b>macOS</b>{{version_macos}}<span>Apple Silicon · .dmg</span></a>
-        <a class="btn" data-os="windows" href="{{download_windows}}"><b>Windows</b>{{version_windows}}<span>x86_64 · installer</span></a>
-        <a class="btn" data-os="linux" href="{{download_linux}}"><b>Linux</b>{{version_linux}}<span>x86_64 · AppImage</span></a>
+<div class="k3-desk">
+  <div class="k3-hero">
+    <div class="k3-win k3-main">
+      <div class="k3-tb" aria-hidden="true"><span class="k3-dots"><i></i><i></i><i></i></span><span class="t">Fidget</span><span class="k3-caps"><i>_</i><i>□</i><i>×</i></span></div>
+      <picture>
+        <source media="(max-width: 760px)" type="image/webp" srcset="hero-banner-mobile.webp" width="960" height="533">
+        <source media="(max-width: 760px)" type="image/jpeg" srcset="hero-banner-mobile.jpg" width="960" height="533">
+        <source type="image/webp" srcset="hero-banner-desktop.webp">
+        <img src="hero-banner-desktop.jpg" alt="Fidget, a desktop pet" class="hero-banner" width="1600" height="533" loading="eager">
+      </picture>
+      {{whats_new}}
+      <div class="k3-perch">
+        <div class="say" id="hero-say">Nice view from up here. Want help replying to that email?</div>
+        {{hero}}
       </div>
-      <p class="note" data-os-note="macos" hidden>{{install_brew}}</p>
-      <p class="note" data-os-note="linux" hidden>Prefer a .deb? <a href="https://github.com/omesser/fidget/releases">Get it from Releases</a>.</p>
-      <p class="note" data-os-note="unsupported" hidden>There's no build for your machine yet. You can <a href="https://github.com/omesser/fidget#get-it">run it from source</a>.</p>
-      <p class="note">{{notes}} <a href="https://github.com/omesser/fidget#get-it">Install steps</a></p>
+      <div class="k3-body">
+        <h1>{{headline}}</h1>
+        <p class="lede">{{lede}}</p>
+        <p class="download-label" id="download-label">Download for</p>
+        <div class="get" id="get" role="group" aria-labelledby="download-label">
+          <a class="btn" data-os="macos" href="{{download_macos}}"><b>macOS</b>{{version_macos}}<span>Apple Silicon · .dmg</span></a>
+          <a class="btn" data-os="windows" href="{{download_windows}}"><b>Windows</b>{{version_windows}}<span>x86_64 · installer</span></a>
+          <a class="btn" data-os="linux" href="{{download_linux}}"><b>Linux</b>{{version_linux}}<span>x86_64 · AppImage</span></a>
+        </div>
+        <p class="note" data-os-note="macos" hidden>{{install_brew}}</p>
+        <p class="note" data-os-note="linux" hidden>Prefer a .deb? <a href="https://github.com/omesser/fidget/releases">Get it from Releases</a>.</p>
+        <p class="note" data-os-note="unsupported" hidden>There's no build for your machine yet. You can <a href="https://github.com/omesser/fidget#get-it">run it from source</a>.</p>
+        <p class="note">{{notes}} <a href="https://github.com/omesser/fidget#get-it">Install steps</a></p>
+      </div>
     </div>
 
-    <div class="stage">
-      {{video}}
-      <div class="desk">
-        <div class="say" id="hero-say">Nice view from up here. Want help replying to that email?</div>
-        <div class="window">
-          <div class="bar"><i></i><i></i><i></i></div>
-          <div class="lines"><div style="width:72%"></div><div style="width:54%"></div><div style="width:81%"></div><div style="width:38%"></div><div style="width:66%"></div></div>
+    <div class="k3-side">
+      <div class="k3-win k3-demo">
+        <div class="k3-tb" aria-hidden="true"><span class="k3-dots"><i></i><i></i><i></i></span><span class="t">Demo</span><span class="k3-caps"><i>_</i><i>□</i><i>×</i></span></div>
+        <div class="stage">
+          {{video}}
+          <div class="desk">
+            <div class="window">
+              <div class="bar"><i></i><i></i><i></i></div>
+              <div class="lines"><div style="width:72%"></div><div style="width:54%"></div><div style="width:81%"></div><div style="width:38%"></div><div style="width:66%"></div></div>
+            </div>
+          </div>
         </div>
-        <div class="perched">{{hero}}</div>
+      </div>
+
+      <div class="k3-picker" id="characters" role="region" aria-labelledby="pick-h">
+        <h2 class="sr" id="pick-h">Packaged Fidgets</h2>
+        <div class="k3-pets">
+          <ul class="k3-stage" aria-label="Packaged Fidgets: pick a character with the left and right arrow keys">
+            {{picker}}
+          </ul>
+          <button class="k3-arrow prev" type="button" aria-label="Previous character"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M9 2 4 7l5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <button class="k3-arrow next" type="button" aria-label="Next character"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M5 2l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </div>
+        <div class="k3-dock">
+          <div class="mac-dock">
+            <span aria-hidden="true" class="ic run"><svg viewBox="0 0 36 36"><defs><linearGradient id="dk-face" x2="0" y2="1"><stop stop-color="#7cc4ff"/><stop offset="1" stop-color="#2f7fe6"/></linearGradient></defs><rect width="36" height="36" rx="8.5" fill="url(#dk-face)"/><path d="M18 0h9.5a8.5 8.5 0 0 1 8.5 8.5v19a8.5 8.5 0 0 1-8.5 8.5H18z" fill="#1f5fc4" fill-opacity=".92"/><path d="M18 1c-1.5 6 1.5 10 0 17s1.5 11 0 17" fill="none" stroke="#eaf4ff" stroke-opacity=".55"/><ellipse cx="11.5" cy="15" rx="1.7" ry="2.6" fill="#0d2f6b"/><ellipse cx="24.5" cy="15" rx="1.7" ry="2.6" fill="#eaf4ff"/><path d="M10 22.5c2.2 3.4 5.2 5 8 5s5.8-1.6 8-5" fill="none" stroke="#0d2f6b" stroke-width="1.6" stroke-linecap="round"/><path d="M18 23.2c1.8 2.2 3.8 3.4 6 3.9" fill="none" stroke="#eaf4ff" stroke-width="1.6" stroke-linecap="round"/><rect x=".5" y=".5" width="35" height="35" rx="8" fill="none" stroke="#fff" stroke-opacity=".28"/></svg></span>
+            <span aria-hidden="true" class="ic"><svg viewBox="0 0 36 36"><defs><linearGradient id="dk-web" x2="0" y2="1"><stop stop-color="#f4f8ff"/><stop offset="1" stop-color="#c9dcf7"/></linearGradient></defs><rect width="36" height="36" rx="8.5" fill="url(#dk-web)"/><circle cx="18" cy="18" r="14" fill="#2b7de0"/><circle cx="18" cy="18" r="11.5" fill="#eaf2fd"/><path d="M18 18 24.5 10.2 20.2 19.6z" fill="#f0443e"/><path d="M18 18 24.5 10.2 15.8 16.4z" fill="#ff7a72"/><path d="M18 18 11.5 25.8 15.8 16.4z" fill="#f4f7fb"/><path d="M18 18 11.5 25.8 20.2 19.6z" fill="#d5deea"/><circle cx="18" cy="18" r="1.4" fill="#2a3a55"/></svg></span>
+            <span aria-hidden="true" class="ic opt"><svg viewBox="0 0 36 36"><defs><linearGradient id="dk-msg" x2="0" y2="1"><stop stop-color="#6ee07a"/><stop offset="1" stop-color="#22b13c"/></linearGradient></defs><rect width="36" height="36" rx="8.5" fill="url(#dk-msg)"/><path d="M18 8.5c-6.4 0-11 3.9-11 8.8 0 2.8 1.6 5.2 4.1 6.8-.3 1.4-1.1 2.7-2.4 3.7 2.2-.2 4.2-1 5.7-2.2 1.1.3 2.3.5 3.6.5 6.4 0 11-3.9 11-8.8s-4.6-8.8-11-8.8z" fill="#fff"/></svg></span>
+            <span aria-hidden="true" class="ic opt"><svg viewBox="0 0 36 36"><defs><linearGradient id="dk-notes" x2="0" y2="1"><stop stop-color="#fffdf6"/><stop offset="1" stop-color="#f3efe2"/></linearGradient></defs><rect width="36" height="36" rx="8.5" fill="url(#dk-notes)"/><path d="M8.5 0h19A8.5 8.5 0 0 1 36 8.5V10H0V8.5A8.5 8.5 0 0 1 8.5 0z" fill="#ffd23f"/><g stroke="#cfc8b6"><path d="M5 15h26M5 20h26M5 25h26M5 30h19"/></g></svg></span>
+            <span aria-hidden="true" class="ic run"><svg viewBox="0 0 36 36"><defs><linearGradient id="dk-term" x2="0" y2="1"><stop stop-color="#4a4d55"/><stop offset="1" stop-color="#1d1f24"/></linearGradient></defs><rect width="36" height="36" rx="8.5" fill="url(#dk-term)"/><path d="M8 11.5l6.5 6-6.5 6" fill="none" stroke="#f2f3f5" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><rect x="18" y="21.8" width="10" height="2.4" rx="1" fill="#f2f3f5"/></svg></span>
+            <span aria-hidden="true" class="ic opt"><svg viewBox="0 0 36 36"><defs><linearGradient id="dk-music" x2="0" y2="1"><stop stop-color="#ff9a6b"/><stop offset="1" stop-color="#f0503c"/></linearGradient></defs><rect width="36" height="36" rx="8.5" fill="url(#dk-music)"/><path d="M15 24.5V11.2l11-2.4v12.6" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/><ellipse cx="12.3" cy="24.8" rx="3.2" ry="2.5" fill="#fff" transform="rotate(-18 12.3 24.8)"/><ellipse cx="23.3" cy="21.7" rx="3.2" ry="2.5" fill="#fff" transform="rotate(-18 23.3 21.7)"/></svg></span>
+            <span aria-hidden="true" class="ic run"><img src="fidget-icon-128.png" alt="" width="36" height="36"></span>
+            <span class="sep" aria-hidden="true"></span>
+          <a class="ic folder" href="characters.html" aria-label="Character gallery"><svg viewBox="0 0 36 36" aria-hidden="true"><defs><linearGradient id="dk-fo" x2="0" y2="1"><stop stop-color="#8fd0ff"/><stop offset="1" stop-color="#3d97ee"/></linearGradient><linearGradient id="dk-fb" x2="0" y2="1"><stop stop-color="#6fc0fb"/><stop offset="1" stop-color="#2b82e0"/></linearGradient></defs><path d="M3 9.5A2.5 2.5 0 0 1 5.5 7h8.2c.8 0 1.5.3 2 1l1.6 2H31a2 2 0 0 1 2 2v3H3z" fill="url(#dk-fo)"/><rect x="3" y="11.5" width="30" height="18.5" rx="2.5" fill="url(#dk-fb)"/><rect x="3" y="11.5" width="30" height="1.2" fill="#fff" fill-opacity=".45"/></svg></a>
+          <span class="ic" aria-hidden="true"><svg viewBox="0 0 36 36"><defs><linearGradient id="dk-tr" x2="1"><stop stop-color="#fff" stop-opacity=".55"/><stop offset=".5" stop-color="#dfe4ee" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity=".6"/></linearGradient></defs><path d="M8.5 8.5h19l-1.8 23.2a2.5 2.5 0 0 1-2.5 2.3H12.8a2.5 2.5 0 0 1-2.5-2.3z" fill="url(#dk-tr)" stroke="#8d95a6" stroke-opacity=".75" stroke-width=".8"/><ellipse cx="18" cy="8.5" rx="10.2" ry="2.4" fill="#f4f6fa" fill-opacity=".8" stroke="#8d95a6" stroke-opacity=".8" stroke-width=".8"/><g stroke="#7c8597" stroke-opacity=".55" stroke-width=".7"><path d="M12.5 12v18M15.5 12.5v19M18 12.6v19.2M20.5 12.5v19M23.5 12v18M9.6 15.5h16.8M9.9 20.5h16.2M10.2 25.5h15.6"/></g></svg></span>
+          </div>
+          <div class="win-bar" aria-hidden="true">
+            <span class="start"><svg class="flag" viewBox="0 0 16 14" shape-rendering="crispEdges"><path fill="#e23b2f" d="M1 2h1v5H1zM2 1h1v5H2zM3 1h1v5H3zM4 0h1v5H4zM5 0h1v5H5zM6 0h1v5H6zM7 1h1v5H7zM0 4h1v1H0z"/><path fill="#3fae3a" d="M8 1h1v5H8zM9 1h1v5H9zM10 2h1v5h-1zM11 2h1v5h-1zM12 2h1v5h-1zM13 1h1v5h-1zM14 1h1v5h-1z"/><path fill="#2f6fd6" d="M1 8h1v5H1zM2 7h1v5H2zM3 7h1v5H3zM4 6h1v5H4zM5 6h1v5H5zM6 6h1v5H6zM7 7h1v5H7zM0 10h1v1H0z"/><path fill="#f2c230" d="M8 7h1v5H8zM9 7h1v5H9zM10 8h1v5h-1zM11 8h1v5h-1zM12 8h1v5h-1zM13 7h1v5h-1zM14 7h1v5h-1z"/></svg>Start</span>
+            <span class="task"><img src="fidget-icon-128.png" alt="" width="16" height="16">Fidget</span>
+            <span class="tray"><svg class="spk" viewBox="0 0 16 16" shape-rendering="crispEdges"><path class="cone" d="M10 2h1v12h-1zM9 3h1v10H9zM5 4h4v8H5zM4 5h1v6H4zM3 6h1v4H3zM2 7h1v2H2z"/><path class="body" d="M5 5h3v6H5zM4 6h1v4H4zM3 7h1v2H3z"/><path class="wave" d="M13 4h1v1h-1zM14 5h1v6h-1zM13 11h1v1h-1zM11 6h1v4h-1z"/></svg><img src="fidget-tray-32.png" alt="" width="16" height="16"><span class="clk">4:26 AM</span></span>
+          </div>
+        </div>
+        <p class="k3-plate" aria-live="polite"><b class="nm"></b> · <span class="ct"></span> · <q class="ln"></q> · <a class="gal" href="characters.html"><span class="gm">Gallery →</span><span class="gr">All <span class="gc"></span> in gallery →</span></a></p>
+        <p class="sub k3-pick-sub">{{count}} with Fidget, each with its own sprites, loops and personality.
+          <a href="characters.html">See every animation in the gallery</a>.</p>
       </div>
     </div>
   </div>
-
-  {{whats_new}}
 </div>
 
 <section id="features">
+  <div class="k3-tb" aria-hidden="true"><span class="k3-dots"><i></i><i></i><i></i></span><span class="t">What it does</span><span class="k3-caps"><i>_</i><i>□</i><i>×</i></span></div>
   <div class="wrap">
     <h2>What it does</h2>
     <p class="sub">Presence first. The AI is optional.</p>
@@ -530,6 +747,7 @@
 </section>
 
 <section id="play">
+  <div class="k3-tb" aria-hidden="true"><span class="k3-dots"><i></i><i></i><i></i></span><span class="t">Live Playground</span><span class="k3-caps"><i>_</i><i>□</i><i>×</i></span></div>
   <div class="wrap">
     <h2>Live Playground</h2>
     <p class="sub">Try the gestures in your browser.</p>
@@ -599,18 +817,8 @@
   </div>
 </section>
 
-<section id="characters">
-  <div class="wrap">
-    <h2>Packaged Fidgets</h2>
-    <p class="sub">{{count}} with Fidget, each with its own sprites, loops and personality.
-      <a href="characters.html">See every animation in the gallery</a>.</p>
-    <div class="cast">
-      {{cast}}
-    </div>
-  </div>
-</section>
-
 <section id="harnesses">
+  <div class="k3-tb" aria-hidden="true"><span class="k3-dots"><i></i><i></i><i></i></span><span class="t">Talks to the agent you already use</span><span class="k3-caps"><i>_</i><i>□</i><i>×</i></span></div>
   <div class="wrap">
     <h2>Talks to the agent you already use</h2>
     <p class="sub">Any harness that speaks ACP, or a model API with your own key.</p>
@@ -619,6 +827,7 @@
 </section>
 
 <section id="twist">
+  <div class="k3-tb" aria-hidden="true"><span class="k3-dots"><i></i><i></i><i></i></span><span class="t">Give it your own twist</span><span class="k3-caps"><i>_</i><i>□</i><i>×</i></span></div>
   <div class="wrap">
     <h2>Give it your own twist</h2>
     <p class="sub">An Instance Prompt is your own text for one fidget, on top of its personality.</p>
@@ -627,6 +836,7 @@
 </section>
 
 <section id="how-it-works">
+  <div class="k3-tb" aria-hidden="true"><span class="k3-dots"><i></i><i></i><i></i></span><span class="t">How it works</span><span class="k3-caps"><i>_</i><i>□</i><i>×</i></span></div>
   <div class="wrap">
     <h2>How it works</h2>
     <p class="sub">{{how_sub}}</p>
@@ -700,6 +910,7 @@
 </section>
 
 <section id="same-moment">
+  <div class="k3-tb" aria-hidden="true"><span class="k3-dots"><i></i><i></i><i></i></span><span class="t">Personalities</span><span class="k3-caps"><i>_</i><i>□</i><i>×</i></span></div>
   <div class="wrap">
     <h2>The same moment. Different personalities.</h2>
     <p class="sub">Each fidget reads its own personality file and decides for itself.</p>
@@ -714,6 +925,7 @@
 </section>
 
 <section id="your-own">
+  <div class="k3-tb" aria-hidden="true"><span class="k3-dots"><i></i><i></i><i></i></span><span class="t">Easily add your own Fidgets</span><span class="k3-caps"><i>_</i><i>□</i><i>×</i></span></div>
   <div class="wrap">
     <h2>Easily add your own Fidgets</h2>
     <p class="sub">A character is a folder of frames, a manifest and a plain-text personality file.</p>
@@ -726,6 +938,7 @@
 </section>
 
 <section id="faq">
+  <div class="k3-tb" aria-hidden="true"><span class="k3-dots"><i></i><i></i><i></i></span><span class="t">Questions</span><span class="k3-caps"><i>_</i><i>□</i><i>×</i></span></div>
   <div class="wrap faq">
     <h2>Questions</h2>
     {{faq}}
@@ -807,15 +1020,16 @@
   document.addEventListener("visibilitychange", run);
   run();
 
-  // Hover or keyboard focus plays a cast card's gesture from its first frame,
-  // or under reduced motion shows one still of it. Leaving waits at most
-  // 600ms for the cycle to end, and coming back meanwhile keeps it playing.
+  // Hover plays the picker's centre character's gesture from its first frame,
+  // or under reduced motion shows one still of it; a neighbour keeps resting.
+  // Leaving waits at most 600ms for the cycle to end, and coming back
+  // meanwhile keeps it playing.
   for (const loop of loops.filter((one) => one.gesture)) {
     const card = loop.img.closest("a.card");
     let over = false;
     let focused = false;
     const update = () => {
-      const lit = over || focused;
+      const lit = (over || focused) && !card.closest('[aria-selected="false"]');
       if (lit && loop.leaving) {
         clearTimeout(loop.leaving);
         loop.leaving = 0;
@@ -831,6 +1045,14 @@
     card.addEventListener("pointerleave", () => { over = false; update(); });
     card.addEventListener("focus", () => { focused = card.matches(":focus-visible"); update(); });
     card.addEventListener("blur", () => { focused = false; update(); });
+    // The picker keeps focus on its listbox, so its keyboard focus lights
+    // whichever option is the centre.
+    const stage = card.closest(".k3-stage");
+    if (stage) {
+      stage.addEventListener("focus", () => { focused = stage.matches(":focus-visible"); update(); });
+      stage.addEventListener("blur", () => { focused = false; update(); });
+      stage.addEventListener("pick", update);
+    }
   }
   addEventListener("load", () => {
     for (const loop of loops) if (loop.gesture) loop.gesture.frames.forEach((src) => { new Image().src = src; });
@@ -944,6 +1166,114 @@
     reserve();
     animate();
   }
+
+  // The character picker: a listbox of every Character, the hero first. ←/→,
+  // Home and End move the centre and wrap; a click on a neighbour centres it, a
+  // click on the centre (or Enter) opens its gallery section. Scales are whole
+  // numbers only (ADR-0006): the centre's is the one that brings its face box
+  // closest to 200px tall within the stage, neighbours are 1×, and the stage
+  // keeps the height of the tallest centre, so browsing never shifts the page.
+  (function () {
+    const picker = document.getElementById("characters");
+    const stage = picker.querySelector(".k3-stage");
+    const items = [...stage.children];
+    const n = items.length;
+    const plate = { name: picker.querySelector(".nm"), count: picker.querySelector(".ct"), line: picker.querySelector(".ln"),
+      link: picker.querySelector(".gal"), total: picker.querySelector(".gc") };
+    const clock = picker.querySelector(".clk");
+    const tick = () => {
+      clock.textContent = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      setTimeout(tick, 60000 - (Date.now() % 60000) + 50);
+    };
+    tick();
+    const query = new URLSearchParams(location.search);
+    const asked = Number(query.get("sel"));
+    let sel = Number.isInteger(asked) ? ((asked % n) + n) % n : 0;
+    stage.setAttribute("role", "listbox");
+    stage.tabIndex = 0;
+    for (const li of items) {
+      li.setAttribute("role", "option");
+      li.querySelector("a").tabIndex = -1;
+    }
+    picker.classList.add("js");
+    const SIDE_FACE = 64;
+    const CENTRE_FACE = 76;
+    const face = (li) => li.dataset.face.split(",").map(Number);
+    function scales(li) {
+      const fh = face(li)[3];
+      if (li.dataset.pixel === "1") {
+        const base = Number(li.dataset.scale || 1);
+        const artFace = fh / base;
+        const side = Math.max(1, Math.round(SIDE_FACE / artFace));
+        const centre = Math.max(side, Math.round(CENTRE_FACE / artFace));
+        return [side / base, centre / base];
+      }
+      return [SIDE_FACE / fh, CENTRE_FACE / fh];
+    }
+    const setText = (node, text) => { if (node.textContent !== text) node.textContent = text; };
+    function place() {
+      const width = picker.clientWidth;
+      const narrow = width < 480;
+      // Offsets of the first and second neighbours; Infinity keeps one off stage.
+      const gap = narrow ? [0, 92, Infinity] : [0, 104, 196];
+      let tallest = 0;
+      items.forEach((li, i) => {
+        let d = (((i - sel) % n) + n) % n;
+        if (d > n / 2) d -= n;
+        const img = li.querySelector("img");
+        const w = Number(li.dataset.w);
+        const h = Number(li.dataset.h);
+        const [fx, fy, fw, fh] = face(li);
+        const [ks, kc] = scales(li);
+        const k = d === 0 ? kc : ks;
+        img.style.width = `${w * k}px`;
+        img.style.height = `${h * k}px`;
+        img.width = Math.round(w * k);
+        img.height = Math.round(h * k);
+        // Each stands on its face box: feet on the floor, art centred.
+        const dx = (fx + fw / 2 - w / 2) * k;
+        const dy = (h - (fy + fh)) * k;
+        const a = Math.abs(d);
+        const shown = a <= 2 && gap[a] !== Infinity;
+        const x = shown ? Math.sign(d) * gap[a] : Math.sign(d || 1) * width * 0.8;
+        li.style.transform = `translate(calc(-50% + ${x - dx}px), ${dy}px)`;
+        li.style.setProperty("--foot", `${dy}px`);
+        li.dataset.pos = shown ? String(d) : "hide";
+        li.setAttribute("aria-selected", String(d === 0));
+        tallest = Math.max(tallest, fh * kc);
+      });
+      stage.setAttribute("aria-activedescendant", items[sel].id);
+      stage.dispatchEvent(new Event("pick"));
+      stage.style.setProperty("--stage-h", `${Math.max(tallest + 14, 100)}px`);
+      const c = items[sel].dataset;
+      setText(plate.name, c.name);
+      setText(plate.count, `${sel + 1} / ${n}`);
+      setText(plate.line, c.line);
+      setText(plate.total, String(n));
+      plate.link.href = items[sel].querySelector("a").getAttribute("href");
+    }
+    const go = (to) => { sel = ((to % n) + n) % n; place(); };
+    picker.querySelector(".prev").addEventListener("click", () => go(sel - 1));
+    picker.querySelector(".next").addEventListener("click", () => go(sel + 1));
+    items.forEach((li, i) => li.addEventListener("click", (e) => {
+      if (i === sel) return;
+      e.preventDefault();
+      go(i);
+    }));
+    const keys = { ArrowLeft: () => go(sel - 1), ArrowRight: () => go(sel + 1), Home: () => go(0), End: () => go(n - 1),
+      Enter: () => items[sel].querySelector("a").click() };
+    stage.addEventListener("keydown", (e) => {
+      if (!keys[e.key]) return;
+      e.preventDefault();
+      keys[e.key]();
+    });
+    document.addEventListener("fidget-look", place);
+    addEventListener("pageshow", (e) => {
+      if (e.persisted && !new URLSearchParams(location.search).has("sel")) go(0);
+    });
+    addEventListener("resize", place);
+    place();
+  })();
 </script>
 <script>
   // The page stays as generated; the OS only decides which row already there
@@ -1009,5 +1339,6 @@
   const play = still ? null : mount(document.getElementById("play"), data, cue);
   mountWalker(document, data, { cue, bubble, play, still });
 </script>
+<script src="site-look.js" defer></script>
 </body>
 </html>

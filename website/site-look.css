@@ -1,0 +1,115 @@
+/* Shared desktop look (#2386): every published page is a desktop with windows
+   on an owned CC0 wallpaper (website/walls/README.md). Two attributes on <html>
+   pick one of four token blocks: data-era (modern | retro) and data-theme
+   (light | dark). Each wallpaper is declared only in its own block, so a visit
+   downloads one. */
+:root, :root[data-theme="light"] {
+  --font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, Menlo, Consolas, monospace;
+  --paper: #f6f3ee; --paper-2: #efebe4; --card: #fbfaf8;
+  --ink: #1f1d24; --ink-2: #4f4b57; --ink-3: #5c5764; --line: #e0dbd3;
+  --accent: #4b3fa8; --accent-ink: #fff; --accent-strong: #4b3fa8; --accent-soft: #e6e2f8;
+  --win: #fbfaf8; --chrome: #f1eee9;
+  --focus: #4b3fa8; --desk: #e8d6b4;
+  --wall: image-set(url("walls/modern-light.webp") type("image/webp"), url("walls/modern-light.jpg") type("image/jpeg"));
+  --nav-bg: rgba(250, 248, 244, .94); --dock-bg: rgba(250, 248, 244, .94); --r: 14px; --tb-h: 36px;
+  --shadow: 0 0 0 1px rgba(40, 30, 20, .10), 0 2px 4px rgba(20, 16, 30, .12), 0 22px 44px -18px rgba(20, 16, 40, .45);
+}
+:root[data-theme="dark"] {
+  --paper: #1c1b24; --paper-2: #24232e; --card: #25242d;
+  --ink: #f0eef5; --ink-2: #c3bfce; --ink-3: #a7a2b5; --line: #3b3947;
+  --accent: #a99cff; --accent-ink: #14121c; --accent-strong: #a99cff; --accent-soft: #2e2948;
+  --win: #25242d; --chrome: #2f2d39;
+  --focus: #c9c0ff; --desk: #16142a;
+  --wall: image-set(url("walls/modern-dark.webp") type("image/webp"), url("walls/modern-dark.jpg") type("image/jpeg"));
+  --nav-bg: rgba(28, 27, 36, .94); --dock-bg: rgba(37, 36, 45, .94);
+  --shadow: 0 0 0 1px rgba(255, 255, 255, .09), 0 22px 44px -18px rgba(0, 0, 0, .75);
+}
+/* Retro light: Windows 95 "Windows Standard". */
+:root[data-era="retro"] {
+  --font: "Segoe UI", Tahoma, system-ui, sans-serif;
+  --paper: #c0c0c0; --paper-2: #fff; --card: #d4d0c8;
+  --ink: #000; --ink-2: #1e1e1e; --ink-3: #303030; --line: #808080;
+  --accent: #000080; --accent-ink: #fff; --accent-strong: #000080; --accent-soft: #d4d8f0;
+  --win: #c0c0c0; --chrome: #c0c0c0;
+  --focus: #000; --desk: #4f86c8;
+  --wall: image-set(url("walls/retro-light.webp") type("image/webp"), url("walls/retro-light.jpg") type("image/jpeg"));
+  --nav-bg: #c0c0c0; --dock-bg: #c0c0c0; --r: 0px; --tb-h: 24px;
+  --bv-hi: #fff; --bv-lt: #dfdfdf; --bv-sh: #808080; --bv-dk: #000; --cap: #000080; --cap-ink: #fff;
+  --bevel-hi: #fff; --bevel-lo: #808080; --title-a: #000080; --title-b: #000080;
+  --shadow: inset 1px 1px 0 var(--bv-lt), inset -1px -1px 0 var(--bv-dk), inset 2px 2px 0 var(--bv-hi), inset -2px -2px 0 var(--bv-sh);
+}
+/* Retro dark: Windows "High Contrast Black". Links and focus are yellow and
+   white: the scheme's #800080 on black is 2.23:1. */
+:root[data-era="retro"][data-theme="dark"] {
+  --paper: #000; --paper-2: #000; --card: #000;
+  --ink: #fff; --ink-2: #fff; --ink-3: #fff; --line: #fff;
+  --accent: #ff0; --accent-ink: #000; --accent-strong: #ff0; --accent-soft: #222200;
+  --win: #000; --chrome: #000;
+  --focus: #fff; --desk: #000;
+  --wall: image-set(url("walls/retro-dark.webp") type("image/webp"), url("walls/retro-dark.jpg") type("image/jpeg"));
+  --nav-bg: #000; --dock-bg: #000;
+  --bv-hi: #fff; --bv-lt: #c0c0c0; --bv-sh: #808080; --bv-dk: #fff; --cap: #800080; --cap-ink: #fff;
+  --bevel-hi: #fff; --bevel-lo: #808080; --title-a: #800080; --title-b: #800080;
+}
+
+body { margin: 0; font-family: var(--font); color: var(--ink); background: var(--desk); position: relative; }
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: var(--desk) var(--wall) center / cover no-repeat; }
+:focus-visible, a:focus-visible, button:focus-visible { outline: 2px solid var(--focus) !important; outline-offset: 2px; }
+code, pre { font-family: var(--mono); }
+
+/* Shared upper bar and look toggles */
+.site-nav { margin: 0 !important; background: var(--nav-bg) !important; border-bottom-color: var(--line) !important; font-family: var(--font); }
+.site-brand { color: var(--ink) !important; }
+.site-link { color: var(--ink-2) !important; }
+.site-link:hover { color: var(--ink) !important; }
+.k3-toggles { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.k3-seg { display: flex; padding: 2px; gap: 2px; border-radius: 999px; background: var(--win);
+  box-shadow: 0 0 0 1px var(--line), 0 1px 3px rgba(0, 0, 0, .08); }
+.k3-seg button { appearance: none; border: 0; background: transparent; color: var(--ink-2); font: 600 12.5px/1 var(--font);
+  padding: 5px 10px; border-radius: 999px; cursor: pointer; display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.k3-seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+
+/* Window chrome: macOS traffic lights in Modern, Win95 caption buttons in Retro. */
+.k3-win { position: relative; background: var(--win); border-radius: var(--r); box-shadow: var(--shadow); }
+.k3-tb { height: var(--tb-h); display: flex; align-items: center; gap: 8px; padding: 0 14px; background: var(--chrome);
+  border-bottom: 1px solid var(--line); border-radius: var(--r) var(--r) 0 0; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.k3-tb .t { flex: 1; text-align: center; margin-right: 52px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.k3-dots { display: flex; gap: 7px; }
+.k3-dots i { width: 11px; height: 11px; border-radius: 50%; }
+.k3-dots i:nth-child(1) { background: #ff5f57; }
+.k3-dots i:nth-child(2) { background: #febc2e; }
+.k3-dots i:nth-child(3) { background: #28c840; }
+.k3-caps { display: none; }
+
+/* Secondary page desktop window shell */
+.site-shell, .site-page-win, .site-page-body { box-sizing: border-box; }
+.site-shell { max-width: 74rem; margin: 1.5rem auto 4rem; padding: 0 1.25rem; }
+.site-page-win { background: var(--win); color: var(--ink); overflow-x: clip; }
+.site-page-body { padding: 1.5rem 2rem 2rem; }
+.site-page-body > main, .site-page-body > .page { max-width: 100%; margin-top: 0; margin-bottom: 0; padding: 0; background: transparent; }
+
+/* Retro chrome: square corners, bevels, navy (or purple) title bars. */
+:root[data-era="retro"] * { border-radius: 0 !important; }
+:root[data-era="retro"] .site-nav { backdrop-filter: none; box-shadow: inset 0 -1px 0 var(--bv-sh), 0 1px 0 var(--bv-dk); border-bottom: 0 !important; }
+:root[data-era="retro"] .k3-win { padding: 3px !important; box-shadow: var(--shadow), 3px 4px 0 rgba(0, 0, 0, .25); }
+:root[data-era="retro"][data-theme="dark"] .k3-win { box-shadow: 0 0 0 1px #fff, inset 0 0 0 1px #808080; }
+:root[data-era="retro"] .k3-tb { background: var(--cap); color: var(--cap-ink); border: 0; padding: 0 3px 0 6px; font-weight: 700; }
+:root[data-era="retro"] .k3-dots { display: none; }
+:root[data-era="retro"] .k3-tb .t { text-align: left; margin-right: 0; }
+:root[data-era="retro"] .k3-caps { display: flex; gap: 2px; }
+:root[data-era="retro"] .k3-caps i { width: 16px; height: 14px; background: var(--win); color: var(--ink); display: grid; place-items: center;
+  font: 700 10px/1 var(--font); font-style: normal;
+  box-shadow: inset 1px 1px 0 var(--bv-hi), inset -1px -1px 0 var(--bv-dk), inset -2px -2px 0 var(--bv-sh); }
+:root[data-era="retro"] .k3-caps i:nth-child(3) { margin-left: 2px; }
+:root[data-era="retro"] .k3-seg { padding: 0; gap: 0; box-shadow: inset 1px 1px 0 var(--bv-sh), inset -1px -1px 0 var(--bv-hi); }
+:root[data-era="retro"][data-theme="dark"] .k3-seg { box-shadow: 0 0 0 1px #fff; }
+:root[data-era="retro"] .k3-seg button { color: var(--ink); }
+:root[data-era="retro"] .k3-seg button[aria-pressed="true"] { background: var(--cap); color: var(--cap-ink); }
+:root[data-era="retro"] code { background: var(--paper-2); color: var(--ink); border: 0; box-shadow: inset 1px 1px 0 var(--bv-sh), inset -1px -1px 0 var(--bv-hi); }
+
+@media (max-width: 760px) {
+  .site-nav .k3-toggles { width: 100%; justify-content: center; }
+  .site-shell { margin: 1rem auto 3rem; padding: 0 .65rem; }
+  .site-page-body { padding: 1rem .9rem 1.4rem; }
+}
