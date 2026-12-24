@@ -54,9 +54,11 @@ const tail = ` <a href="${RELEASES}">All releases →</a>`;
 test("the strip names the tag and the first three Highlights titles of a real release body", () => {
   const page = pageWith("real", { tagName: "v0.6.0", assets: [], body: REAL_BODY });
   assert.equal(strip(page), `<b>New in v0.6.0</b> · ${FIRST_THREE.join(" · ")}${tail}`);
-  // Under the hero, above the features.
-  assert.ok(page.indexOf('class="whats-new"') > page.indexOf("<h1>"), "the strip is not below the hero");
-  assert.ok(page.indexOf('class="whats-new"') < page.indexOf("What it does"), "the strip is not above the features");
+  // In the main window, right under its banner and above the headline; never in the Demo window.
+  const at = page.indexOf('class="whats-new"');
+  assert.ok(at > page.indexOf('class="hero-banner"'), "the strip is not below the banner");
+  assert.ok(at < page.indexOf("<h1>"), "the strip is not above the headline");
+  assert.ok(at < page.indexOf('class="k3-win k3-demo"'), "the strip is in the Demo window");
 });
 
 test("a release whose body carries only GitHub's generated notes shows no strip", () => {

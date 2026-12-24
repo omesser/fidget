@@ -53,7 +53,7 @@ jobs:
       - name: Run glance-scanner
         # Fails the job on high findings or an incomplete scan. With
         # upload_sarif, it uploads only a complete scan.
-        uses: glance-labs/glance-scanner-action@v1.0.0
+        uses: glance-labs/glance-scanner-action@v1.0.1
         with:
           scan-type: ${{ matrix.scan-type }}
           upload-sarif: ${{ inputs.upload_sarif }}
