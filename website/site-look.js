@@ -84,10 +84,11 @@
   // head down by 0, 1, 2, 2 px over its four frames.
   const hero = document.getElementById("hero-sprite");
   const hat = hero?.parentElement.querySelector(".k3-santa");
+  const scarf = hero?.parentElement.querySelector(".k3-scarf");
   if (hat) {
     const follow = () => {
       const frame = Number(hero.getAttribute("src").match(/sit-(\d)/)?.[1] ?? 0);
-      hat.style.translate = "0 " + ([0, 1, 2, 2][frame] ?? 0) + "px";
+      hat.style.translate = scarf.style.translate = "0 " + ([0, 1, 2, 2][frame] ?? 0) + "px";
     };
     new MutationObserver(follow).observe(hero, { attributeFilter: ["src"] });
     follow();

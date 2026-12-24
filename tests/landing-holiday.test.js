@@ -1,6 +1,8 @@
 // The holiday snow and the perched Buddy Bot's Santa hat (December). Snow is
 // on by default, the upper bar's Snow pill turns it off and remembers that
 // across a reload, reduced motion hides it, and only the perched hero wears the hat.
+// The perched hero also wears a scarf under a tilted hat, a tree stands on the
+// Demo window, and a tree with "Merry Christmas" waits below the footer.
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -31,7 +33,34 @@ const probe = [
   '      hats: document.querySelectorAll(".k3-santa").length,',
   '      hatOnHero: document.querySelector(".k3-perch > #hero-sprite + .k3-santa") !== null,',
   '      hatsInPicker: document.querySelectorAll("#characters .k3-santa").length,',
-  '      scroll: root.scrollWidth - root.clientWidth, minHatGap });',
+  '      scroll: root.scrollWidth - root.clientWidth, minHatGap, ...extras() });',
+  "    function extras() {",
+  "          const box = (el) => el.getBoundingClientRect();",
+  "          const shown = (el) => el !== null && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== \"hidden\";",
+  "          const hits = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;",
+  "          const scarf = document.querySelector(\".k3-scarf\");",
+  "          const tree = document.querySelector(\".k3-demo .k3-demo-tree\");",
+  "          const merry = document.querySelector(\".k3-merry\");",
+  "          const controls = [...document.querySelectorAll(\".k3-demo .k3-tb .k3-dots, .k3-demo .k3-tb .k3-caps, .k3-demo .stage\")]",
+  "            .filter((el) => el.getClientRects().length > 0);",
+  "          const footer = document.querySelector(\"footer\");",
+  "          return {",
+  "            scarves: document.querySelectorAll(\".k3-scarf\").length,",
+  "            scarfOnHero: document.querySelector(\".k3-perch > #hero-sprite ~ .k3-scarf\") !== null,",
+  "            scarvesInPicker: document.querySelectorAll(\"#characters .k3-scarf\").length,",
+  "            scarfShown: shown(scarf),",
+  "            hatTilt: getComputedStyle(document.querySelector(\".k3-santa\")).rotate,",
+  "            trees: document.querySelectorAll(\".k3-demo-tree\").length,",
+  "            treeShown: shown(tree),",
+  "            treeHitsControls: tree !== null && controls.some((el) => hits(box(tree), box(el))),",
+  "            treeClearOfMain: tree === null || innerWidth > 760 || box(tree).top >= box(document.querySelector(\".k3-main\")).bottom,",
+  "            treeInside: tree !== null && box(tree).left >= 0 && box(tree).right <= root.clientWidth,",
+  "            merryShown: shown(merry) && shown(merry.querySelector(\".k3-merry-tree\")) && shown(merry.querySelector(\".k3-merry-text\")),",
+  "            merryLabel: merry?.querySelector(\".k3-merry-text\")?.getAttribute(\"aria-label\") ?? null,",
+  "            merryBelowFooter: merry !== null && Boolean(footer.compareDocumentPosition(merry) & Node.DOCUMENT_POSITION_FOLLOWING),",
+  "            merryInside: merry !== null && [...merry.querySelectorAll(\"svg\")].every((el) => box(el).left >= 0 && box(el).right <= root.clientWidth),",
+  "          };",
+  "        }",
   // The sit loop bobs the hat, so follow its src for two seconds and keep the
   // smallest gap between the hat's top and the sticky bar's bottom.
   '    const hatGap = () => document.querySelector(".k3-santa").getBoundingClientRect().top',
@@ -114,5 +143,21 @@ for (const era of ["modern", "retro"]) {
   test(`in ${era}, the sticky bar never covers the Santa hat through its bob`, { skip: chromeSkip }, async () => {
     const [fresh] = await visit("no-preference", 1280, `?era=${era}&hat-gap`);
     assert.ok(fresh.minHatGap >= 0, `the hat starts ${-fresh.minHatGap}px under the bar`);
+  });
+}
+
+test("the perched hero wears a scarf under a tilted hat, and the picker has no scarf", { skip: chromeSkip }, async () => {
+  const [fresh] = await visit("no-preference");
+  assert.deepEqual([fresh.scarves, fresh.scarfOnHero, fresh.scarfShown, fresh.scarvesInPicker], [1, true, true, 0]);
+  assert.equal(fresh.hatTilt, "-10deg");
+});
+
+for (const width of [1280, 800, 390, 320]) {
+  test("at " + width + "px the Demo tree and the bottom tree with Merry Christmas fit without sideways scroll", { skip: chromeSkip }, async () => {
+    const [fresh] = await visit("no-preference", width);
+    assert.deepEqual([fresh.trees, fresh.treeShown, fresh.treeHitsControls, fresh.treeClearOfMain, fresh.treeInside], [1, true, false, true, true]);
+    assert.deepEqual([fresh.merryShown, fresh.merryLabel, fresh.merryBelowFooter, fresh.merryInside],
+      [true, "Merry Christmas", true, true]);
+    assert.equal(fresh.scroll, 0, "the page scrolls sideways at " + width + "px");
   });
 }
