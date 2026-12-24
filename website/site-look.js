@@ -64,6 +64,12 @@
   const flakes = document.body.appendChild(document.createElement("div"));
   flakes.className = "k3-snow";
   flakes.setAttribute("aria-hidden", "true");
+  for (let i = 0; i < 32; i++) {
+    const flake = flakes.appendChild(document.createElement("i"));
+    const size = 3 + Math.random() * 4;
+    flake.style.cssText = `left:${Math.random() * 100}%;width:${size}px;height:${size}px;opacity:${0.5 + Math.random() * 0.5};`
+      + `animation-duration:${9 + Math.random() * 7}s;animation-delay:${-Math.random() * 16}s;--dx:${(Math.random() - 0.5) * 60}px`;
+  }
   const syncSnow = () => {
     const on = !snowOff && !still.matches;
     root.dataset.snow = on ? "on" : "off";
