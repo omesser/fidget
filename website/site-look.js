@@ -86,18 +86,26 @@
   });
   // Holiday jingle bells (December; revert after New Year). The video has no
   // src until the bell is clicked, then plays once over the banner.
-  const video = document.querySelector(".k3-banner-video");
   const bell = document.querySelector(".k3-bell");
+  let video = null;
   const stopVideo = () => {
     if (!video) return;
     video.pause();
     video.parentElement.classList.remove("playing");
   };
-  if (video && bell) {
-    video.addEventListener("playing", () => video.parentElement.classList.add("playing"));
-    video.addEventListener("ended", stopVideo);
+  if (bell) {
     bell.addEventListener("click", () => {
-      if (!video.paused) return stopVideo();
+      if (video && !video.paused) return stopVideo();
+      if (!video) {
+        // Created on the first click so the page ships no <video> before then.
+        video = bell.parentElement.insertBefore(document.createElement("video"), bell);
+        video.className = "k3-banner-video";
+        video.preload = "none";
+        video.playsInline = true;
+        video.setAttribute("aria-hidden", "true");
+        video.addEventListener("playing", () => video.parentElement.classList.add("playing"));
+        video.addEventListener("ended", stopVideo);
+      }
       const size = matchMedia("(max-width: 760px)").matches ? "mobile" : "desktop";
       video.src = "hero-banner-xmas-" + size + ".mp4";
       video.muted = false;
@@ -115,13 +123,11 @@
   // head down by 0, 1, 2, 2 px over its four frames.
   const hero = document.getElementById("hero-sprite");
   const hat = hero?.parentElement.querySelector(".k3-santa");
-  const scarf = hero?.parentElement.querySelector(".k3-scarf");
   if (hat) {
     const follow = () => {
       const frame = Number(hero.getAttribute("src").match(/sit-(\d)/)?.[1] ?? 0);
       const bob = "0 " + ([0, 1, 2, 2][frame] ?? 0) + "px";
       hat.style.translate = bob;
-      if (scarf) scarf.style.translate = bob;
     };
     new MutationObserver(follow).observe(hero, { attributeFilter: ["src"] });
     follow();

@@ -498,13 +498,12 @@
   .k3-perch { position: absolute; right: 2.2rem; bottom: 100%; margin-bottom: -6px; display: flex; align-items: flex-end; gap: .5rem; z-index: 3; }
   .k3-perch img { display: block; }
   /* Holiday Santa hat on the perched Buddy Bot (December; revert after New Year). */
-  .k3-santa { position: absolute; right: 20px; bottom: 70px; pointer-events: none; }
+  .k3-santa { position: absolute; right: 20px; bottom: 57px; pointer-events: none; }
   /* Holiday: room above the perched hero so the sticky bar never covers the hat's pom-pom. */
   @media (min-width: 761px) { .k3-hero { margin-top: calc(4.5rem + 8px); } }
-  /* Holiday scarf on the perched Buddy Bot, a tilted Santa hat, a tree on the Demo
+  /* Holiday tilted Santa hat on the perched Buddy Bot, a tree on the Demo
      window, and a tree with "Merry Christmas" below the footer (December; revert after New Year). */
   .k3-santa { rotate: -10deg; transform-origin: 50% 100%; }
-  .k3-scarf { position: absolute; right: 21px; bottom: 20px; pointer-events: none; }
   .k3-demo-tree { position: absolute; right: 64px; bottom: calc(100% - 3px); pointer-events: none; }
   .k3-merry { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 8px 0 48px; }
   .k3-merry svg { display: block; }
@@ -690,7 +689,6 @@
         <img src="hero-banner-xmas-desktop.jpg" alt="Fidget, a desktop pet" class="hero-banner" width="1600" height="533" loading="eager">
       </picture>
         <!-- Holiday jingle bells (December; revert after New Year): plays the animated Christmas banner once. -->
-        <video class="k3-banner-video" preload="none" playsinline aria-hidden="true"></video>
         <button type="button" class="k3-bell" aria-label="Play the animated Christmas banner with jingle bells">&#128276;</button>
       </div>
       {{whats_new}}
@@ -698,7 +696,6 @@
         <div class="say" id="hero-say">Nice view from up here. Want help replying to that email?</div>
         {{hero}}
         <svg class="k3-santa" viewBox="0 0 16 12" width="48" height="36" shape-rendering="crispEdges" aria-hidden="true"><g fill="#2a0a0a"><rect x="12" y="0" width="3" height="3"/><rect x="10" y="1" width="2" height="2"/><rect x="9" y="2" width="2" height="2"/><rect x="7" y="3" width="3" height="1"/><rect x="6" y="4" width="2" height="1"/><rect x="5" y="5" width="2" height="1"/><rect x="4" y="6" width="2" height="1"/><rect x="3" y="7" width="2" height="1"/><rect x="11" y="3" width="1" height="1"/><rect x="12" y="4" width="1" height="2"/><rect x="13" y="6" width="1" height="2"/><rect x="1" y="8" width="14" height="1"/><rect x="0" y="9" width="1" height="2"/><rect x="15" y="9" width="1" height="2"/><rect x="1" y="11" width="14" height="1"/></g><g fill="#d7262f"><rect x="10" y="2" width="1" height="1"/><rect x="8" y="3" width="3" height="1"/><rect x="7" y="4" width="5" height="1"/><rect x="6" y="5" width="6" height="1"/><rect x="5" y="6" width="8" height="1"/><rect x="4" y="7" width="9" height="1"/></g><rect x="13" y="1" width="1" height="1" fill="#fff"/><rect x="1" y="9" width="14" height="2" fill="#f4f4f4"/><rect x="1" y="10" width="14" height="1" fill="#dcdce4"/></svg>
-        <svg class="k3-scarf" viewBox="0 0 18 9" width="36" height="18" shape-rendering="crispEdges" aria-hidden="true"><g fill="#7a1016"><rect x="2" y="0" width="12" height="1"/><rect x="1" y="1" width="1" height="3"/><rect x="14" y="1" width="1" height="3"/><rect x="2" y="4" width="3" height="1"/><rect x="11" y="4" width="3" height="1"/><rect x="11" y="5" width="1" height="4"/><rect x="14" y="5" width="1" height="3"/><rect x="12" y="8" width="2" height="1"/></g><g fill="#d7262f"><rect x="2" y="1" width="12" height="3"/><rect x="5" y="4" width="6" height="1"/><rect x="12" y="5" width="2" height="3"/></g><g fill="#f4f4f4"><rect x="4" y="2" width="1" height="1"/><rect x="7" y="2" width="1" height="1"/><rect x="10" y="2" width="1" height="1"/><rect x="12" y="7" width="2" height="1"/></g></svg>
       </div>
       <div class="k3-body">
         <h1>{{headline}}</h1>
