@@ -6,6 +6,16 @@ import { animationOf, away, character, decodePresses, feet, frameOf, step } from
 // The page origin is shared with other Pages sites, hence the prefix.
 const HIDDEN_KEY = "fidget.hidden";
 
+// Its size on screen. On a phone it is drawn smaller, at the largest whole
+// number of device pixels per art pixel up to two thirds of its desktop size,
+// and never under one, so the art stays sharp (ADR-0006).
+export function drawnSize(member, { phone, dpr }) {
+  if (!phone) return member.size;
+  const scale = member.scale ?? 1;
+  const perArt = Math.max(1, Math.floor((scale * dpr * 2) / 3 + 1e-9));
+  return member.size.map((side) => (side / scale) * perArt / dpr);
+}
+
 // When it next says a line, in ms: the first soon enough that a reader sees
 // one, then a minute or two apart.
 const LINES = { first: [6000, 15000], gap: [60000, 120000] };
@@ -159,7 +169,7 @@ export function mount(doc, data, { cue, bubble, play, still }) {
     worn = id;
     me = data.cast[id];
     ({ loops } = me);
-    [w, h] = me.size;
+    [w, h] = drawnSize(me, { phone: narrow.matches, dpr: devicePixelRatio || 1 });
     playing = null;
     Object.assign(img, { alt: me.name, width: w, height: h });
     img.classList.toggle("pixel", me.pixel);
@@ -199,14 +209,36 @@ export function mount(doc, data, { cue, bubble, play, still }) {
     wake();
   };
 
-  // Where the playground, the hero's stage and the twist section are. Without
-  // a playground it is never in view. While any of the stage shows, or the twist
-  // fills most of the screen, the page's fidget stays off: both show their own.
+  // Where the playground, the hero's stage, the downloads and the twist section
+  // are. Without a playground it is never in view. While any of the stage
+  // shows, or the twist fills most of the screen, the page's fidget stays off:
+  // both show their own. On a phone the downloads take the stage's place: it
+  // stays off until they are scrolled past, so it never covers them (#2386).
   const twist = doc.getElementById("twist");
-  const view = { play: play ? null : false, stage: stage ? null : false, twist: twist ? null : false };
+  const downloads = doc.getElementById("get");
+  const view = { play: play ? null : false, stage: stage ? null : false, twist: twist ? null : false,
+    downloads: downloads ? null : false };
   const report = () => {
-    if (!Object.values(view).includes(null)) apply({ type: "view", play: view.play, blocked: view.stage || view.twist });
+    if (Object.values(view).includes(null)) return;
+    const hero = narrow.matches ? view.downloads : view.stage;
+    apply({ type: "view", play: view.play, blocked: hero || view.twist });
   };
+  if (downloads) {
+    // On screen, or anywhere below it, counts as not yet scrolled past: the
+    // root reaches down past the page's end, so only scrolling past ends it,
+    // however far one jump scrolls.
+    new IntersectionObserver(([entry]) => {
+      view.downloads = entry.isIntersecting;
+      report();
+    }, { rootMargin: "0px 0px 1000000px 0px" }).observe(downloads);
+  }
+  // A phone turned or a window resized across the phone width redraws it at
+  // that width's size and rule.
+  narrow.addEventListener("change", () => {
+    worn = null;
+    wake();
+    report();
+  });
   if (stage) {
     new IntersectionObserver(([entry]) => {
       view.stage = entry.isIntersecting;

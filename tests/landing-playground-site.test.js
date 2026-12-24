@@ -724,6 +724,7 @@ test("the playground reads as Oded asked: its title and gestures, two windows th
   assert.ok(play.indexOf(cta) > play.indexOf('id="play-cues"'), "the linked Download line sits below the desk, not in the chat");
   const titles = [...page.matchAll(/<h2>(.*?)<\/h2>/g)].map((m) => m[1]);
   const at = titles.indexOf("Live Playground");
-  assert.deepEqual(titles.slice(at, at + 5),
-    ["Live Playground", "Packaged Fidgets", "Talks to the agent you already use", "Give it your own twist", "How it works"]);
+  // Packaged Fidgets moved up into the hero's picker (#2386).
+  assert.deepEqual(titles.slice(at, at + 4),
+    ["Live Playground", "Talks to the agent you already use", "Give it your own twist", "How it works"]);
 });
