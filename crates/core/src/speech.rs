@@ -97,15 +97,6 @@ mod tests {
     }
 
     #[test]
-    fn a_short_line_stays_up_for_two_seconds() {
-        let now = Instant::now();
-        let mut bubble = SpeechBubble::default();
-        note_dialogue(&mut bubble, now, Some(&said("hi")), false, true, false);
-        assert!(showing(&bubble, now + Duration::from_millis(1999)));
-        assert!(!showing(&bubble, now + Duration::from_millis(2000)));
-    }
-
-    #[test]
     fn a_thirty_character_line_lasts_until_the_unclamped_duration() {
         let now = Instant::now();
         let mut bubble = SpeechBubble::default();

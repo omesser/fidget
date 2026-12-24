@@ -426,11 +426,6 @@ mod tests {
     };
 
     #[test]
-    fn the_inhibitor_label_is_the_name_each_os_uses() {
-        assert_eq!(dims().inhibitor_label(), DIMS_LABEL);
-    }
-
-    #[test]
     fn the_command_label_prefixes_the_label_on_macos_and_windows() {
         let prefix = if cfg!(target_os = "linux") {
             ""

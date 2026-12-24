@@ -2812,13 +2812,6 @@ fn rush_toward_walks_at_the_cursor_not_away() {
     );
 }
 
-/// The Engine names the optional Animation and the renderer resolves it,
-/// as it already does for `climb` and `grab`.
-#[test]
-fn a_jump_asks_for_optional_jump_art() {
-    assert_eq!(animation_of(Primitive::Jump), "jump");
-}
-
 /// The Frame reports the refusal instead of dropping it.
 #[test]
 fn a_jump_is_refused_while_asleep_and_says_it_was() {

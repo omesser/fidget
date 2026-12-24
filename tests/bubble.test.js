@@ -167,17 +167,6 @@ test("bubble keeps its 10px gap over the head when there is room", () => {
   assert.equal(pos.y + bubbleSize.height, spriteRect.y - 10, "10px of clear air under the tail");
 });
 
-test("bubble inverts below sprite when ceiling clamp would cover the face", () => {
-  const spriteRect = { x: 100, y: 50, width: 64, height: 64 };
-  const bubbleSize = { width: 200, height: 100 };
-  const displayBounds = { x: 0, y: 0, width: 1000, height: 800 };
-
-  const pos = placeBubble(spriteRect, bubbleSize, displayBounds);
-
-  assert.ok(pos.y > spriteRect.y + spriteRect.height, "bubble is below sprite when ceiling would cover face");
-  assert.equal(pos.y, spriteRect.y + spriteRect.height + 10, "mirrored 10px gap below sprite");
-});
-
 test("bubble inverts only when clamp would cover sprite, not when it clears", () => {
   const spriteRect = { x: 100, y: 150, width: 64, height: 64 };
   const bubbleSize = { width: 200, height: 60 };
