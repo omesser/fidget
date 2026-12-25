@@ -1,4 +1,4 @@
-// The holiday site (December): snow on by default with a Snow pill that remembers the choice, reduced motion hides it,
+// The holiday site (December): snow on by default with a Let it Snow pill that remembers the choice, reduced motion hides it,
 // and only the perched Buddy Bot wears the Santa hat. A tree stands on the Demo window, a tree with
 // "Merry Christmas" waits below the footer, and a jingle bell plays the animated Christmas banner once.
 
@@ -25,7 +25,8 @@ const probe = [
   '    const snow = document.querySelector(".k3-snow");',
   '    const button = document.querySelector("[data-set-snow]");',
   '    const snap = () => ({ snow: root.dataset.snow, shown: getComputedStyle(snow).display !== "none",',
-  '      pressed: button.getAttribute("aria-pressed"), pillShown: button.parentElement.getClientRects().length > 0,',
+  '      pressed: button.getAttribute("aria-pressed"), label: button.textContent.trim(), ariaLabel: button.getAttribute("aria-label"),',
+  '      pillShown: button.parentElement.getClientRects().length > 0,',
   '      stored: localStorage.getItem("fidget.snow"),',
   "      pointerEvents: getComputedStyle(snow).pointerEvents, z: getComputedStyle(snow).zIndex,",
   '      hats: document.querySelectorAll(".k3-santa").length,',
@@ -163,9 +164,10 @@ async function visit(motion, width = 1280, query = "") {
   }
 }
 
-test("snow starts on, the Snow pill turns it off and on, and each choice survives a reload", { skip: chromeSkip }, async () => {
+test("snow starts on, the Let it Snow pill turns it off and on, and each choice survives a reload", { skip: chromeSkip }, async () => {
   const [fresh, off, on] = await visit("no-preference");
   assert.deepEqual([fresh.snow, fresh.shown, fresh.pressed, fresh.stored], ["on", true, "true", null]);
+  assert.deepEqual([fresh.label, fresh.ariaLabel], ["❄ Let it Snow", "Let it Snow"]);
   assert.deepEqual([off.snow, off.shown, off.pressed, off.stored], ["off", false, "false", "off"]);
   assert.deepEqual([on.snow, on.shown, on.pressed, on.stored], ["on", true, "true", "on"]);
   assert.equal(fresh.pointerEvents, "none");
@@ -182,13 +184,16 @@ test("the Santa hat sits on the perched hero only, not on the character picker",
   assert.deepEqual([fresh.hats, fresh.hatOnHero, fresh.hatsInPicker], [1, true, 0]);
 });
 
-for (const width of [901, 800, 360, 320]) {
-  test(`at ${width}px the Snow pill fits the upper bar without sideways scroll`, { skip: chromeSkip }, async () => {
-    const [fresh] = await visit("no-preference", width);
-    assert.equal(fresh.pillShown, true);
-    assert.equal(fresh.pillInside, true, `the Snow pill is clipped at ${width}px`);
-    assert.equal(fresh.scroll, 0, `the page scrolls sideways at ${width}px`);
-  });
+// The top bar wraps its toggles onto their own row up to 960px.
+for (const era of ["modern", "retro"]) {
+  for (const width of [961, 960, 901, 800, 360, 320]) {
+    test(`in ${era} at ${width}px the Let it Snow pill fits the upper bar without sideways scroll`, { skip: chromeSkip }, async () => {
+      const [fresh] = await visit("no-preference", width, `?era=${era}`);
+      assert.equal(fresh.pillShown, true);
+      assert.equal(fresh.pillInside, true, `the Let it Snow pill is clipped at ${width}px`);
+      assert.equal(fresh.scroll, 0, `the page scrolls sideways at ${width}px`);
+    });
+  }
 }
 
 for (const era of ["modern", "retro"]) {
