@@ -184,9 +184,9 @@ test("the Santa hat sits on the perched hero only, not on the character picker",
   assert.deepEqual([fresh.hats, fresh.hatOnHero, fresh.hatsInPicker], [1, true, 0]);
 });
 
-// The top bar wraps its toggles onto their own row up to 960px.
+// The top bar wraps its toggles onto their own row up to 1040px.
 for (const era of ["modern", "retro"]) {
-  for (const width of [961, 960, 901, 800, 360, 320]) {
+  for (const width of [1041, 1040, 961, 960, 901, 800, 360, 320]) {
     test(`in ${era} at ${width}px the Let it Snow pill fits the upper bar without sideways scroll`, { skip: chromeSkip }, async () => {
       const [fresh] = await visit("no-preference", width, `?era=${era}`);
       assert.equal(fresh.pillShown, true);
