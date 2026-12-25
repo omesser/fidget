@@ -58,8 +58,19 @@ const probe = [
   "            merryBelowFooter: merry !== null && Boolean(footer.compareDocumentPosition(merry) & Node.DOCUMENT_POSITION_FOLLOWING),",
   "            merryInside: merry !== null && [...merry.querySelectorAll(\"svg\")].every((el) => box(el).left >= 0 && box(el).right <= root.clientWidth),",
   "            bellShown: shown(bell),",
+  "            bellInNav: bell !== null && document.querySelector(\".site-nav\").contains(bell),",
+  "            bellNextToIcon: (() => {",
+  "              const icon = document.querySelector(\".site-brand img\");",
+  "              if (!bell || !icon) return false;",
+  "              const b = box(bell), ic = box(icon);",
+  "              return b.left >= ic.right - 1 && b.left - ic.right < 140",
+  "                && Math.abs((b.top + b.bottom) / 2 - (ic.top + ic.bottom) / 2) < 12;",
+  "            })(),",
   "            bellInside: bell !== null && box(bell).left >= 0 && box(bell).right <= root.clientWidth",
-  "              && box(bell).top >= box(banner).top && box(bell).bottom <= box(banner).bottom,",
+  "              && box(bell).top >= 0 && box(bell).bottom <= box(document.querySelector(\".site-nav\")).bottom + 1,",
+  "            brandIcon: document.querySelector(\".site-brand img\").getAttribute(\"src\").split(\"/\").pop(),",
+  "            navBg: getComputedStyle(document.querySelector(\".site-nav\")).backgroundImage,",
+  "            bellGlow: bell ? getComputedStyle(bell, \"::before\").animationName : null,",
   "            bellLabel: bell?.getAttribute(\"aria-label\") ?? null,",
   "            videos: document.querySelectorAll(\"video\").length,",
   "            videoSrc: video?.getAttribute(\"src\") ?? null,",
@@ -97,10 +108,17 @@ const probe = [
   "      bell.click();",
   "      if (video.paused) await video.play().catch(() => {});",
   "      for (let i = 0; i < 40 && !wrap.classList.contains(\"playing\"); i++) await frames();",
+  "      video.dispatchEvent(new Event('ended'));",
+  "      for (let i = 0; i < 20 && wrap.classList.contains('playing'); i++) await frames();",
+  "      const bellShownAfterEnded = bell.getClientRects().length > 0 && getComputedStyle(bell).visibility !== 'hidden';",
+  "      bell.click();",
+  "      if (video.paused) await video.play().catch(() => {});",
+  "      for (let i = 0; i < 40 && !wrap.classList.contains('playing'); i++) await frames();",
+  "      const replayed = wrap.classList.contains('playing');",
   "      document.querySelector(\"[data-set-snow]\").click();",
   "      const stoppedBySnowOff = video.paused && !wrap.classList.contains(\"playing\");",
   "      document.querySelector(\"[data-set-snow]\").click();",
-  "      videoInfo = { preload, src, fadedIn, stoppedEarly, stoppedBySnowOff };",
+  "      videoInfo = { preload, src, fadedIn, stoppedEarly, stoppedBySnowOff, bellShownAfterEnded, replayed };",
   "      sessionStorage.setItem(\"holiday-video\", JSON.stringify(videoInfo));",
   "    }",
   "    if (step < 2) {",
@@ -181,7 +199,7 @@ for (const era of ["modern", "retro"]) {
 test("the perched hero wears a tilted Santa hat", { skip: chromeSkip }, async () => {
   const [fresh] = await visit("no-preference");
   assert.equal(fresh.hats, 1);
-  assert.equal(fresh.hatTilt, "-10deg");
+  assert.equal(fresh.hatTilt, "10deg");
 });
 
 for (const width of [1280, 800, 390, 320]) {
@@ -209,11 +227,11 @@ for (const width of [1280, 390]) {
   test("at " + width + "px the jingle bell loads no video until clicked, then plays the " + (width > 760 ? "desktop" : "mobile") + " banner once", { skip: chromeSkip }, async () => {
     const [fresh] = await visit("no-preference", width, "?bell");
     const size = width > 760 ? "desktop" : "mobile";
-    assert.deepEqual([fresh.bellShown, fresh.bellInside, fresh.videos, fresh.videoSrc], [true, true, 0, null]);
+    assert.deepEqual([fresh.bellShown, fresh.bellInside, fresh.bellInNav, fresh.bellNextToIcon, fresh.videos, fresh.videoSrc], [true, true, true, true, 0, null]);
     assert.match(fresh.bellLabel, /jingle bells/);
     assert.equal(fresh.video.preload, "none");
     assert.equal(fresh.video.src, "hero-banner-xmas-" + size + ".mp4");
-    assert.deepEqual([fresh.video.fadedIn, fresh.video.stoppedEarly, fresh.video.stoppedBySnowOff], [true, true, true]);
+    assert.deepEqual([fresh.video.fadedIn, fresh.video.stoppedEarly, fresh.video.bellShownAfterEnded, fresh.video.replayed, fresh.video.stoppedBySnowOff], [true, true, true, true, true]);
   });
 }
 
@@ -226,3 +244,15 @@ test("turning the snow off hides the jingle bell", { skip: chromeSkip }, async (
   const [, off] = await visit("no-preference");
   assert.equal(off.bellShown, false);
 });
+
+for (const [era, theme] of [["modern", "light"], ["modern", "dark"], ["retro", "light"], ["retro", "dark"]]) {
+  test("the " + era + " " + theme + " top bar is festive while snow is on and plain when it is off", { skip: chromeSkip }, async () => {
+    const [fresh, off, on] = await visit("no-preference", 1280, "?era=" + era + "&theme=" + theme);
+    const art = era + "-" + theme;
+    assert.match(fresh.navBg, new RegExp("nav-xmas/" + art + "\\.(webp|jpg)"));
+    assert.equal(off.navBg, "none");
+    assert.match(on.navBg, new RegExp("nav-xmas/" + art + "\\.(webp|jpg)"));
+    assert.deepEqual([fresh.brandIcon, off.brandIcon, on.brandIcon], ["fidget-icon-xmas.png", "idle-0.png", "fidget-icon-xmas.png"]);
+    assert.equal(fresh.bellGlow, "k3-bell-glow");
+  });
+}

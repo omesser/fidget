@@ -503,7 +503,7 @@
   @media (min-width: 761px) { .k3-hero { margin-top: calc(4.5rem + 8px); } }
   /* Holiday tilted Santa hat on the perched Buddy Bot, a tree on the Demo
      window, and a tree with "Merry Christmas" below the footer (December; revert after New Year). */
-  .k3-santa { rotate: -10deg; transform-origin: 50% 100%; }
+  .k3-santa { rotate: 10deg; transform-origin: 50% 100%; }
   .k3-demo-tree { position: absolute; right: 64px; bottom: calc(100% - 3px); pointer-events: none; }
   .k3-merry { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 8px 0 48px; }
   .k3-merry svg { display: block; }
@@ -515,11 +515,7 @@
   .k3-banner-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; opacity: 0;
     transition: opacity 280ms; pointer-events: none; }
   .k3-banner.playing .k3-banner-video { opacity: 1; }
-  .k3-bell { position: absolute; right: 8px; bottom: 8px; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%;
-    background: rgba(20, 16, 24, .45); font-size: 16px; line-height: 30px; cursor: pointer; opacity: .75; }
-  .k3-bell:hover, .k3-bell:focus-visible { opacity: 1; }
-  :root[data-era="retro"] .k3-bell { border-radius: 0; }
-  :root:not([data-snow="on"]) .k3-bell, :root:not([data-snow="on"]) .k3-banner-video { display: none; }
+  :root:not([data-snow="on"]) .k3-banner-video { display: none; }
   .k3-perch .say { position: static; max-width: 15rem; margin-bottom: 34px; }
   .k3-perch .say::before, .k3-perch .say::after { display: none; }
 
@@ -688,8 +684,6 @@
         <source type="image/webp" srcset="hero-banner-xmas-desktop.webp">
         <img src="hero-banner-xmas-desktop.jpg" alt="Fidget, a desktop pet" class="hero-banner" width="1600" height="533" loading="eager">
       </picture>
-        <!-- Holiday jingle bells (December; revert after New Year): plays the animated Christmas banner once. -->
-        <button type="button" class="k3-bell" aria-label="Play the animated Christmas banner with jingle bells">&#128276;</button>
       </div>
       {{whats_new}}
       <div class="k3-perch">

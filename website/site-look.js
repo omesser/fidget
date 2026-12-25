@@ -79,6 +79,11 @@
       const attr = el === banner ? "src" : "srcset";
       el.setAttribute(attr, el.getAttribute(attr).replace(/hero-banner-(xmas-)?/, on ? "hero-banner-xmas-" : "hero-banner-"));
     }
+    const brand = document.querySelector(".site-brand img");
+    if (brand) {
+      if (!brand.dataset.idle) brand.dataset.idle = brand.getAttribute("src");
+      brand.setAttribute("src", on ? "fidget-icon-xmas.png" : brand.dataset.idle);
+    }
     if (snowButton) {
       snowButton.setAttribute("aria-pressed", String(on));
       snowButton.parentElement.hidden = still.matches;
@@ -98,17 +103,18 @@
     video.pause();
     video.parentElement.classList.remove("playing");
   };
-  if (bell) {
+  if (bell && document.querySelector(".k3-banner")) {
     bell.addEventListener("click", () => {
       if (video && !video.paused) return stopVideo();
       if (!video) {
         // Created on the first click so the page ships no <video> before then.
-        video = bell.parentElement.insertBefore(document.createElement("video"), bell);
+        const banner = document.querySelector(".k3-banner");
+        video = banner.appendChild(document.createElement("video"));
         video.className = "k3-banner-video";
         video.preload = "none";
         video.playsInline = true;
         video.setAttribute("aria-hidden", "true");
-        video.addEventListener("playing", () => video.parentElement.classList.add("playing"));
+        video.addEventListener("playing", () => banner.classList.add("playing"));
         video.addEventListener("ended", stopVideo);
       }
       const size = matchMedia("(max-width: 760px)").matches ? "mobile" : "desktop";
