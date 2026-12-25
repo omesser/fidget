@@ -54,6 +54,95 @@
     document.dispatchEvent(new Event("fidget-look"));
   });
   sync();
+
+  // Holiday snow (December; revert after New Year). On unless the visitor
+  // turned it off or asked for reduced motion, which also hides the toggle.
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  const snowButton = document.querySelector("[data-set-snow]");
+  let snowOff = false;
+  try { snowOff = localStorage.getItem("fidget.snow") === "off"; } catch {}
+  const flakes = document.body.appendChild(document.createElement("div"));
+  flakes.className = "k3-snow";
+  flakes.setAttribute("aria-hidden", "true");
+  for (let i = 0; i < 32; i++) {
+    const flake = flakes.appendChild(document.createElement("i"));
+    const size = 3 + Math.random() * 4;
+    flake.style.cssText = `left:${Math.random() * 100}%;width:${size}px;height:${size}px;opacity:${0.5 + Math.random() * 0.5};`
+      + `animation-duration:${9 + Math.random() * 7}s;animation-delay:${-Math.random() * 16}s;--dx:${(Math.random() - 0.5) * 60}px`;
+  }
+  const syncSnow = () => {
+    const on = !snowOff && !still.matches;
+    root.dataset.snow = on ? "on" : "off";
+    // The Christmas hero banner shows while the snow is on.
+    const banner = document.querySelector(".hero-banner");
+    for (const el of banner ? [banner, ...banner.parentElement.querySelectorAll("source")] : []) {
+      const attr = el === banner ? "src" : "srcset";
+      el.setAttribute(attr, el.getAttribute(attr).replace(/hero-banner-(xmas-)?/, on ? "hero-banner-xmas-" : "hero-banner-"));
+    }
+    const brand = document.querySelector(".site-brand img");
+    if (brand) {
+      if (!brand.dataset.idle) brand.dataset.idle = brand.getAttribute("src");
+      brand.setAttribute("src", on ? "fidget-icon-xmas.png" : brand.dataset.idle);
+    }
+    if (snowButton) {
+      snowButton.setAttribute("aria-pressed", String(on));
+      snowButton.parentElement.hidden = still.matches;
+    }
+  };
+  snowButton?.addEventListener("click", () => {
+    snowOff = !snowOff;
+    store("fidget.snow", snowOff ? "off" : "on");
+    syncHoliday();
+  });
+  // Holiday jingle bells (December; revert after New Year). The video has no
+  // src until the bell is clicked, then plays once over the banner.
+  const bell = document.querySelector(".k3-bell");
+  let video = null;
+  const stopVideo = () => {
+    if (!video) return;
+    video.pause();
+    video.parentElement.classList.remove("playing");
+  };
+  if (bell && document.querySelector(".k3-banner")) {
+    bell.addEventListener("click", () => {
+      if (video && !video.paused) return stopVideo();
+      if (!video) {
+        // Created on the first click so the page ships no <video> before then.
+        const banner = document.querySelector(".k3-banner");
+        video = banner.appendChild(document.createElement("video"));
+        video.className = "k3-banner-video";
+        video.preload = "none";
+        video.playsInline = true;
+        video.setAttribute("aria-hidden", "true");
+        video.addEventListener("playing", () => banner.classList.add("playing"));
+        video.addEventListener("ended", stopVideo);
+      }
+      const size = matchMedia("(max-width: 760px)").matches ? "mobile" : "desktop";
+      video.src = "hero-banner-xmas-" + size + ".mp4";
+      video.muted = false;
+      video.play().catch(stopVideo);
+    });
+  }
+  const syncHoliday = () => {
+    syncSnow();
+    if (root.dataset.snow !== "on") stopVideo();
+  };
+  still.addEventListener("change", syncHoliday);
+  syncHoliday();
+
+  // The perched Buddy Bot's Santa hat follows its sit loop, which bobs the
+  // head down by 0, 1, 2, 2 px over its four frames.
+  const hero = document.getElementById("hero-sprite");
+  const hat = hero?.parentElement.querySelector(".k3-santa");
+  if (hat) {
+    const follow = () => {
+      const frame = Number(hero.getAttribute("src").match(/sit-(\d)/)?.[1] ?? 0);
+      const bob = "0 " + ([0, 1, 2, 2][frame] ?? 0) + "px";
+      hat.style.translate = bob;
+    };
+    new MutationObserver(follow).observe(hero, { attributeFilter: ["src"] });
+    follow();
+  }
   // Sticky bars and scroll margins sit under the upper bar at --site-nav-h.
   // On a phone the bar grows to hold the wrapped toggles, and Retro's toggles
   // are shorter than Modern's, so follow the bar's measured height.

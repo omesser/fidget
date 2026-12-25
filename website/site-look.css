@@ -108,8 +108,60 @@ code, pre { font-family: var(--mono); }
 :root[data-era="retro"] .k3-seg button[aria-pressed="true"] { background: var(--cap); color: var(--cap-ink); }
 :root[data-era="retro"] code { background: var(--paper-2); color: var(--ink); border: 0; box-shadow: inset 1px 1px 0 var(--bv-sh), inset -1px -1px 0 var(--bv-hi); }
 
-@media (max-width: 760px) {
-  .site-nav .k3-toggles { width: 100%; justify-content: center; }
+@media (max-width: 1040px) {
+  .site-nav .k3-toggles { width: 100%; justify-content: center; flex-wrap: wrap; }
   .site-shell { margin: 1rem auto 3rem; padding: 0 .65rem; }
   .site-page-body { padding: 1rem .9rem 1.4rem; }
 }
+/* Holiday: tighter pill padding keeps the three toggles on one row down to 360px. */
+@media (max-width: 420px) {
+  .k3-seg button { padding-left: 6px; padding-right: 6px; }
+}
+
+/* Holiday snow (December; revert after New Year). The layer sits at z-index -1
+   with the wallpaper, after it in tree order, so it paints over the wallpaper
+   and behind every window. Off when <html data-snow="off">. */
+.k3-snow { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; opacity: .9; }
+/* Each flake is a tiny element moved only by transform, so the fall never
+   repaints the full viewport (that cost headless CI Chrome about 40% of its frames). */
+.k3-snow > i { position: absolute; top: -8px; border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 55%, rgba(70, 90, 140, .35) 75%, transparent 100%);
+  animation: k3-snowfall linear infinite; }
+@keyframes k3-snowfall { to { transform: translate3d(var(--dx), calc(100vh + 16px), 0); } }
+:root[data-snow="off"] .k3-snow { display: none; }
+@media (prefers-reduced-motion: reduce) { .k3-snow { display: none; } }
+.k3-seg[hidden] { display: none; }
+
+/* Holiday top bar (December; revert after New Year). Festive backgrounds,
+   the Santa Buddy Bot icon, and the jingle bell show only while snow is on. */
+:root[data-snow="on"] .site-nav {
+  background-color: var(--nav-bg) !important;
+  background-image: image-set(url("nav-xmas/modern-light.webp") type("image/webp"), url("nav-xmas/modern-light.jpg") type("image/jpeg")) !important;
+  background-size: cover !important;
+  background-position: center !important;
+  background-repeat: no-repeat !important;
+}
+:root[data-snow="on"][data-theme="dark"] .site-nav {
+  background-image: image-set(url("nav-xmas/modern-dark.webp") type("image/webp"), url("nav-xmas/modern-dark.jpg") type("image/jpeg")) !important;
+}
+:root[data-snow="on"][data-era="retro"] .site-nav {
+  background-image: image-set(url("nav-xmas/retro-light.webp") type("image/webp"), url("nav-xmas/retro-light.jpg") type("image/jpeg")) !important;
+  image-rendering: pixelated;
+}
+:root[data-snow="on"][data-era="retro"][data-theme="dark"] .site-nav {
+  background-image: image-set(url("nav-xmas/retro-dark.webp") type("image/webp"), url("nav-xmas/retro-dark.jpg") type("image/jpeg")) !important;
+}
+
+.k3-bell { display: none; position: relative; isolation: isolate; flex: none; width: 30px; height: 30px; padding: 0;
+  border: 0; border-radius: 50%; background: rgba(255, 248, 230, .72); font-size: 16px; line-height: 30px; cursor: pointer; }
+:root[data-snow="on"] body:has(.hero-banner) .k3-bell { display: block; }
+.k3-bell::before { content: ""; position: absolute; inset: -5px; border-radius: 50%; z-index: -1; pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 214, 90, .95) 0 42%, rgba(255, 170, 40, .45) 62%, transparent 74%);
+  animation: k3-bell-glow 1.8s ease-in-out infinite; }
+@keyframes k3-bell-glow {
+  0%, 100% { opacity: .35; transform: scale(.82); }
+  50% { opacity: 1; transform: scale(1.18); }
+}
+:root[data-theme="dark"] .k3-bell { background: rgba(40, 28, 12, .55); }
+:root[data-era="retro"] .k3-bell, :root[data-era="retro"] .k3-bell::before { border-radius: 0; }
+@media (prefers-reduced-motion: reduce) { .k3-bell::before { animation: none; } }
