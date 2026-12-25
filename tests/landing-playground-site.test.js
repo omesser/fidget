@@ -21,6 +21,20 @@ const helpers = `
   const errors = [];
   window.addEventListener("error", (e) => errors.push(e.message));
   const frame = () => new Promise(requestAnimationFrame);
+  // The page stamps each drag sample with performance.now() as its handler runs,
+  // and a release reads only the last velocityWindowMs (60 ms) of them. Moves
+  // the test spaces by frames, or a batched touch flick the browser delivers
+  // late, can stretch past that on a busy runner, and the throw lands as a drop.
+  // While a throw is under way, that clock moves only with the drag: 10 ms per
+  // pointermove or pointerup, until the pointerup has been handled.
+  const realNow = performance.now.bind(performance);
+  let dragNow = null;
+  performance.now = () => dragNow ?? realNow();
+  const paceThrow = () => { dragNow = realNow(); };
+  const advanceDrag = () => { if (dragNow !== null) dragNow += 10; };
+  addEventListener("pointermove", advanceDrag, true);
+  addEventListener("pointerup", advanceDrag, true);
+  addEventListener("pointerup", () => { dragNow = null; });
   const cueIn = (layer, name) => new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error("no " + name + " cue")), 3000);
     new MutationObserver((_, observer) => {
@@ -79,7 +93,8 @@ const probe = `
       const press = () => { const box = sprite.getBoundingClientRect(); x = box.left + box.width / 2; y = box.top + box.height / 2; fire("pointerdown"); };
 
       press();
-      for (const [dx, dy] of [[-10, 0], [-40, 0], [-40, 0], [-40, 0]]) { await frame(); x += dx; y += dy; fire("pointermove"); }
+      paceThrow();
+      for (const [dx, dy] of [[-10, 0], [-40, 0], [-40, 0], [-40, 0]]) { x += dx; y += dy; fire("pointermove"); }
       const hard = cueIn(layer, ".cue-puff.hard");
       fire("pointerup");
       await hard;
@@ -395,6 +410,7 @@ const touches = `
       const grabbed = once(sprite, "pointerdown");
       finger("touchStart", [x, y]);
       await grabbed;
+      paceThrow();
       // The moves and the lift go as one batch: spaced out by page round trips on
       // a busy runner, they span more than velocityWindowMs and read as a drop.
       const flick = [10, 40, 40, 40].map((dx) => ({ type: "touchMove", points: [{ x: (x += toward * dx), y }] }));
