@@ -57,6 +57,7 @@ const probe = [
   "            merryLabel: merry?.querySelector(\".k3-merry-text\")?.getAttribute(\"aria-label\") ?? null,",
   "            merryBelowFooter: merry !== null && Boolean(footer.compareDocumentPosition(merry) & Node.DOCUMENT_POSITION_FOLLOWING),",
   "            merryInside: merry !== null && [...merry.querySelectorAll(\"svg\")].every((el) => box(el).left >= 0 && box(el).right <= root.clientWidth),",
+  "            pillInside: box(button).left >= 0 && box(button).right <= root.clientWidth,",
   "            bellShown: shown(bell),",
   "            bellInNav: bell !== null && document.querySelector(\".site-nav\").contains(bell),",
   "            bellNextToIcon: (() => {",
@@ -181,10 +182,11 @@ test("the Santa hat sits on the perched hero only, not on the character picker",
   assert.deepEqual([fresh.hats, fresh.hatOnHero, fresh.hatsInPicker], [1, true, 0]);
 });
 
-for (const width of [800, 360, 320]) {
+for (const width of [901, 800, 360, 320]) {
   test(`at ${width}px the Snow pill fits the upper bar without sideways scroll`, { skip: chromeSkip }, async () => {
     const [fresh] = await visit("no-preference", width);
     assert.equal(fresh.pillShown, true);
+    assert.equal(fresh.pillInside, true, `the Snow pill is clipped at ${width}px`);
     assert.equal(fresh.scroll, 0, `the page scrolls sideways at ${width}px`);
   });
 }
