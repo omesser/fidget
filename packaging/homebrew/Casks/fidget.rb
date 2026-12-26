@@ -2,8 +2,8 @@
 # version, sha256, url, app, quit, zap, caveat, and livecheck stanzas from
 # one Release disk image; livecheck follows GitHub's latest Release.
 cask "fidget" do
-  version "0.11.1"
-  sha256 "bb0dfea044cf84e17d34dfed6c692b8a55bf9e0c9384e0d946e5b927f0cfa9ab"
+  version "0.11.2"
+  sha256 "6beda5ad58f7aa2c5e11aadfad0de16b9f4c1159c50d6cdb018a5a5d90921eea"
 
   url "https://github.com/omesser/fidget/releases/download/v#{version}/Fidget_#{version}_aarch64.dmg"
   name "Fidget"
