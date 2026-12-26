@@ -1289,7 +1289,7 @@ dependencies = [
 
 [[package]]
 name = "fidget"
-version = "0.11.1"
+version = "0.11.2"
 dependencies = [
  "agent-client-protocol",
  "ashpd",
@@ -1338,7 +1338,7 @@ dependencies = [
 
 [[package]]
 name = "fidget-core"
-version = "0.11.1"
+version = "0.11.2"
 dependencies = [
  "dirs 7.0.0",
  "jiff 1.1.1",
@@ -1352,7 +1352,7 @@ dependencies = [
 
 [[package]]
 name = "fidget-mcp-server"
-version = "0.11.1"
+version = "0.11.2"
 dependencies = [
  "serde_json",
  "ureq",
@@ -1360,7 +1360,7 @@ dependencies = [
 
 [[package]]
 name = "fidget-verify"
-version = "0.11.1"
+version = "0.11.2"
 dependencies = [
  "clap",
  "fidget-core",
