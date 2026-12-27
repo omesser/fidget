@@ -742,5 +742,55 @@ test("the playground reads as Oded asked: its title and gestures, two windows th
   const at = titles.indexOf("Live Playground");
   // Packaged Fidgets moved up into the hero's picker (#2386).
   assert.deepEqual(titles.slice(at, at + 4),
-    ["Live Playground", "Talks to the agent you already use", "Give it your own twist", "How it works"]);
+    ["Live Playground", "What it does", "Talks to the agent you already use", "Give it your own twist"]);
 });
+
+// Oded asked for the Live Playground above "What it does" on desktop and mobile.
+const orderProbe = `
+<script>
+  const look = new URLSearchParams(location.search);
+  if (look.has("era")) localStorage.setItem("fidget.era", look.get("era"));
+  if (look.has("theme")) localStorage.setItem("fidget.theme", look.get("theme"));
+  window.addEventListener("load", () => {
+    console.log("__PROBE_READY__");
+    const root = document.documentElement;
+    const top = (id) => document.getElementById(id).getBoundingClientRect().top + scrollY;
+    const bottom = (id) => document.getElementById(id).getBoundingClientRect().bottom + scrollY;
+    console.log("__PROBE_RESULT__" + JSON.stringify({ era: root.dataset.era, theme: root.dataset.theme,
+      width: innerWidth, heroBottom: bottom("characters"), playTop: top("play"), playBottom: bottom("play"),
+      featuresTop: top("features"), harnessesTop: top("harnesses") }));
+  });
+</script>`;
+
+async function orderAt(width, era, theme) {
+  const cdp = launchWithPipe(chromePath, [
+    "--headless=new", "--disable-gpu", "--no-sandbox", "--disable-dev-shm-usage", "--mute-audio",
+    "--allow-file-access-from-files", "--window-size=1280,900",
+  ]);
+  try {
+    const { sessionId, navigate, blockURLs } = await createPageTarget(cdp);
+    await blockURLs(["http://*", "https://*"]);
+    await cdp.send("Emulation.setDeviceMetricsOverride",
+      { width, height: width < 500 ? 844 : 900, deviceScaleFactor: 1, mobile: width < 500 }, sessionId);
+    const url = pathToFileURL(join(site, "probe-order.html"));
+    url.search = `era=${era}&theme=${theme}`;
+    return await captureConsoleLog(cdp, sessionId, "__PROBE_RESULT__", PROBE_MS, () => navigate(url.href));
+  } finally {
+    await cleanupChrome(cdp);
+  }
+}
+
+for (const width of [1280, 390, 320]) {
+  test(`at ${width}px the Live Playground renders above "What it does" in every look`, { skip: chromeSkip }, async () => {
+    writeFileSync(join(site, "probe-order.html"),
+      readFileSync(join(site, "index.html"), "utf8").replace("<head>", `<head>${orderProbe}`));
+    for (const era of ["modern", "retro"]) for (const theme of ["light", "dark"]) {
+      const got = await orderAt(width, era, theme);
+      const where = `${era} ${theme} at ${width}px`;
+      assert.deepEqual([got.era, got.theme, got.width], [era, theme, width], `${where}: the look or viewport did not apply`);
+      assert.ok(got.heroBottom <= got.playTop, `${where}: the playground is not below the hero`);
+      assert.ok(got.playBottom <= got.featuresTop, `${where}: the playground is not above "What it does"`);
+      assert.ok(got.featuresTop < got.harnessesTop, `${where}: "What it does" is not above the harnesses`);
+    }
+  });
+}
