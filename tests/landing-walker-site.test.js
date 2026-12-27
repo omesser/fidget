@@ -179,7 +179,13 @@ const probe = `
       const stage = document.querySelector(".stage");
       // A reader's slow scroll past the hero, a step a frame, from 200px short of its end.
       window.scrollTo(0, scrollY + stage.getBoundingClientRect().bottom - 200);
-      for (let i = 0, past = 0; i < 200 && past < 90; i++) {
+      // The playground now follows the hero, so the scroll stops short of its desk
+      // taking the Character, as "What it does" kept it before.
+      const deskShare = () => {
+        const box = desk.getBoundingClientRect();
+        return Math.max(0, Math.min(box.bottom, innerHeight) - Math.max(box.top, 0)) / box.height;
+      };
+      for (let i = 0, past = 0; i < 200 && past < 90 && deskShare() < 0.5; i++) {
         window.scrollBy(0, 4);
         if (stage.getBoundingClientRect().bottom < 0) past++;
         await frame();

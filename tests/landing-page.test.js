@@ -224,11 +224,11 @@ test("the root carries a description and an Open Graph image the site publishes"
 test("every section on the root has its own stable anchor", () => {
   const page = published(PAGE);
   const sections = [...page.matchAll(/<section\b[^>]*>/g)].map((m) => m[0].match(/ id="([^"]*)"/)?.[1]);
-  assert.deepEqual(sections, ["features", "play", "harnesses", "twist", "how-it-works",
+  assert.deepEqual(sections, ["play", "features", "harnesses", "twist", "how-it-works",
     "same-moment", "your-own", "faq"]);
   const picker = page.indexOf('<div class="k3-picker" id="characters"');
-  assert.ok(picker > page.indexOf("<h1>") && picker < page.indexOf('<section id="features">'),
-    "#characters is the hero's picker, above the features");
+  assert.ok(picker > page.indexOf("<h1>") && picker < page.indexOf('<section id="play">'),
+    "#characters is the hero's picker, above the playground");
 });
 
 // The asset names carry the version, so each button finds its asset by suffix
