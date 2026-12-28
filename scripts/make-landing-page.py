@@ -1227,9 +1227,9 @@ def self_check():
         assert "<span>Solo</span>" in page
         faq = re.search(r'<section id="faq">(.*?)</section>', page, re.S)
         assert faq and faq.group(1).count("<details><summary>") == len(words["faq"]), \
-            "the Questions section lost a README question"
+            "the FAQ section lost a README question"
         assert page.index('id="faq"') > page.index('id="your-own"') \
-            and page.index('id="faq"') < page.index("<footer>"), "the Questions section is not above the footer"
+            and page.index('id="faq"') < page.index("<footer>"), "the FAQ section is not above the footer"
         page = render(readme, scratch, rust, shell, release)
         assert '<p class="download-label" id="download-label">Download for</p>' in page, \
             "the Download for label lacks an id"
