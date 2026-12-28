@@ -296,24 +296,27 @@ const batched = (from) => `
         held.set(observer, { callback, entries: [...(held.get(observer)?.entries ?? []), ...entries] });
       }, options);
     }
+    // In sight before its first report, so that report is its arrival.
+    observe(target) {
+      if (target.matches("${from}")) target.scrollIntoView({ block: "center" });
+      super.observe(target);
+    }
   };
-  const reports = (id) => [...held.values()].map(({ entries }) => entries)
-    .find(([entry]) => entry.target.matches(id))?.map((entry) => entry.isIntersecting) ?? [];
-  document.addEventListener("DOMContentLoaded", () => {
-    document.querySelector("${from}").scrollIntoView({ block: "center" });
-  });
+  const batches = () => [...held.values()].map(({ entries }) => entries)
+    .filter(([entry]) => entry.target.matches("${from}")).map((entries) => entries.map((entry) => entry.isIntersecting));
+  const reported = (inSight) => batches().length > 0 && batches().every((batch) => batch.at(-1) === inSight);
   window.addEventListener("load", async () => {
     console.log("__PROBE_READY__");
     try {
       const at = document.getElementById("fidget-at");
-      await until("the first report", () => reports("${from}").length === 1, 2000);
+      await until("its arrival", () => reported(true), 2000);
       document.getElementById("features").scrollIntoView({ block: "start" });
-      await until("the report after the scroll", () => reports("${from}").length > 1, 2000);
-      const batch = reports("${from}");
+      await until("the scroll past it", () => reported(false), 2000);
+      const arrivedFirst = batches().every(([first]) => first);
       holding = false;
       for (const [observer, { callback, entries }] of held) callback(entries, observer);
       await until("the walk onto the page", () => !at.hidden, 2000);
-      done({ seen: [batch[0], batch.at(-1)] });
+      done({ arrivedFirst });
     } catch (err) {
       done({ errors: [...errors, String(err)] });
     }
@@ -602,7 +605,7 @@ for (const [name, from, viewport] of [["the hero's stage", ".stage", null], ["th
   ["a phone's downloads", "#get", { width: 390, height: 844 }]]) {
   test(`a scroll past ${name} reported in one batch with its arrival still lets the page character walk on`, { skip: chromeSkip }, async () => {
     const result = await play(batched(from), [], viewport);
-    assert.deepEqual(result, { errors: [], seen: [true, false] });
+    assert.deepEqual(result, { errors: [], arrivedFirst: true });
   });
 }
 
