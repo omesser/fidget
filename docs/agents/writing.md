@@ -156,6 +156,7 @@ Sign once, at the end of the body. Owner text stays unsigned. If an agent edits
 a body the owner wrote, leave it unsigned and explain the edit in a signed
 comment.
 
-## A Soft+Hard review gate is a signed comment
+## A code review has its own format
 
-`docs/agents/soft-hard-review.md` holds the format for a merge gate.
+`docs/agents/code-review.md` holds the verdict an agent posts when it reviews
+a pull request.
