@@ -106,8 +106,8 @@ const scaleProbe = `
     const options = [...stage.querySelectorAll("[role=option]")];
     const steps = [];
     for (let i = 0; i < options.length; i++) {
-      // Past the picker's slide and fade.
-      await new Promise((done) => setTimeout(done, 450));
+      // End the slide and fade instead of timing them: a slow runner outlasts any wait.
+      for (const transition of stage.getAnimations({ subtree: true })) transition.finish();
       const sprites = options.map((o) => {
         const img = o.querySelector("img");
         const box = img.getBoundingClientRect();
