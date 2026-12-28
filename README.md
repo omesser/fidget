@@ -16,8 +16,6 @@
 
 Fidget is a small pet that lives on your desktop. It walks along the edges, perches on windows, wanders off, and reacts to what you do. Each character has its own personality, governing its behavior and speech. Pick it up, throw it, poke it or chat with it. You can connect it to the AI agent you already use, like Claude Code or Codex, and your Fidget transforms into a virtual assistant - it can do anything that an AI agent can!
 
-Every character has its own personality and habits, and a life of its own.
-
 The AI part is optional. Without it, your pet still walks, naps, and plays. With it, your pet comes to life: it talks with you, gets to know you, notices what you're working on, and does real work on your machine through your agent. It never reads window titles or app names without your permission, and it [never takes screenshots](#computer-use).
 
 https://github.com/user-attachments/assets/da8ab992-de5e-4d1e-89ab-95b5a6ec9fc5
