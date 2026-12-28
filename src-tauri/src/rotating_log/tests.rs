@@ -207,3 +207,40 @@ fn a_log_that_cannot_open_leaves_the_other_log_writing() {
         .unwrap()
         .contains("still logging"));
 }
+
+#[test]
+fn the_first_failure_is_reported() {
+    let mut last = None;
+
+    assert!(admit(&mut last, 1_000));
+    assert_eq!(last, Some(1_000));
+}
+
+#[test]
+fn failures_inside_the_interval_are_not_reported_and_keep_its_start() {
+    let mut last = Some(1_000);
+
+    assert!(!admit(&mut last, 1_000));
+    assert!(!admit(&mut last, 1_000 + REPORT_INTERVAL_SECS - 1));
+    assert_eq!(
+        last,
+        Some(1_000),
+        "a silent failure does not push the next report out"
+    );
+}
+
+#[test]
+fn a_failure_one_interval_on_is_reported_and_starts_the_next() {
+    let mut last = Some(1_000);
+
+    assert!(admit(&mut last, 1_000 + REPORT_INTERVAL_SECS));
+    assert_eq!(last, Some(1_000 + REPORT_INTERVAL_SECS));
+}
+
+/// A clock stepped backwards must not report every failure until it catches up.
+#[test]
+fn a_clock_that_went_backwards_stays_inside_the_interval() {
+    let mut last = Some(1_000);
+
+    assert!(!admit(&mut last, 10));
+}
