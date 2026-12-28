@@ -283,6 +283,43 @@ const midway = `
   });
 </script>`;
 
+// A busy page hands an observer several reports in one call, oldest first. Every
+// report is held here until the scroll's own is in, so each call is such a batch.
+const batched = (from) => `
+<script>${helpers}
+  const held = new Map();
+  let holding = true;
+  window.IntersectionObserver = class extends IntersectionObserver {
+    constructor(callback, options) {
+      super((entries, observer) => {
+        if (!holding) return callback(entries, observer);
+        held.set(observer, { callback, entries: [...(held.get(observer)?.entries ?? []), ...entries] });
+      }, options);
+    }
+  };
+  const reports = (id) => [...held.values()].map(({ entries }) => entries)
+    .find(([entry]) => entry.target.matches(id))?.map((entry) => entry.isIntersecting) ?? [];
+  document.addEventListener("DOMContentLoaded", () => {
+    document.querySelector("${from}").scrollIntoView({ block: "center" });
+  });
+  window.addEventListener("load", async () => {
+    console.log("__PROBE_READY__");
+    try {
+      const at = document.getElementById("fidget-at");
+      await until("the first report", () => reports("${from}").length === 1, 2000);
+      document.getElementById("features").scrollIntoView({ block: "start" });
+      await until("the report after the scroll", () => reports("${from}").length > 1, 2000);
+      const batch = reports("${from}");
+      holding = false;
+      for (const [observer, { callback, entries }] of held) callback(entries, observer);
+      await until("the walk onto the page", () => !at.hidden, 2000);
+      done({ seen: [batch[0], batch.at(-1)] });
+    } catch (err) {
+      done({ errors: [...errors, String(err)] });
+    }
+  });
+</script>`;
+
 // The twist section shows a Character of its own, so the page's sinks away
 // once the section fills most of the screen and walks back once it is gone.
 const twist = `
@@ -561,6 +598,14 @@ test("a page loaded with the desk partly in sight counts it out of view, so the 
   assert.deepEqual(result, { errors: [], first: result.first, stageGone: true });
 });
 
+for (const [name, from, viewport] of [["the hero's stage", ".stage", null], ["the playground", "#play-desk", null],
+  ["a phone's downloads", "#get", { width: 390, height: 844 }]]) {
+  test(`a scroll past ${name} reported in one batch with its arrival still lets the page character walk on`, { skip: chromeSkip }, async () => {
+    const result = await play(batched(from), [], viewport);
+    assert.deepEqual(result, { errors: [], seen: [true, false] });
+  });
+}
+
 test("Hide moves focus to Bring back, and Bring back to the sprite's Hide, or to the page when it cannot walk on", { skip: chromeSkip }, async () => {
   const result = await play(keys);
   assert.deepEqual(result, { errors: [], hid: "fidget-back", returned: "fidget-hide", heldOff: { focused: "BODY", away: true },
@@ -589,6 +634,7 @@ for (const [name, viewport, taller] of [["a desktop", null, false], ["a phone", 
   ["a landscape phone", { width: 915, height: 412 }, true]]) {
   test(`on ${name} the page character leaves while the twist section fills most of the screen, and comes back after`, { skip: chromeSkip }, async () => {
     const result = await play(twist, [], viewport);
+    assert.deepEqual(result.errors, [], "the page threw nothing");
     assert.equal(result.taller, taller, `the section is ${taller ? "" : "not "}taller than the screen / 0.6`);
     assert.deepEqual(result, { errors: [], sliverKept: true, taller, left: true, back: true });
   });
