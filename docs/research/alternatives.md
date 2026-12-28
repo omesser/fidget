@@ -68,7 +68,7 @@ CONTEXT.md vocabulary. fidget column is honest about what is and is not built.
 
 | Capability | fidget | Desktop Mate | VPet | Shimeji-ee | Desktop Pet | OpenPets | MateEngine |
 |---|---|---|---|---|---|---|---|
-| macOS | ✅ | ✅ (beta, June 2026) | ❌ | ✅ (patched forks) | ✅ (10.15+) | ✅ (arm64/x64) | ~ (PR #551 open) |
+| macOS | ✅ | ✅ (beta, June 2026) | ❌ | ✅ (patched forks) | ✅ (10.15+) | ✅ (arm64/x64) | ❌ official (~ unofficial port) |
 | Windows | ✅ (NSIS; some platform cells stub/degraded) | ✅ | ✅ | ✅ | ✅ (10/11) | ✅ (signed) | ✅ (11) |
 | Linux | ✅ (X11), ~ (Wayland) | ❌ | ❌ | ✅ (community forks) | ❌ | ✅ (AppImage, Wayland issues) | ❌ official (~unofficial port) |
 
@@ -105,7 +105,7 @@ Desktop pets use AI differently than fidget's personality-driven idle Director:
 
 - **MateEngine**: Built-in QWEN 2.5 1.5b LLM. Steam page ([3625270](https://store.steampowered.com/app/3625270/MateEngine/)) CHATTING section: "You can chat with your pet anytime! Just note that it's a small, local AI with simple messages." README comparison table: AI Chat ✅. Steam-exclusive event-based "cute messages" on drag/dance/sit = interaction-triggered responses, not idle personality Director (unknown if those messages are LLM-generated or canned, vendor does not specify).
 
-**Related projects** (not in the six-alternative comparison): **AI Desktop Pet** ([Steam 4227700](https://store.steampowered.com/app/4227700/AI_Desktop_Pet/)) is a **different product** targeting long-term RP/VN companion use case (wholly out of scope for fidget). It has many capabilities fidget does not: persona cards, world books, VN mode, voice clone, screen vision, idle-started conversations, Workshop cards. Built-in local LLM, GGUF import, plus optional ~30 cloud provider accounts. Phase Pal ([Steam 3655450](https://store.steampowered.com/app/3655450/Phase_Pal/)) AIGC disclosure = "real-time chatbot within a floating interface… guided by customizable prompts"; Pal Engine ([Steam 3868880](https://store.steampowered.com/app/3868880/Pal_Engine/)) = "The AI model is an agentic assistant" with personality+memory for chat, plus separate ambient animation behavior layer. Same pattern: chat assistant wearing a mascot overlay.
+**Related projects** (not in the six-alternative comparison): **VRM Mate** ([Steam 4258170](https://store.steampowered.com/app/4258170/VRM_Mate/)) is a separate desktop mascot app from infiniteloop, the Desktop Mate developer, released in late December 2026. It puts VRM models from VRoid Hub on the desktop. The store page says the character sits on windows and reacts to the mouse, pats, and pokes. A VRoid Hub account is required. **AI Desktop Pet** ([Steam 4227700](https://store.steampowered.com/app/4227700/AI_Desktop_Pet/)) is a **different product** targeting long-term RP/VN companion use case (wholly out of scope for fidget). It has many capabilities fidget does not: persona cards, world books, VN mode, voice clone, screen vision, idle-started conversations, Workshop cards. Built-in local LLM, GGUF import, plus optional ~30 cloud provider accounts. Phase Pal ([Steam 3655450](https://store.steampowered.com/app/3655450/Phase_Pal/)) AIGC disclosure = "real-time chatbot within a floating interface… guided by customizable prompts"; Pal Engine ([Steam 3868880](https://store.steampowered.com/app/3868880/Pal_Engine/)) = "The AI model is an agentic assistant" with personality+memory for chat, plus separate ambient animation behavior layer. Same pattern: chat assistant wearing a mascot overlay.
 
 **fidget's difference**: Authored `personality.txt` (who they are, fixations, sample lines) drives Director that picks idle Behaviors + spoken lines non-deterministically, in-character. The Character talks while living on your windows (idle personality-driven speech is the primary differentiator), plus a Summon chat surface for direct interaction. Not a chat-first app — the idle AI is the product center.
 
@@ -363,6 +363,8 @@ reviews, 97% positive, Overwhelmingly Positive (2026-09-28).
 ([Steam](https://store.steampowered.com/app/3625270/MateEngine/);
 [GitHub](https://github.com/shinyflvre/Mate-Engine))
 
+As of December 22, 2026, the GitHub README says source updates on that repository stop after one final update (Version X4.2). The repository stays public as an archive, and the free legacy build stays available. Later updates go to the Steam version, which the README calls MateEngine 2. Steam shipped MateEngine 2 (x5.0) on December 24, 2026.
+
 **Verified present.** Overlay (always-on-top). Click-through. Window sitting
 (sits on window top edges, similar to fidget Perches). Taskbar sitting. Idle
 animations. Drag animations. Dance to music. Custom VRM avatar support (user's
@@ -379,7 +381,7 @@ table. No hide rules (fullscreen auto-hide, hotkey, Boss mode). No capture
 exclusion. No agent integrations beyond built-in AI (no MCP, no Harness attach,
 no BYO model key — AI is local QWEN). No Memory system. No BYO OpenAI/Anthropic
 key (uses local LLM). No required animation set (VRM rigged models, not sprite
-sequences). **macOS:** ~ (PR #551 open as of May 2026, experimental). **Linux:**
+sequences). **macOS:** ❌ official ([PR #551](https://github.com/shinyflvre/Mate-Engine/pull/551), "feat: add macOS support", closed without merge on 2026-12-23; the maintainer said the Legacy branch is not maintained). An unofficial macOS port exists ([CJackHwang/Mate-Engine-Mac-X](https://github.com/CJackHwang/Mate-Engine-Mac-X)), and the MateEngine README links it. **Linux:**
 ❌ official (issue #85 closed wontfix, "does not make sense" due to .NET/audio
 library incompatibilities); unofficial Linux port exists
 ([Marksonthegamer/Mate-Engine-Linux-Port](https://github.com/Marksonthegamer/Mate-Engine-Linux-Port),
@@ -392,7 +394,7 @@ versions." VaporLens Desktop Mate sentiment: 22% recommend MateEngine; "fair and
 reasonable" pricing vs Desktop Mate's "high DLC prices." Steam reviews: "just
 buy mate engine" in Desktop Mate negative cluster.
 
-**Onboarding reality.** Windows 11 only official. macOS experimental (PR open).
+**Onboarding reality.** Windows 11 only official. macOS is an unofficial port.
 Linux unofficial port requires X11, has Wayland issues.
 
 **Differences.** MateEngine is the user-owned VRM/Workshop answer to Desktop
@@ -521,8 +523,7 @@ package-authored.
 
 - **✅** = present in running app / cited source (Steam page, GitHub README,
   review/issue citation, vendor homepage).
-- **~** = documented not shipped (MateEngine
-  macOS PR #551 open) OR partial (Shimeji-ee/OpenPets physics kind: gravity but
+- **~** = documented not shipped (fidget Linux on Wayland) OR partial (Shimeji-ee/OpenPets physics kind: gravity but
   not ballistic Perch riding) OR unverified (no named fidget Harness row
   is in that state today; codex verified #623, pi verified ACP #628, grok verified
   #587, cursor-agent verified #762, goose verified #971, copilot verified #1017,
@@ -576,5 +577,7 @@ as of September 28, 2026), OpenPets documentation
 [docs/agent-integrations.md](https://github.com/OpenPetsHQ/openpets/blob/main/docs/agent-integrations.md)),
 MateEngine unofficial Linux port
 ([Marksonthegamer/Mate-Engine-Linux-Port](https://github.com/Marksonthegamer/Mate-Engine-Linux-Port)
-269 stars, issue #85 wontfix), Steam review sentiment (GameBrain, VaporLens
+269 stars, issue #85 wontfix), MateEngine unofficial macOS port
+([CJackHwang/Mate-Engine-Mac-X](https://github.com/CJackHwang/Mate-Engine-Mac-X)),
+MateEngine [PR #551](https://github.com/shinyflvre/Mate-Engine/pull/551) closed without merge on 2026-12-23, Steam review sentiment (GameBrain, VaporLens
 analysis), and third-party coverage. No fabricated features.
