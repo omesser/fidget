@@ -12,9 +12,9 @@
 
 </div>
 
-# Fidget is a desktop pet that keeps you company, and pitches in when you ask
+# Your desktop has a new tenant
 
-A little character that lives on your screen. It walks around, naps, and chats with you, and it can help with whatever you're working on. Pick it up, throw it, poke it, or talk to it. Connect the AI agent you already use, like Claude Code or Codex, and your pet can do anything that an AI agent can!
+Fidget is a small pet that lives on your desktop. It walks along the edges, perches on windows, wanders off, and reacts to what you do. Each character has its own personality, governing its behavior and speech. Pick it up, throw it, poke it or chat with it. You can connect it to the AI agent you already use, like Claude Code or Codex, and your Fidget transforms into a virtual assistant - it can do anything that an AI agent can!
 
 Every character has its own personality and habits, and a life of its own.
 

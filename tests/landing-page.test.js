@@ -396,18 +396,18 @@ function readmeQuestions(readme) {
   return [...faq.matchAll(/^### (.+)$/gm)].map((match) => match[1].trim());
 }
 
-test("the Questions section is the README FAQ as details rows just above the footer", () => {
+test("the FAQ section is the README FAQ as details rows just above the footer", () => {
   const page = published(PAGE);
   const questions = readmeQuestions(readFileSync(join(ROOT, "README.md"), "utf8"));
   assert.ok(questions.length >= 5 && questions.length <= 10, `the README FAQ asks ${questions.length} questions`);
 
   const section = page.match(/<section id="faq">([\s\S]*?)<\/section>/)?.[1];
   assert.ok(section, "the page has no section with id faq");
-  assert.match(section, /<h2>Questions<\/h2>/);
+  assert.match(section, /<h2>Frequently Asked Questions<\/h2>/);
   const rows = [...section.matchAll(/<details>\s*<summary>([^<]+)<\/summary>([\s\S]*?)<\/details>/g)];
   assert.deepEqual(rows.map((row) => row[1]), questions, "the rows are not the README questions in order");
   assert.ok(rows.every((row) => /<p>[^<]/.test(row[2])), "a question rendered with no answer");
-  assert.ok(!section.includes("<script"), "the Questions section needs a script");
+  assert.ok(!section.includes("<script"), "the FAQ section needs a script");
   assert.ok(section.includes('href="https://github.com/omesser/fidget#computer-use"'),
     "the screen answer lost its Computer Use link");
   assert.ok(section.includes('href="https://github.com/omesser/fidget#get-it"'),
@@ -416,7 +416,7 @@ test("the Questions section is the README FAQ as details rows just above the foo
   const after = page.slice(page.indexOf('<section id="faq">'));
   assert.ok(after.indexOf("</section>") < after.indexOf("<footer>")
     && !after.slice(after.indexOf("</section>") + 1, after.indexOf("<footer>")).includes("<section"),
-    "the Questions section is not the last one before the footer");
+    "the FAQ section is not the last one before the footer");
 });
 
 test("a README with no FAQ fails the build", () => {
