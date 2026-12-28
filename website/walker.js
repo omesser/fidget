@@ -223,12 +223,14 @@ export function mount(doc, data, { cue, bubble, play, still }) {
     const hero = narrow.matches ? view.downloads : view.stage;
     apply({ type: "view", play: view.play, blocked: hero || view.twist });
   };
+  // One observer call can carry several reports, oldest first. The downloads and
+  // the stage need only the last, which is where they are now.
   if (downloads) {
     // On screen, or anywhere below it, counts as not yet scrolled past: the
     // root reaches down past the page's end, so only scrolling past ends it,
     // however far one jump scrolls.
-    new IntersectionObserver(([entry]) => {
-      view.downloads = entry.isIntersecting;
+    new IntersectionObserver((entries) => {
+      view.downloads = entries.at(-1).isIntersecting;
       report();
     }, { rootMargin: "0px 0px 1000000px 0px" }).observe(downloads);
   }
@@ -240,8 +242,8 @@ export function mount(doc, data, { cue, bubble, play, still }) {
     report();
   });
   if (stage) {
-    new IntersectionObserver(([entry]) => {
-      view.stage = entry.isIntersecting;
+    new IntersectionObserver((entries) => {
+      view.stage = entries.at(-1).isIntersecting;
       report();
     }).observe(stage);
   }
@@ -249,8 +251,9 @@ export function mount(doc, data, { cue, bubble, play, still }) {
     // In once the rule says most shows, out only once none does, so a reader
     // resting at the edge does not bounce it. The first report decides either
     // way, as a reload can restore mid-section.
-    new IntersectionObserver(([entry]) => {
-      const next = most(entry) || (entry.isIntersecting && view[key] === true);
+    new IntersectionObserver((entries) => {
+      // Each report in turn: one with only part in sight keeps what the last one set.
+      const next = entries.reduce((was, entry) => most(entry) || (entry.isIntersecting && was === true), view[key]);
       if (next === view[key]) return;
       view[key] = next;
       report();
