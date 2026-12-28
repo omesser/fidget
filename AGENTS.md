@@ -71,3 +71,8 @@ Comments say why, not what, and earn their length. See `docs/agents/comments.md`
 
 Squash merges make the pull request title the only line that reaches `git log`.
 An agent signs every comment it writes on GitHub. See `docs/agents/writing.md`.
+
+## Reviewing a pull request
+
+Post the verdict as `## CLEARED` or `## Blocked`. Agents never merge. See
+`docs/agents/code-review.md`.
