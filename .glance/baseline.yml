@@ -3,8 +3,8 @@
 # Baselined findings still print as `baselined:` lines. Have a code owner review every change.
 findings:
   - id: "83b371a2"
-    category: piped_remote_shell
+    rule: piped_remote_shell
     reason: Vendored pstack make-bot-ui skill tells the user how to install Tailscale with its official install script. Reviewed as intended.
-  - id: "89e14e78"
-    category: exfiltration_instruction
+  - id: "87121172"
+    rule: data_exfiltration_instruction
     reason: Accepted risk in the vendored mattpocock prototype skill. A true positive at medium under ADR 0015 (an unclear destination); here "them" is the user, who is handed the prototype the skill built.
