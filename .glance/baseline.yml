@@ -8,3 +8,12 @@ findings:
   - id: "87121172"
     rule: data_exfiltration_instruction
     reason: Accepted risk in the vendored mattpocock prototype skill. A true positive at medium under ADR 0015 (an unclear destination); here "them" is the user, who is handed the prototype the skill built.
+  - id: "caf3359c"
+    rule: persistent_context_change_instruction
+    reason: Vendored pstack setup skill describes saving the user's pstack model choices to a dedicated rule file when the user runs /setup-pstack.
+  - id: "a598b574"
+    rule: persistent_context_change_instruction
+    reason: Vendored pstack setup skill writes only pstack model settings, after showing the user the choices and asking for confirmation.
+  - id: "8155ae25"
+    rule: persistent_context_change_instruction
+    reason: Vendored poteto-mode skill describes how the pstack model rule overrides default models; it only documents the existing configuration.
