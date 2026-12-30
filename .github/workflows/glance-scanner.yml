@@ -8,17 +8,12 @@ name: Glance Scanner
 on:
   workflow_dispatch:
     inputs:
-      scan_type:
-        description: What to scan
-        type: choice
-        options: [surfaces, analyze, both]
-        default: surfaces
       upload_sarif:
         description: Upload the results to GitHub code scanning as SARIF
         type: boolean
         default: false
       scanner_version:
-        description: glance-scanner npm version or dist-tag (latest, next, 3.0.0)
+        description: glance-scanner npm version or dist-tag (latest, next, 4.0.0)
         type: string
         required: false
         default: latest
@@ -32,17 +27,13 @@ concurrency:
 
 jobs:
   scan:
-    name: ${{ matrix.scan-type }}
+    name: surfaces
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: read
       # upload-sarif; permissions cannot depend on upload_sarif
       security-events: write
-    strategy:
-      fail-fast: false
-      matrix:
-        scan-type: ${{ fromJSON(inputs.scan_type == 'both' && '["surfaces", "analyze"]' || format('["{0}"]', inputs.scan_type)) }}
 
     steps:
       - name: Check out fidget
@@ -55,6 +46,5 @@ jobs:
         # upload_sarif, it uploads only a complete scan.
         uses: glance-labs/glance-scanner-action@v2.0.0
         with:
-          scan-type: ${{ matrix.scan-type }}
           upload-sarif: ${{ inputs.upload_sarif }}
           version: ${{ inputs.scanner_version }}

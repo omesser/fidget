@@ -83,13 +83,12 @@ The Secret Scanning workflow (`.github/workflows/secret-scanning.yml`) runs two 
 
 ## Glance Scanner
 
-The Glance Scanner workflow (`.github/workflows/glance-scanner.yml`) is dispatch-only and runs [`glance-labs/glance-scanner-action`](https://github.com/glance-labs/glance-scanner-action). Pick the fidget branch or tag in the Run workflow dialog, then set three inputs:
+The Glance Scanner workflow (`.github/workflows/glance-scanner.yml`) is dispatch-only and runs [`glance-labs/glance-scanner-action`](https://github.com/glance-labs/glance-scanner-action). It reads the agent surfaces: hooks, rules, skills and configs that an agent loads or runs. Pick the fidget branch or tag in the Run workflow dialog, then set two inputs:
 
-- `scan_type`: `surfaces` (default), `analyze`, or `both`. `surfaces` reads the agent surfaces: hooks, rules, skills and configs that an agent loads or runs. `analyze` reads the code with semgrep, `npm audit` and the scanner's malicious-package denylist. `both` runs the two as parallel jobs.
-- `upload_sarif`: off by default, so the readable report goes to the job log. When it's on, the action uploads a complete scan to GitHub code scanning under the scanner's own category, `glance-scanner/surfaces/` or `glance-scanner/analyze/`.
+- `upload_sarif`: off by default, so the readable report goes to the job log. When it's on, the action uploads a complete scan to GitHub code scanning under the scanner's own category, `glance-scanner/surfaces/`.
 - `scanner_version`: the glance-scanner npm version or dist-tag, `latest` by default.
 
-The job fails on high findings or an incomplete scan, under the scanner's default `balanced` policy. The workflow always holds `security-events: write`, because a permission cannot depend on an input. `.glance/allow.yml` lists the auto-run items we want; they show as `allowed:` lines in the readable report. `.glance/baseline.yml` lists reviewed surfaces findings we accept; they print as `baselined:` lines. `analyze` reads neither file.
+The job fails on high findings or an incomplete scan, under the scanner's default `balanced` policy. The workflow always holds `security-events: write`, because a permission cannot depend on an input. `.glance/allow.yml` lists the auto-run items we want; they show as `allowed:` lines in the readable report. `.glance/baseline.yml` lists reviewed surfaces findings we accept; they print as `baselined:` lines.
 
 ## Trace Variables
 
