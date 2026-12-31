@@ -1273,7 +1273,6 @@ pub(crate) fn publish_art(art: Vec<DrawnArt>, cursor_scale: f64) {
 /// A press the platform kept from every other window, at the point it began,
 /// in the cursor's pixels, and the Character it hit. The frame loop starts the
 /// grab or poke from it whatever its own hit-test says: nobody else will.
-#[cfg_attr(unix, allow(dead_code))]
 pub struct KeptPress {
     pub at: (i32, i32),
     pub on: std::sync::Arc<str>,
