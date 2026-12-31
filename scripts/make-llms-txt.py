@@ -5,8 +5,9 @@
     python3 scripts/make-llms-txt.py --self-check
 
 A Generated file under ADR-0011, in the llmstxt.org format. The Harness list and
-the FAQ are read from README.md, so they follow it. The rest is fixed copy whose
-claims must each be backed by a phrase in README.md, and whose links must each
+the FAQ, each answer's whole first paragraph, are read from README.md, so they
+follow it. The rest is fixed copy whose claims must each be a phrase both it and
+README.md say, and whose links must each
 resolve: a site page to a file in `<out>`, a repository link to a file and, with
 an anchor, to one of that file's headings. Words the public copy avoids, a
 version number or a count of characters fail the build.
@@ -39,14 +40,15 @@ HEADER = """# Fidget
 
 The AI part is optional. Without it, the pet still walks, naps, perches on windows, and reacts when you poke or throw it. With it, the pet chats in its character's voice and can do real work on your machine through your agent.
 
-Each character has its own sprites, animations, and personality, and you can edit one or make your own. Fidget connects to agents over the Agent Client Protocol (ACP). Supported agents, by command: {harnesses}.
+Each character has its own sprites, animations, and personality, and you can edit one or make your own. Fidget connects to agents over ACP. Supported agents, by command: {harnesses}.
 
 Fidget never takes screenshots or reads screen pixels. With your permission, it reads window titles and app names so its chatter fits what you are doing.
 """
 
-# What the header claims, each a phrase README.md must still say.
-CLAIMS = ("poke", "throw", "possess", "platform game", "macOS", "Windows", "Linux",
-          "never takes screenshots", "window titles and app names", "ACP", "walks, naps")
+# What the fixed copy claims, each a phrase both it and README.md must say.
+CLAIMS = ("poke", "throw", "possess", "like a platform", "macOS", "Windows", "Linux",
+          "never takes screenshots", "window titles and app names", "ACP", "walks, naps",
+          "Homebrew", "AppImage", "Pets Codex", "Shimeji Shop")
 
 BANNED = re.compile(
     r"keeps you company|\bhire\b|competitor|customer|pricing|revenue|monetiz"
@@ -98,22 +100,18 @@ def plain(markdown):
     return re.sub(r"[`*]", "", re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", markdown))
 
 
-def gist(paragraph):
-    """Leading sentences of a FAQ answer, enough to stand alone: "No." does not."""
-    taken = []
-    for sentence in re.split(r"(?<=[.!?])\s+", plain(paragraph).strip()):
-        taken.append(sentence)
-        if len(" ".join(taken).split()) >= 5:
-            break
-    return " ".join(taken)
-
-
+# A whole first paragraph: a cut answer reads as the opposite of the README,
+# as "never clicks or types" does without "the agent you attach can still".
 def faq_section(faq):
-    return ("FAQ", [(question, f"{README_URL}#{slug(question)}", gist(answer[0])) for question, answer in faq])
+    return ("FAQ", [(question, f"{README_URL}#{slug(question)}", plain(answer[0]).strip())
+                    for question, answer in faq])
 
 
-def render(readme):
-    for claim in CLAIMS:
+def render(readme, claims=CLAIMS):
+    fixed = (HEADER + "".join(about for _, links in SECTIONS for _, _, about in links)).lower()
+    for claim in claims:
+        if claim.lower() not in fixed:
+            raise Malformed(f"llms.txt no longer says {claim!r}, so CLAIMS checks nothing")
         if claim.lower() not in readme.lower():
             raise Malformed(f"README.md no longer says {claim!r}, which llms.txt claims")
     words = landing.read_readme(readme)
@@ -162,9 +160,10 @@ def self_check():
         return None
 
     assert slug("Do I need an AI account?") == "do-i-need-an-ai-account"
-    assert gist("No. Without one, it walks.") == "No. Without one, it walks."
-    assert "no longer says" in (fails(lambda: render(readme.replace("never takes screenshots", "x"))) or ""), \
-        "a README that dropped a claim built llms.txt"
+    assert "README.md no longer says" in (fails(lambda: render(readme.replace("never takes screenshots", "x")))
+                                          or ""), "a README that dropped a claim built llms.txt"
+    assert "llms.txt no longer says" in (fails(lambda: render(readme, CLAIMS + ("rubber chicken",))) or ""), \
+        "a claim the copy does not make passed"
     assert "public copy" in (fails(lambda: render(readme.replace("### Does it work offline?",
                                                                  "### Does it work for a customer?"))) or ""), \
         "a banned word reached llms.txt"
