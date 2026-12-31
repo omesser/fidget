@@ -1827,34 +1827,18 @@ impl Session {
     }
 
     fn forget_saved(&self, instance: &str) {
-        let _file = self
-            .session_file
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let Some(mut record) = self.read_saved() else {
-            return;
-        };
-        record.sessions.retain(|slot| slot.instance != instance);
-        if let Ok(text) = serde_json::to_string(&record) {
-            let _ = std::fs::write(self.data.join(SESSION_FILE), format!("{text}\n"));
-        }
+        self.retain_saved(|slot| slot.instance != instance);
     }
 
     fn drop_saved(&self, key: &SessionKey) {
-        let _file = self
-            .session_file
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let Some(mut record) = self.read_saved() else {
-            return;
-        };
-        record.sessions.retain(|slot| slot.key() != *key);
-        if let Ok(text) = serde_json::to_string(&record) {
-            let _ = std::fs::write(self.data.join(SESSION_FILE), format!("{text}\n"));
-        }
+        self.retain_saved(|slot| slot.key() != *key);
     }
 
     fn forget_saved_id(&self, key: &SessionKey, id: &str) {
+        self.retain_saved(|slot| !(slot.key() == *key && slot.session_id == id));
+    }
+
+    fn retain_saved(&self, keep: impl FnMut(&SavedSlot) -> bool) {
         let _file = self
             .session_file
             .lock()
@@ -1862,9 +1846,7 @@ impl Session {
         let Some(mut record) = self.read_saved() else {
             return;
         };
-        record
-            .sessions
-            .retain(|slot| !(slot.key() == *key && slot.session_id == id));
+        record.sessions.retain(keep);
         if let Ok(text) = serde_json::to_string(&record) {
             let _ = std::fs::write(self.data.join(SESSION_FILE), format!("{text}\n"));
         }
