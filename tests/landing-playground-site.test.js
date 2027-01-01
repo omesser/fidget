@@ -65,6 +65,18 @@ const helpers = `
   const castLoops = () => Object.values(JSON.parse(document.getElementById("play-data").textContent).cast)
     .find((one) => one.name === document.querySelector("#play-sprite img").alt).loops;
   const playing = (name) => castLoops()[name].frames.includes(document.querySelector("#play-sprite img").getAttribute("src"));
+  // A busy browser can batch visibility reports, oldest first. Put a stale report
+  // before each one, as when the test scrolls to the desk before the browser
+  // delivers its initial out-of-view report.
+  const NativeIntersectionObserver = window.IntersectionObserver;
+  window.IntersectionObserver = class extends NativeIntersectionObserver {
+    constructor(deliver, options) {
+      super(!new Error().stack.includes("/playground.js") ? deliver : (entries, observer) => deliver([
+        { target: entries[0].target, isIntersecting: !entries[0].isIntersecting },
+        ...entries,
+      ], observer), options);
+    }
+  };
   const pointer = (target, type, x, y) => target.dispatchEvent(new PointerEvent(type, {
     bubbles: true, button: 0, pointerId: 1, pointerType: "mouse", isPrimary: true, clientX: x, clientY: y,
   }));
