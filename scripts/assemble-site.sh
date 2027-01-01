@@ -31,6 +31,9 @@ python3 scripts/make-landing-page.py --self-check
 python3 scripts/make-landing-page.py --out "$site" --release "$release"
 python3 scripts/stamp-site-shell.py --self-check
 python3 scripts/stamp-site-shell.py --out "$site"
+# After the pages: it fails on a link to a page $site lacks.
+python3 scripts/make-llms-txt.py --self-check
+python3 scripts/make-llms-txt.py --out "$site"
 cp src-tauri/icons/icon.png "$site/icon.png"
 cp website/fidget-icon-128.png "$site/fidget-icon-128.png"
 cp website/fidget-icon-xmas.png "$site/fidget-icon-xmas.png"
