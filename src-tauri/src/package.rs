@@ -115,13 +115,8 @@ pub fn read(path: &Path) -> Result<PackageBytes, ReadError> {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Desktop {
-    // The other two are what `host` returns on that OS. On this one they are
-    // constructed only from tests, which is what checks the list without that machine.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     Macos,
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     Linux,
-    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
     Windows,
 }
 
