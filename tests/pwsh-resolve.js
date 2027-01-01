@@ -85,10 +85,21 @@ function resolveOnPosix(spawn) {
 // at startup, and parallel pwsh processes can corrupt it for each other, which
 // aborts startup with "The given assembly name was invalid". Each test file is
 // its own process, so give it a cache no other file writes.
+const caches = [];
 if (process.platform !== "win32") {
+  process.on("exit", () => caches.forEach((cache) => cache.remove()));
+  process.env.XDG_CACHE_HOME = freshPwshCache();
+}
+
+function freshPwshCache() {
   const cache = makeTempDir("pwsh-cache-");
-  process.env.XDG_CACHE_HOME = cache.dir;
-  process.on("exit", cache.remove);
+  caches.push(cache);
+  return cache.dir;
+}
+
+export function pwshEnv() {
+  if (process.platform === "win32") return process.env;
+  return { ...process.env, XDG_CACHE_HOME: freshPwshCache() };
 }
 
 export function resolvePwsh({ platform = process.platform, spawn = spawnSync } = {}) {
