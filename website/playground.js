@@ -601,7 +601,9 @@ export function mount(section, data, cue) {
   };
   // Out of view, no frames are scheduled. Back in view, the first tick has no
   // elapsed time, so nothing jumps by the time spent away.
-  new IntersectionObserver(([entry]) => {
+  // One observer call can carry several reports, oldest first.
+  new IntersectionObserver((entries) => {
+    const entry = entries.at(-1);
     if (entry.isIntersecting && !pending) {
       last = null;
       pending = requestAnimationFrame(frame);
