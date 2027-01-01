@@ -65,6 +65,30 @@ const helpers = `
   const castLoops = () => Object.values(JSON.parse(document.getElementById("play-data").textContent).cast)
     .find((one) => one.name === document.querySelector("#play-sprite img").alt).loops;
   const playing = (name) => castLoops()[name].frames.includes(document.querySelector("#play-sprite img").getAttribute("src"));
+  // A busy browser can batch visibility reports, oldest first. Put a stale report
+  // before each one, as when the test scrolls to the desk before the browser
+  // delivers its initial out-of-view report.
+  let batchedReports = 0;
+  const NativeIntersectionObserver = window.IntersectionObserver;
+  window.IntersectionObserver = class extends NativeIntersectionObserver {
+    constructor(deliver, options) {
+      super(!new Error().stack.includes("/playground.js") ? deliver : (entries, observer) => {
+        batchedReports++;
+        deliver([
+          { target: entries[0].target, isIntersecting: !entries[0].isIntersecting },
+          ...entries,
+        ], observer);
+      }, options);
+    }
+  };
+  const log = console.log;
+  console.log = function (message, ...rest) {
+    const prefix = "__PROBE_RESULT__";
+    if (typeof message === "string" && message.startsWith(prefix)) {
+      message = prefix + JSON.stringify({ ...JSON.parse(message.slice(prefix.length)), batchedReports });
+    }
+    return log.call(this, message, ...rest);
+  };
   const pointer = (target, type, x, y) => target.dispatchEvent(new PointerEvent(type, {
     bubbles: true, button: 0, pointerId: 1, pointerType: "mouse", isPrimary: true, clientX: x, clientY: y,
   }));
@@ -558,7 +582,16 @@ async function play(flags = [], script = probe, size = "1280,900") {
       // A probe can finish on the touchStart, and Chrome close before its touchEnd.
       await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }, sessionId).catch(() => {});
     });
-    return await captureConsoleLog(cdp, sessionId, "__PROBE_RESULT__", PROBE_MS, () => navigate(pathToFileURL(page).href));
+    const result = await captureConsoleLog(cdp, sessionId, "__PROBE_RESULT__", PROBE_MS, () => navigate(pathToFileURL(page).href));
+    if ("batchedReports" in result) {
+      const { batchedReports, ...rest } = result;
+      // Reduced motion leaves the playground unmounted.
+      if (!flags.includes("--force-prefers-reduced-motion")) {
+        assert.ok(batchedReports > 0, "the playground received batched visibility reports");
+      }
+      return rest;
+    }
+    return result;
   } finally {
     await cleanupChrome(cdp);
   }
