@@ -102,6 +102,27 @@ fn as_expression_handle<'short>(
     }
 }
 
+fn serialize_result(result: &impl Serialize) -> Result<Value, DispatchError> {
+    serde_json::to_value(result).map_err(|e| DispatchError {
+        code: ErrorCode::ExecutionFailed,
+        message: format!("Failed to serialize result: {}", e),
+    })
+}
+
+fn with_expression<T>(
+    context: &mut DispatchContext,
+    call: impl FnOnce(&[InstanceInfo], Option<&mut dyn ExpressionHandle>, AnimationSource) -> T,
+) -> T {
+    let mut expression = context.expression.take();
+    let result = call(
+        context.roster,
+        as_expression_handle(&mut expression),
+        context.animation_source,
+    );
+    context.expression = expression;
+    result
+}
+
 fn parse_args<T: for<'de> Deserialize<'de>>(
     arguments: Value,
     tool_name: &str,
@@ -243,21 +264,18 @@ pub fn dispatch(
             }
             let args: Args = parse_args(arguments, tool_name)?;
 
-            let mut expression = context.expression.take();
-            let result = tools::play_behavior(
-                &args.behavior,
-                args.direction.map(Direction::from),
-                args.instance_id.as_deref(),
-                context.roster,
-                as_expression_handle(&mut expression),
-                context.animation_source,
-            );
-            context.expression = expression;
+            let result = with_expression(context, |roster, handle, source| {
+                tools::play_behavior(
+                    &args.behavior,
+                    args.direction.map(Direction::from),
+                    args.instance_id.as_deref(),
+                    roster,
+                    handle,
+                    source,
+                )
+            });
 
-            serde_json::to_value(&result).map_err(|e| DispatchError {
-                code: ErrorCode::ExecutionFailed,
-                message: format!("Failed to serialize result: {}", e),
-            })
+            serialize_result(&result)
         }
         "move" => {
             let args: MoveArgs = parse_args(arguments, tool_name)?;
@@ -268,41 +286,23 @@ pub fn dispatch(
                         message,
                     })?;
 
-            let mut expression = context.expression.take();
-            let result = tools::move_instance(
-                request,
-                args.instance_id.as_deref(),
-                context.roster,
-                as_expression_handle(&mut expression),
-                context.animation_source,
-            );
-            context.expression = expression;
+            let result = with_expression(context, |roster, handle, source| {
+                tools::move_instance(request, args.instance_id.as_deref(), roster, handle, source)
+            });
 
-            serde_json::to_value(&result).map_err(|e| DispatchError {
-                code: ErrorCode::ExecutionFailed,
-                message: format!("Failed to serialize result: {}", e),
-            })
+            serialize_result(&result)
         }
         "list_windows" => {
             let result = tools::list_windows(context.window_source, &context.denylist);
-            serde_json::to_value(&result).map_err(|e| DispatchError {
-                code: ErrorCode::ExecutionFailed,
-                message: format!("Failed to serialize result: {}", e),
-            })
+            serialize_result(&result)
         }
         "describe_screen" => {
             let result = tools::describe_screen(context.window_source, &context.denylist);
-            serde_json::to_value(&result).map_err(|e| DispatchError {
-                code: ErrorCode::ExecutionFailed,
-                message: format!("Failed to serialize result: {}", e),
-            })
+            serialize_result(&result)
         }
         "list_instances" => {
             let result = tools::list_instances(context.roster);
-            serde_json::to_value(&result).map_err(|e| DispatchError {
-                code: ErrorCode::ExecutionFailed,
-                message: format!("Failed to serialize result: {}", e),
-            })
+            serialize_result(&result)
         }
         "whereabouts" => {
             let result = tools::whereabouts(
@@ -311,10 +311,7 @@ pub fn dispatch(
                 context.placement.names,
                 context.placement.instances,
             );
-            serde_json::to_value(&result).map_err(|e| DispatchError {
-                code: ErrorCode::ExecutionFailed,
-                message: format!("Failed to serialize result: {}", e),
-            })
+            serialize_result(&result)
         }
         "caffeinate" => {
             #[derive(Deserialize)]
