@@ -157,7 +157,7 @@ jobs:
         # Empty release inputs tell the action there is no Release to attach
         # to. No signing secrets: createUpdaterArtifacts is false until #200,
         # and signingIdentity "-" is ad-hoc.
-        uses: tauri-apps/tauri-action@v1.0.0
+        uses: tauri-apps/tauri-action@v1.0.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
