@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { suite, test } from "node:test";
 import { tempDir } from "./temp-path.js";
+// Imported for its side effect: each test process gets its own pwsh cache.
 import "./pwsh-resolve.js";
 
 const scenarios = path.join(import.meta.dirname, "..", "scripts", "scenarios", "helpers");
