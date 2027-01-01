@@ -7,14 +7,15 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { suite, test } from "node:test";
 import { tempDir } from "./temp-path.js";
+import { pwshEnv } from "./pwsh-resolve.js";
 
 const scenarios = path.join(import.meta.dirname, "..", "scripts", "scenarios", "helpers");
 const helper = path.join(scenarios, "wait-helpers.sh");
 
 // Async, so the suite's tests wait side by side rather than one after another.
-function spawnText(command, args, timeoutMs) {
+function spawnText(command, args, timeoutMs, env) {
   return new Promise((resolve) => {
-    const child = spawn(command, args);
+    const child = spawn(command, args, { env });
     let stdout = "";
     let stderr = "";
     let timedOut = false;
@@ -42,7 +43,7 @@ async function run(t, body, file = helper) {
   return { code: r.status, out: r.timedOut ? `run() timed out after 35s\n${r.stdout}${r.stderr}` : r.stdout + r.stderr, ms };
 }
 
-const pwsh = spawnSync("pwsh", ["-NoProfile", "-Command", "1"], { encoding: "utf8" });
+const pwsh = spawnSync("pwsh", ["-NoProfile", "-Command", "1"], { encoding: "utf8", env: pwshEnv() });
 const noPwsh = pwsh.status !== 0;
 const winHelper = path.join(scenarios, "wait-helpers.win.ps1");
 
@@ -55,7 +56,7 @@ $data = Initialize-ScenarioData $W
 ${body}`;
   // Above the longest wait here (a 4 s walk to rest). Without this, a
   // stuck Wait-ForRest sits until node:test's 60 s.
-  const r = await spawnText("pwsh", ["-NoProfile", "-Command", script], 15_000);
+  const r = await spawnText("pwsh", ["-NoProfile", "-Command", script], 15_000, pwshEnv());
   return {
     code: r.status,
     lines: r.stdout.trim().split("\n").map((l) => l.trim()),

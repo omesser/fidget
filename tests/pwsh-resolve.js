@@ -1,5 +1,7 @@
 import { spawnSync } from "node:child_process";
 
+import { makeTempDir } from "./temp-path.js";
+
 // The alias is under Microsoft\WindowsApps. Program Files\WindowsApps is the
 // package directory, and treating that path as the alias drops a real pwsh.exe.
 const APP_EXECUTION_ALIAS = /[\\/]Microsoft[\\/]WindowsApps[\\/]/i;
@@ -77,6 +79,28 @@ function resolveOnPosix(spawn) {
   }
 
   return { kind: "ready", command, args: [] };
+}
+
+// pwsh reads and rewrites ~/.cache/powershell/StartupProfileData-NonInteractive
+// at startup, and parallel pwsh processes can corrupt it for each other, which
+// aborts startup with "The given assembly name was invalid". Each test file is
+// its own process, so give it a cache no other file writes.
+// Use pwshEnv() when a test file starts pwsh concurrently.
+const caches = [];
+if (process.platform !== "win32") {
+  process.on("exit", () => caches.forEach((cache) => cache.remove()));
+  process.env.XDG_CACHE_HOME = freshPwshCache();
+}
+
+function freshPwshCache() {
+  const cache = makeTempDir("pwsh-cache-");
+  caches.push(cache);
+  return cache.dir;
+}
+
+export function pwshEnv() {
+  if (process.platform === "win32") return process.env;
+  return { ...process.env, XDG_CACHE_HOME: freshPwshCache() };
 }
 
 export function resolvePwsh({ platform = process.platform, spawn = spawnSync } = {}) {
