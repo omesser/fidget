@@ -60,45 +60,30 @@ function Stop-App {
 Register-EngineEvent -SourceIdentifier PowerShell.Exiting -Action { Stop-App } | Out-Null
 trap { Stop-App; break }
 
-# Tails one log for its first overlay line, waiting for the file to appear.
-# $Since above zero also requires the line's timestamp to be at least that.
-$tail = {
-    param([string]$Path, [long]$Since, [int]$Seconds)
-    $watcher = New-Object System.IO.FileSystemWatcher (Split-Path -Parent $Path), (Split-Path -Leaf $Path)
-    try {
-        Register-ObjectEvent $watcher Created -SourceIdentifier created | Out-Null
-        $watcher.EnableRaisingEvents = $true
-        # Checked after the watch starts, so a file made in between is not missed.
-        if (-not (Test-Path -LiteralPath $Path) -and -not (Wait-Event -SourceIdentifier created -Timeout $Seconds)) { return }
-    } finally {
-        $watcher.Dispose()
-    }
-    Get-Content -LiteralPath $Path -Wait |
+# Reads one log for its first overlay line. $Since above zero also requires
+# the line's timestamp to be at least that.
+function Read-OverlayLine([string]$Path, [long]$Since) {
+    if (-not (Test-Path -LiteralPath $Path)) { return $null }
+    Get-Content -LiteralPath $Path -ErrorAction SilentlyContinue |
         Where-Object { $_ -match 'overlay: \d+ display' -and ($Since -eq 0 -or ($_ -match '^(\d+) ' -and [long]$Matches[1] -ge $Since)) } |
         Select-Object -First 1
 }
 
-# The first overlay line from either log wins.
+# The first overlay line from either log wins. An app that exits first, or no
+# line within the time, fails the run. Polled in this process: stopping a
+# background job that sits in Get-Content -Wait can block for two minutes.
 $waitSeconds = 30
-$waits = @(
-    Start-Job -ScriptBlock $tail -ArgumentList $processLog, $launchedAt, $waitSeconds
-    Start-Job -ScriptBlock $tail -ArgumentList $errLog, 0, $waitSeconds
-)
-$exited = Start-Job -ScriptBlock { param([int]$Id) Wait-Process -Id $Id -ErrorAction SilentlyContinue } -ArgumentList $app
 $deadline = (Get-Date).AddSeconds($waitSeconds)
 $line = $null
 $why = "never reported its overlays"
-$pending = @($waits) + $exited
-while (-not $line -and $pending.Count -gt 0) {
-    $left = [int][Math]::Ceiling(($deadline - (Get-Date)).TotalSeconds)
-    if ($left -le 0) { break }
-    $done = Wait-Job -Job $pending -Any -Timeout $left
-    if (-not $done) { break }
-    if ($done -eq $exited) { $why = "exited before reporting its overlays"; break }
-    $line = Receive-Job -Job $done | Select-Object -First 1
-    $pending = @($pending | Where-Object { $_ -ne $done })
+while (-not $line) {
+    $line = Read-OverlayLine $processLog $launchedAt
+    if (-not $line) { $line = Read-OverlayLine $errLog 0 }
+    if ($line) { break }
+    if ($process.HasExited) { $why = "exited before reporting its overlays"; break }
+    if ((Get-Date) -ge $deadline) { break }
+    Start-Sleep -Milliseconds 200
 }
-Remove-Job -Job (@($waits) + $exited) -Force
 
 if (-not $line) {
     Stop-App
