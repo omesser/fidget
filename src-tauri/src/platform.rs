@@ -1394,27 +1394,29 @@ pub fn activity_source() -> impl ActivitySource {
 }
 
 /// Window titles for the MCP resource, gated behind the window-names consent.
-#[cfg(target_os = "macos")]
 pub fn list_window_titles() -> Vec<crate::mcp_resources::WindowTitle> {
-    if !crate::consent::usable(
-        crate::consent::CapabilityId::WindowNames,
-        crate::consent::live(),
-    ) {
+    if !can_read_titles() {
         return Vec::new();
     }
+    platform_window_titles()
+}
+
+fn can_read_titles() -> bool {
+    crate::consent::usable(
+        crate::consent::CapabilityId::WindowNames,
+        crate::consent::live(),
+    )
+}
+
+#[cfg(target_os = "macos")]
+fn platform_window_titles() -> Vec<crate::mcp_resources::WindowTitle> {
     macos::visible_window_titles()
 }
 
-/// Titles from `_NET_WM_NAME` / `WM_NAME`, gated behind the window-names consent.
+/// Titles from `_NET_WM_NAME` / `WM_NAME`.
 /// Empty on a Wayland session with no X server, which is the supported stub.
 #[cfg(all(unix, not(target_os = "macos")))]
-pub fn list_window_titles() -> Vec<crate::mcp_resources::WindowTitle> {
-    if !crate::consent::usable(
-        crate::consent::CapabilityId::WindowNames,
-        crate::consent::live(),
-    ) {
-        return Vec::new();
-    }
+fn platform_window_titles() -> Vec<crate::mcp_resources::WindowTitle> {
     if x11_answers() {
         x11::visible_window_titles()
     } else {
@@ -1422,16 +1424,10 @@ pub fn list_window_titles() -> Vec<crate::mcp_resources::WindowTitle> {
     }
 }
 
-/// Titles from `GetWindowText`, gated behind the window-names consent.
+/// Titles from `GetWindowText`.
 /// Owner is still the process image, never the title, matching the geometry path.
 #[cfg(not(unix))]
-pub fn list_window_titles() -> Vec<crate::mcp_resources::WindowTitle> {
-    if !crate::consent::usable(
-        crate::consent::CapabilityId::WindowNames,
-        crate::consent::live(),
-    ) {
-        return Vec::new();
-    }
+fn platform_window_titles() -> Vec<crate::mcp_resources::WindowTitle> {
     windows::visible_window_titles()
 }
 
@@ -1442,13 +1438,6 @@ pub fn list_window_titles() -> Vec<crate::mcp_resources::WindowTitle> {
 pub fn window_source(app: tauri::AppHandle) -> (impl WindowSource, DisplayCache) {
     let cache = DisplayCache(Arc::new(Mutex::new(read_displays(&app))));
     let refreshed = Arc::new(Mutex::new(Instant::now()));
-
-    fn can_read_titles() -> bool {
-        crate::consent::usable(
-            crate::consent::CapabilityId::WindowNames,
-            crate::consent::live(),
-        )
-    }
 
     let source = macos::MacosWindowSource::new(
         {
@@ -1495,13 +1484,6 @@ pub fn window_source(app: tauri::AppHandle) -> (LinuxWindowSource, DisplayCache)
 
     let cache = DisplayCache(Arc::new(Mutex::new(read_displays(&app))));
     let refreshed = Arc::new(Mutex::new(Instant::now()));
-
-    fn can_read_titles() -> bool {
-        crate::consent::usable(
-            crate::consent::CapabilityId::WindowNames,
-            crate::consent::live(),
-        )
-    }
 
     let source = x11::X11WindowSource::new(
         {
@@ -1591,12 +1573,7 @@ pub fn window_source(app: tauri::AppHandle) -> (impl WindowSource, DisplayCache)
                 )
             }
         },
-        || {
-            crate::consent::usable(
-                crate::consent::CapabilityId::WindowNames,
-                crate::consent::live(),
-            )
-        },
+        can_read_titles,
     );
 
     (source, cache)
