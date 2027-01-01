@@ -1,7 +1,6 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+
+import { makeTempDir } from "./temp-path.js";
 
 // The alias is under Microsoft\WindowsApps. Program Files\WindowsApps is the
 // package directory, and treating that path as the alias drops a real pwsh.exe.
@@ -87,9 +86,9 @@ function resolveOnPosix(spawn) {
 // aborts startup with "The given assembly name was invalid". Each test file is
 // its own process, so give it a cache no other file writes.
 if (process.platform !== "win32") {
-  const cache = mkdtempSync(join(tmpdir(), "pwsh-cache-"));
-  process.env.XDG_CACHE_HOME = cache;
-  process.on("exit", () => rmSync(cache, { recursive: true, force: true }));
+  const cache = makeTempDir("pwsh-cache-");
+  process.env.XDG_CACHE_HOME = cache.dir;
+  process.on("exit", cache.remove);
 }
 
 export function resolvePwsh({ platform = process.platform, spawn = spawnSync } = {}) {
